@@ -143,13 +143,59 @@ de l'exécuteur**, certifié par des indicateurs mesurables :
   « stabilisation ») ;
 - attitude/hauteur du base dans une tolérance autour de STAND sur
   toute la fenêtre (état joints + TF) ;
-- **forces de contact pied** stables (les 8 sites de force existent,
-  xml:585-588) : support statique confirmé ;
+- **support statique confirmé** (§2.3.1 : capteurs de force croisés
+  avec les contacts MuJoCo) ;
 - vitesse angulaire (gyro) sous seuil.
 Tant que la certification échoue : pas d'acquisition, statut publié à
 l'UI (« en stabilisation » / « stabilisation échouée »). Les
 acquisitions pendant la marche restent interdites en V1
 [choix conservateur ; réévalué après caractérisation].
+
+#### 2.3.1 Certification des appuis — ce que les capteurs de force mesurent réellement
+
+Les 8 capteurs MuJoCo `<force site="*_foot_contact_N">` (xml:584-593)
+ne constituent **pas** huit mesures indépendantes de contact au sol :
+- chaque site est porté par un corps **fictif quasi-massique**
+  (`dummy_lf_1..4` / `dummy_rf_1..4`, masse 0,0001 kg, soudé au corps
+  du pied, xml:125-143) ;
+- un capteur `<force>` MuJoCo mesure la force d'interaction entre le
+  corps portant le site et **son corps parent** (dummy ↔ pied) — c'est
+  la charge transmise à la jonction, qui inclut l'inertie du corps
+  enfant (négligeable ici : 0,0001 kg) mais reste une mesure
+  **interne**, pas une lecture du contact sol ;
+- les contacts physiques sont ailleurs : ils sont décrits par
+  `mjData.contact` (géométries en contact, positions, normales) et les
+  forces de contrainte correspondantes (`mjData.efc_force`, ou
+  mécanisme équivalent selon la version MuJoCo) — la force de contact
+  réelle au sol peut être distribuée entre des points qui ne coïncident
+  pas avec les sites.
+
+**Protocole de validation de la détection d'appuis (prérequis M5a)** :
+croiser systématiquement, pendant les essais de caractérisation :
+1. les 8 capteurs `<force>` (somme par pied, composante verticale) ;
+2. `mjData.contact` : existence/position de contacts pied-sol (géoms
+   attendus), nombre et localisation ;
+3. `efc_force` : forces de contrainte normalisées sommées par pied.
+Validation requise : cohérence des trois sources (la somme des charges
+verticales ≈ poids du robot en support statique, répartition
+gauche/droite cohérente avec les contacts réels). Un écart durable
+entre capteurs internes et contacts réels disqualifie les capteurs
+internes comme critère de certification.
+
+**Cas de test d'appui (obligatoires, n≥5 chacun)** :
+| Cas | Ce qui doit être discriminé |
+|---|---|
+| Double appui | charge répartie, les deux pieds certifiés |
+| Appui simple | un pied ≈ charge totale, l'autre ≈ 0, contacts réels cohérents |
+| Pied levé | pied levé détecté (capteur ≈ 0 ET aucun contact réel), aucune certification de ce pied |
+| Balancement | transitions dynamiques entre appuis suivies sans faux statique |
+| Contact latéral (contre un mur/obstacle) | charge latérale détectée ≠ support vertical, pas certifié comme appui |
+| Robot appuyé contre un obstacle | contact non-pied identifié par `mjData.contact` (géom ≠ sol), exclus du critère d'appui |
+
+**Règle de certification** : une posture STAND n'est certifiée que si
+les critères de **stabilité** (attitude, hauteur, gyro, fenêtre
+temporelle) et de **support** (charges verticales cohérentes avec les
+contacts réels, répartition attendue) sont **simultanément** satisfaits.
 
 ### 2.4 Intégration des erreurs de suivi et des limites dynamiques
 
@@ -374,7 +420,7 @@ passée au benchmark de marges avant activation.
 | M2 | Image fusionnée **numpy<2** ; scanner sous MuJoCo 3.17 | — | suite 345 verte ; raycast pixel-exact ; imports mujoco/onnxruntime sous numpy 1.x ; RAM < 5 Go |
 | M3 | Éditeur d'état : /clock, /tf (URDF variante retenue), /imu, **D435i deux repères + extrinsèque RGB↔depth**, LiDAR option | M2 | conformité §3.3-3.4 ; orientation caméra validée pixel/pixel ; résolutions/fréquences documentées |
 | M4 | Injection /cmd_vel + arbitre manual/scan | M3 | exclusivité testée ; arrêt manette actif ; (vx, wz) seul |
-| **M5a** | **Caractérisation locomotrice (§2.2)** + posture STAND certifiée (§2.3) | M4 | catalogue [mesuré] avec n≥5 répétitions/essai ; dérive/arrêt/stabilisation chiffrés |
+| **M5a** | **Caractérisation locomotrice (§2.2)** + posture STAND certifiée (§2.3) **dont validation appuis §2.3.1** | M4 | catalogue [mesuré] avec n≥5 répétitions/essai ; dérive/arrêt/stabilisation chiffrés ; appuis validés par croisement force/contacts/efc_force, 6 cas d'appui |
 | **M5b** | Planificateur natif (comparaison Dubins/lattice/allées **sur le catalogue**) + enveloppe mesurée (§5) | M5a | plans = primitives mesurées ; volume balayé vérifié par segment ; benchmark marges inchangé |
 | M6 | Scènes rpl + registre + preview | M5b | changement de scène UI ; preview cohérente ; scan partiel auto métro ; **variante robot identifiée avant** |
 | M7 | Reconstruction E2E + statuts qualité | M6 | recon success + quality explicite ; bag conservé ; RAM < 5 Go |
