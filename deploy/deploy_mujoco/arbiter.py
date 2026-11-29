@@ -14,6 +14,10 @@ ARM_MANIP_POSE: dict[str, float] = {
     "right_elbow_joint": 0.65,
 }
 
+# En mode manipulation, le bassin reste droit grâce au MASQUE des bras dans l'obs de
+# la policy (RplLane.mask_arms_obs, voir rpl_lane.py) — pas de compensation waist, qui
+# entrerait en conflit avec la policy (testé : instable).
+
 
 class JointArbiter:
     """
@@ -60,6 +64,13 @@ class JointArbiter:
             jname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j) or ""
             if "_hand_" in jname:
                 self.hand_targets[jname] = 0.0
+
+        # Index des 3 DDL de taille (waist yaw=0, roll=1, pitch=2) dans body_target
+        self.waist_indices: dict[int, int] = {}
+        for axis, suffix in enumerate(("waist_yaw_joint", "waist_roll_joint", "waist_pitch_joint")):
+            if suffix in self.body_joint_names:
+                self.waist_indices[axis] = self.body_joint_names.index(suffix)
+
 
     def update_locomotion(self, target_dof_pos: np.ndarray) -> None:
         self.body_target[:] = target_dof_pos

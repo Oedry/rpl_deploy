@@ -1,5 +1,10 @@
 # PORT_CONTRACT — Port de la policy « stair » parkour_mjlab dans deploy_mujoco
 
+> Note (refactor 2026-11-29) : `deploy_mujoco_pad.py` et les scripts de test vivent
+> désormais dans `dev/` ; le point d'entrée est `run_sim.py` à la racine de
+> `deploy_mujoco/`. Les références ci-dessous à `deploy_mujoco_pad.py` sont
+> historiques (elles désignent `dev/deploy_mujoco_pad.py`).
+
 CHANGEMENTS
 [2026-11-24] Création — Milestone 0 : contrat de port policy stair parkour_mjlab.
 Source : https://github.com/yhx1203/parkour_mjlab commit 0e2cb60f4af9645ea9fc0a9645ae752129f80645 (Apache-2.0)

@@ -18,6 +18,9 @@ BTN_STOP = 0      # A : arrêt doux (cible -> 0)
 BTN_QUIT = 7      # Start : quitter proprement
 BTN_FREIN = 2     # X : bascule frein de station anti-dérive (défaut ON)
 BTN_RB = 5        # RB : bascule outrepasse gardien escaliers (défaut OFF)
+BTN_CROUCH_DOWN = 3  # Y : s'accroupir (-5 cm) — UNIQUEMENT en mode manipulation (manip_lock)
+BTN_CROUCH_UP = 4    # LB : remonter (+5 cm) — UNIQUEMENT en mode manipulation (manip_lock)
+CROUCH_STEP = 0.05     # m par appui
 DEADZONE = 0.15
 
 RATE = np.array([3.0, 1.5, 4.0], dtype=np.float32)
@@ -162,6 +165,8 @@ class LocomotionController:
         self.frein_actif_prev = False
         self.a_x, self.a_y, self.yaw_a = 0.0, 0.0, 0.0
         self.prev_btn_x = False
+        self.prev_btn_crouch_down = False
+        self.prev_btn_crouch_up = False
         self.last_frein_status = -10.0
 
         self.prev_hat_label = "relâché"
@@ -472,6 +477,19 @@ class LocomotionController:
             print(f"[FREIN] {'ON' if self.frein_on else 'OFF'} (bouton X)", flush=True)
         self.prev_btn_x = btn_x
 
+        # Accroupissement sur manette — UNIQUEMENT en mode manipulation (manip_lock ON,
+        # bras verrouillés) : Y (bouton 3) = -5 cm, LB (bouton 4) = +5 cm.
+        # Quand le robot marche (manip_lock OFF), ces boutons sont ignorés.
+        if self.manip_lock:
+            btn_cd = self.pad.get_numbuttons() > BTN_CROUCH_DOWN and self.pad.get_button(BTN_CROUCH_DOWN)
+            if btn_cd and not self.prev_btn_crouch_down:
+                self.nudge_height(-CROUCH_STEP)
+            self.prev_btn_crouch_down = btn_cd
+            btn_cu = self.pad.get_numbuttons() > BTN_CROUCH_UP and self.pad.get_button(BTN_CROUCH_UP)
+            if btn_cu and not self.prev_btn_crouch_up:
+                self.nudge_height(+CROUCH_STEP)
+            self.prev_btn_crouch_up = btn_cu
+
         # Verrou manipulation (bras verrouillés) : aucun déplacement, le robot reste en
         # stance à sa position courante ; seul l'accroupissement (cmd_height) est actif.
         if self.manip_lock:
@@ -569,10 +587,15 @@ class LocomotionController:
                 self.stair_next += 1
 
         if (counter // self.control_decimation) % 50 == 0:
+            qw, qx, qy, qz = d.qpos[3], d.qpos[4], d.qpos[5], d.qpos[6]
+            pitch = float(np.arcsin(np.clip(2.0 * (qw * qy - qz * qx), -1.0, 1.0)))
+            roll = float(np.arctan2(2.0 * (qw * qx + qy * qz), 1.0 - 2.0 * (qx * qx + qy * qy)))
             print(
                 f"[LOCO t={counter * self.simulation_dt:5.1f}s] "
                 f"pos=({d.qpos[0]:+.1f},{d.qpos[1]:+.1f},{d.qpos[2]:.2f}) "
+                f"pitch={pitch:+.3f} roll={roll:+.3f} "
                 f"cmd=[{self.cmd[0]:+.2f},{self.cmd[1]:+.2f},{self.cmd[2]:+.2f}] "
+                f"h={self.cmd_height:.2f} manip={'ON' if self.manip_lock else 'off'} "
                 f"v=[{d.qvel[0]:+.2f},{d.qvel[1]:+.2f}] "
                 f"esc={self.esc_H_cm:+d}cm({self.esc_dir}) "
                 f"d_min={self.d_min:.2f}m",

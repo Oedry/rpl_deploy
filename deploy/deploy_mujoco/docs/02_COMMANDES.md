@@ -29,6 +29,7 @@ PAD_SCENE=scene/rico_scene_g1_43dof_static.xml PAD_SPAWN_XY="32,0" \
 |---|---|
 | **`B`** | Verrouille/libère les **bras** (épaules+coudes, posture `ARM_MANIP_POSE`). Quand verrouillés → **mode manipulation** : locomotion verrouillée (voir ci-dessous) |
 | **Flèche `↑` / `↓`** | Hauteur cible du bassin (accroupissement), ±0,02 m par appui, bornes `min_cmd_height`/`max_cmd_height` (0,40–0,80 m) |
+| **`L` / `M`** | Simulent les **boutons manette Y / LB** (crouch −5 cm / +5 cm) — pour tester sans manette (`PAD_ALLOW_NO_PAD=1`). Non réservées par le viewer MuJoCo |
 | **`W`** | Active/coupe le pilotage Leap des **poignets** (3 doigts restent actifs) |
 | **`O` / `F` / `N`** | Calibration Leap : mains ouvertes / poings fermés / poignets neutres |
 
@@ -36,11 +37,22 @@ PAD_SCENE=scene/rico_scene_g1_43dof_static.xml PAD_SPAWN_XY="32,0" \
 
 Quand les bras sont verrouillés (`B`, ON par défaut quand le module mains est actif) :
 `LocomotionController.manip_lock=True` → `target_cmd` forcé à 0 (la manette est
-ignorée) et la policy appelée avec `stand=0` (`RplLane.step`) : le robot reste en
-**stance** sur place, aucune bascule arrière pendant la manipulation fine. Seul
-l'**accroupissement** reste commandable (flèches `↑`/`↓`). Le verrou crouch≠walk de
-`RplLane.step` s'applique aussi : sous 0,70 m, stand forcé à 0 et `vx/wz` annulés.
-`B` à nouveau libère bras **et** locomotion.
+ignorée pour le déplacement) et la policy appelée avec `stand=0` (`RplLane.step`) :
+le robot reste en **stance** sur place, aucune bascule arrière pendant la
+manipulation fine. Seul l'**accroupissement** reste commandable : manette
+**`Y` = −5 cm / `LB` = +5 cm** (edge-triggered, ignorés hors mode manip) ou
+flèches `↑`/`↓` au clavier. Le verrou crouch≠walk de `RplLane.step` s'applique aussi :
+sous 0,70 m, stand forcé à 0 et `vx/wz` annulés. `B` à nouveau libère bras **et**
+locomotion.
+
+> Note penché arrière : en mode manipulation (`B`), les **14 DDL des bras sont masqués
+> dans l'obs de la policy** (`RplLane.mask_arms_obs=True`) : la policy les croit en pose
+> nominale et ne réagit plus à leurs mouvements → le **bassin reste droit même quand les
+> bras/poignets bougent** (mesuré : poignets à −0,6 rad → pitch +0,019 rad stable, vs
+> −0,050 sans masque). Les vrais bras continuent de bouger librement (Leap via l'arbiter).
+> Limite : la policy ne compense pas le vrai couple des bras — mouvements très amples/
+> rapides des bras → résiduel ; s'accroupir (`L`/`M`) élargit alors la base d'appui.
+> Le log `[LOCO]` affiche `pitch=` en direct. Hors mode manip, aucun masque (prod inchangé).
 
 ## Variante historique : téléop manette seule (`dev/deploy_mujoco_pad.py`)
 Les scripts de test/démo personnels vivent dans `dev/` :
@@ -87,6 +99,7 @@ PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml \
 | `PAD_STAIR_TEST=1` + `PAD_TEST_VX=0.6` | pilotage auto constant (test sans toucher la manette) |
 | `SDL_VIDEODRIVER=x11` / `PAD_NO_SDL_DUMMY=1` | si les axes restent figés à 0 (piège SDL « dummy ») |
 | `PAD_ALLOW_NO_PAD=1` | aucune manette requise : pad factice (cmd=0), le robot reste en **stance debout** (frein de station actif) |
+| `PAD_MANIP_LOCK=1` | force le **mode manipulation** (bras verrouillés + `manip_lock`) même sans module mains : stance seule + crouch `L`/`M`/`↑`/`↓` actifs — pour tester sans manette ni Leap |
 | `OMP_NUM_THREADS=1`, `ORT_NUM_THREADS=1` | 1 thread CPU : boucle policy 50 Hz stable |
 
 ## Mapping manette (Xbox Series X vérifié)
@@ -95,6 +108,8 @@ PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml \
 - Stick droit gauche/droite : yaw `wz` (±1.0 rad/s)
 - **L2** ou **A** : arrêt doux · **X** : frein de station anti-dérive (ON par défaut)
 - **RB** : outrepasse le gardien d'obstacles · **Start** : quitter
+- **Y (bouton 3) = s'accroupir −5 cm · LB (bouton 4) = remonter +5 cm** — uniquement
+  en **mode manipulation** (bras verrouillés, touche `B`) ; ignorés quand le robot marche
 - D-pad : cibles fixes (+0.5 / −0.4 m/s, ±0.4 latéral)
 
 ## Crouch + SCAN sans manette (headless et viewer interactif)

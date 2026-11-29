@@ -81,7 +81,11 @@ charge le modèle MuJoCo, spawn au sol, boucle 50 Hz : manette → cmd →
    par Leap si `wrist_enabled` (`W`) et main détectée ; doigts (14) 100 % Leap.
 4. **Verrou manipulation** : bras verrouillés → `manip_lock` → `target_cmd=0` et
    `stand=0` : le robot reste en stance (pas de déplacement, pas de bascule), seul
-   l'accroupissement (flèches ↑/↓, `base_height`) est actif.
+   l'accroupissement (flèches ↑/↓, manette Y/LB, `base_height`) est actif. **Plus
+   `mask_arms_obs`** : les 14 DDL des bras (UPPER_IDX) sont masqués dans l'obs ONNX
+   (dof_pos + last_action à 0) → la policy ne réagit plus aux mouvements de bras et
+   le bassin reste droit pendant la manipulation (mesuré : pitch +0,02 rad stable
+   avec poignets à −0,6 rad).
 5. **RTF scène métro ≈ 0,35** : limiteurs de vitesse des doigts calculés sur
    l'horloge murale (`time.monotonic()`), caméra tête `PAD_HEAD_CAM=0` par défaut.
 

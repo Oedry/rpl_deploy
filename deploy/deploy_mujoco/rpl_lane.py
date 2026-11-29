@@ -117,6 +117,11 @@ class RplLane:
         self.last_action = np.zeros((1, 29), dtype=np.float32)
         self.stand_command = 0.0  # 0 = stance (debout), 1 = walk
         self.tick = 0
+        # Mode manipulation : masque les 14 DDL des bras (UPPER_IDX) dans l'obs envoyée
+        # à la policy (dof_pos et last_action mis à 0, comme si bras en pose nominale).
+        # La policy ne réagit alors plus aux mouvements de bras -> le bassin reste droit.
+        # Les vrais bras continuent de bouger (commande séparée via l'arbiter).
+        self.mask_arms_obs = False
 
     def spawn(self, d, spawn_z, spawn_xy=(0.0, 0.0)):
         """Spawn au sol, pieds au contact, pose stand RPL, policy active dès t=0.
@@ -196,16 +201,22 @@ class RplLane:
         ang = np.array([[wz * s]], dtype=np.float32)
 
         quat = d.qpos[3:7]
+        last_act = self.last_action[0].copy()
+        dof_pos_obs = (d.qpos[self.qposadr] - self.default_angles).astype(np.float32)
+        if self.mask_arms_obs:
+            # masque les bras dans l'obs : la policy les croit en pose nominale
+            last_act[UPPER_IDX] = 0.0
+            dof_pos_obs[UPPER_IDX] = 0.0
         frame = np.concatenate(
             [
-                self.last_action[0],                                   # actions (29)
+                last_act,                                              # actions (29)
                 (d.qvel[3:6] * 0.25).astype(np.float32),               # base_ang_vel (3) scale 0.25
                 ang[0],                                                # command_ang_vel (1)
                 np.array([h * BASE_HEIGHT_SCALE], dtype=np.float32),   # command_base_height (1) scale 2.0
                 lin[0],                                                # command_lin_vel (2)
                 np.array([s], dtype=np.float32),                       # command_stand (1)
                 w,                                                     # command_waist_dofs (3)
-                (d.qpos[self.qposadr] - self.default_angles).astype(np.float32), # dof_pos (29, par nom)
+                dof_pos_obs,                                           # dof_pos (29, par nom)
                 (d.qvel[self.dofadr] * 0.05).astype(np.float32),                  # dof_vel (29) scale 0.05
                 quat_rotate_inverse(quat, np.array([0.0, 0.0, -1.0])), # projected_gravity (3)
                 self.default_angles[UPPER_IDX],                        # ref_upper_dof_pos (14)

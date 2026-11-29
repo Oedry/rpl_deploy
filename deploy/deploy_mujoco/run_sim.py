@@ -92,8 +92,16 @@ def main() -> None:
 
     global HandsLeapController
     if use_hands and HandsLeapController is None:
-        from controllers.hands_leap import HandsLeapController as _HLC
-        HandsLeapController = _HLC
+        try:
+            from controllers.hands_leap import HandsLeapController as _HLC
+            HandsLeapController = _HLC
+        except ImportError as e:
+            if args.only == "hands":
+                print(f"[SCRIPT] --only hands nécessite ROS 2 Humble : source /opt/ros/humble/setup.bash ({e})", flush=True)
+                sys.exit(1)
+            print(f"[SCRIPT] ROS 2/Leap indisponible -> mode mains OFF (fallback --only locomotion). ({e})", flush=True)
+            print("[SCRIPT] Pour le mode mains : source /opt/ros/humble/setup.bash avant de lancer.", flush=True)
+            use_hands = False
 
     config_path, xml_path, config = resolve_paths(args.config_file)
     print(f"[SCRIPT] Mode   : {args.only}", flush=True)
@@ -174,6 +182,20 @@ def main() -> None:
     # le robot reste en stance sur place, seul l'accroupissement (flèches haut/bas) est actif.
     if loco is not None:
         loco.manip_lock = arbiter.lock_arms_for_manip
+        # En mode manipulation, masque les bras dans l'obs de la policy (bassin droit)
+        if getattr(loco, "rpl_lane", None) is not None:
+            loco.rpl_lane.mask_arms_obs = arbiter.lock_arms_for_manip
+
+    # PAD_MANIP_LOCK=1 : force le mode manipulation (bras verrouillés + stance seule +
+    # crouch L/M/↑/↓ actifs) même sans module mains — utile pour tester sans manette
+    # ni Leap (avec PAD_ALLOW_NO_PAD=1).
+    if os.environ.get("PAD_MANIP_LOCK", "0") == "1":
+        arbiter.lock_arms_for_manip = True
+        if loco is not None:
+            loco.manip_lock = True
+            if getattr(loco, "rpl_lane", None) is not None:
+                loco.rpl_lane.mask_arms_obs = True
+        print("[SCRIPT] PAD_MANIP_LOCK=1 : mode manipulation forcé (stance seule + accroupissement)", flush=True)
 
     fixed_root_qpos = None
     if loco is None:
@@ -194,13 +216,45 @@ def main() -> None:
         fixed_root_qpos = d.qpos[0:7].copy()
         print(f"[SCRIPT] Mode mains seules : robot posé à xy={spawn_xy}, z={spawn_z}", flush=True)
 
+    # Proxy de manette : permet de simuler des boutons manette au clavier
+    # (touches non réservées par le viewer MuJoCo, qui prend F1-F5 et C) pour
+    # tester sans manette. L = bouton Y (3, crouch -), M = bouton LB (4, crouch +).
+    # Codes GLFW : lettres = ASCII majuscule (GLFW_KEY_L=76, GLFW_KEY_M=77).
+    KEY_TO_BTN = {ord("L"): 3, ord("M"): 4}
+
+    class _PadProxy:
+        def __init__(self, pad):
+            self._pad = pad
+            self.virtual_buttons: set[int] = set()
+
+        def __getattr__(self, name):
+            return getattr(self._pad, name)
+
+        def get_numbuttons(self):
+            return max(int(self._pad.get_numbuttons()), 11)
+
+        def get_button(self, i):
+            if i in self.virtual_buttons:
+                return True
+            return bool(self._pad.get_button(i)) if i < self._pad.get_numbuttons() else False
+
+    pad_proxy = None
+    if loco is not None:
+        pad_proxy = _PadProxy(loco.pad)
+        loco.pad = pad_proxy
+
     def on_key(keycode: int) -> None:
+        if pad_proxy is not None and keycode in KEY_TO_BTN:
+            pad_proxy.virtual_buttons.add(KEY_TO_BTN[keycode])  # relâché au prochain tick
+            return
         if keycode in (ord("B"), ord("b")):
             arbiter.lock_arms_for_manip = not arbiter.lock_arms_for_manip
             etat = "VERROUILLÉS (posture manipulation)" if arbiter.lock_arms_for_manip else "LIBÉRÉS (policy RL)"
             print(f"\n[BRAS] Épaules/coudes : {etat}", flush=True)
             if loco is not None:
                 loco.manip_lock = arbiter.lock_arms_for_manip
+                if getattr(loco, "rpl_lane", None) is not None:
+                    loco.rpl_lane.mask_arms_obs = arbiter.lock_arms_for_manip
                 print(f"[MANIP] Verrou locomotion : {'ON (stance seule + accroupissement)' if loco.manip_lock else 'OFF'}", flush=True)
         elif keycode == 265 and loco is not None:  # flèche haut (GLFW_KEY_UP)
             loco.nudge_height(+0.02)
@@ -218,7 +272,8 @@ def main() -> None:
             viewer.cam.elevation = -18.0
 
             print("[SCRIPT] Simulation prête. Fermer la fenêtre ou appuyer sur Start pour arrêter.", flush=True)
-            print("[SCRIPT] Touches : B = verrou bras (mode manip : stance seule, ↑/↓ = accroupissement), W = poignets Leap, O/F/N = calibration", flush=True)
+            print("[SCRIPT] Touches : B = verrou bras (mode manip : stance seule, ↑/↓ ou L/M = accroupissement), W = poignets Leap, O/F/N = calibration", flush=True)
+            print("[SCRIPT] L/M simulent les boutons manette Y/LB (crouch -/+), utiles sans manette (PAD_ALLOW_NO_PAD=1)", flush=True)
             while viewer.is_running():
                 step_start = time.time()
 
@@ -264,6 +319,9 @@ def main() -> None:
                         arbiter.update_locomotion(body_cmd)
                         if loco.quit_requested:
                             break
+                        # un appui clavier (L/M) ne dure qu'un tick de policy -> edge unique
+                        if pad_proxy is not None:
+                            pad_proxy.virtual_buttons.clear()
 
                     if hands is not None:
                         log_now = (counter % (control_decimation * 50) == 0)
