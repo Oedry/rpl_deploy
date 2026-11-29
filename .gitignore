@@ -161,3 +161,4 @@ cython_debug/
 # logs
 logs
 integration/mujoco/generated/
+MUJOCO_LOG.TXT
