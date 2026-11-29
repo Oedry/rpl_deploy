@@ -41,11 +41,16 @@ sur le robot Unitree **G1**, via le harness de téléop manette
 unitree_rl_gym/
 ├── legged_gym/__init__.py        # fournit LEGGED_GYM_ROOT_DIR (PYTHONPATH=../..)
 └── deploy/deploy_mujoco/
-    ├── deploy_mujoco_pad.py      # harness principal (téléop, PD, viewer, gardien)
-    ├── demo_crouch_scan_viewer.py # démo viewer interactive crouch+SCAN sans manette
-    ├── test_crouch_and_locomotion_headless.py # test headless (dry-run/sim, 4 phases)
+    ├── run_sim.py                # POINT D'ENTRÉE UNIQUE (--only locomotion|hands|all)
+    ├── arbiter.py                # JointArbiter : fusion locomotion / verrou bras / mains
+    ├── controllers/
+    │   ├── locomotion.py         # manette + frein + gardien + policy RPL (manip_lock)
+    │   └── hands_leap.py         # Leap Motion (ROS 2) : 14 doigts + 6 poignets
+    ├── utils/math_tools.py       # pd_control, quat, slew...
+    ├── leap_ros_publisher.py     # publisher ROS 2 /leap_motion/* (terminal 1)
     ├── rpl_lane.py               # classe RplLane : contrat ONNX + obs + depth
-                                #   + step(base_height, waist_dofs, stand) optionnels
+    │                             #   + step(base_height, waist_dofs, stand) optionnels
+    ├── dev/                      # scripts perso de test/démo (pad, headless, zqsd, export...)
     ├── configs/rpl_lane.yaml         # robot 29 dof, scène rpl_terrain_29dof.xml
     ├── configs/rpl_lane_43dof.yaml   # robot 43 dof, scène rpl_terrain_43dof.xml
     ├── policies/*.onnx           # rpl_holosoma_model_19999.onnx (+ variante original)
@@ -54,7 +59,7 @@ unitree_rl_gym/
     │   ├── g1_43dof_freebase_local.xml   # robot 43 dof SEUL (mains 3 doigts) — include only
     │   ├── rpl_terrain_29dof.xml / rpl_terrain_43dof.xml   # floor + obstacles RPL (scènes principales)
     │   ├── rico_scene_g1_static.xml / rico_scene_g1_43dof_static.xml  # métro « rico » (variantes rapides)
-    │   ├── rico_scene*.xml, assets/ (visuel 189 obj, collision 81 obj, g1_meshes 72 Mo+mains), textures/
+    │   ├── assets/ (visuel, collision, g1_meshes 72 Mo + mains), textures/
     │   └── make_static_scene.py
     └── docs/ (01 installation, 02 commandes, 03 ce document), README.md, PORT_CONTRACT.md
 ```
@@ -63,7 +68,24 @@ Flux : `PAD_CONFIG` → yaml → `xml_path` (scène) + `policy_path` (ONNX) → 
 charge le modèle MuJoCo, spawn au sol, boucle 50 Hz : manette → cmd →
 `rpl_lane.step()` (obs + inférence ONNX 1 thread) → `target_dof_pos` → PD → `mj_step`.
 
-## 4. Choix de conception importants (et pourquoi)
+## 4. Invariants techniques (manipulation mains + locomotion)
+
+1. **Discordance 29 vs 43 DDL** : la policy RPL pilote 29 DDL ; le modèle 43 dof
+   intercale les 14 joints des mains dans l'arbre XML → jamais de slices fixes
+   (`qpos[7:36]`) : remapping **par nom** (`BODY_JOINT_NAMES` → `qposadr`/`dofadr`/`rpl_act`).
+2. **Boucle 100 % physique** : aucun contrôleur n'écrit dans `qpos`/`qvel` pendant
+   la sim (seule exception : `--only hands` fige la racine). Toutes les commandes
+   passent par `data.ctrl` (PD 500 Hz).
+3. **Arbitrage bras/poignets (`JointArbiter`)** : épaules/coudes verrouillés en
+   `ARM_MANIP_POSE` quand le module mains est actif (touche `B`) ; poignets overridés
+   par Leap si `wrist_enabled` (`W`) et main détectée ; doigts (14) 100 % Leap.
+4. **Verrou manipulation** : bras verrouillés → `manip_lock` → `target_cmd=0` et
+   `stand=0` : le robot reste en stance (pas de déplacement, pas de bascule), seul
+   l'accroupissement (flèches ↑/↓, `base_height`) est actif.
+5. **RTF scène métro ≈ 0,35** : limiteurs de vitesse des doigts calculés sur
+   l'horloge murale (`time.monotonic()`), caméra tête `PAD_HEAD_CAM=0` par défaut.
+
+## 5. Choix de conception importants (et pourquoi)
 
 1. **Scènes en "wrapper" avec `<include>`** : le robot (`g1_*_freebase_local.xml`)
    est inclus EN PREMIER dans une scène qui apporte le sol/obstacles
@@ -93,18 +115,18 @@ charge le modèle MuJoCo, spawn au sol, boucle 50 Hz : manette → cmd →
 7. **Manette requise au démarrage** (le script quitte sinon) + groupe `input`
    (`sudo usermod -aG input <user>`), sinon SDL voit 0 joystick malgré `/dev/input/js0`.
 
-## 5. Fichiers modifiés par rapport à l'upstream
-- `deploy_mujoco_pad.py` : remapping par nom (QPOSADR/DOFADR/RPL_ACT), inchangé sinon.
-- `rpl_lane.py` : `BODY_JOINT_NAMES` + `qposadr`/`dofadr` + `step(base_height,
-  waist_dofs, stand)` optionnels (défauts = comportement manette inchangé) et
-  verrou crouch ≠ walk.
-- nouveaux : `configs/rpl_lane*.yaml`, `scene/g1_43dof_freebase_local.xml`,
-  `scene/rpl_terrain_*.xml`, `scene/rico_scene_g1_43dof_static.xml`,
-  `scene/assets/g1_meshes/*hand*.STL`, `policies/rpl_*.onnx`, `docs/`,
-  `demo_crouch_scan_viewer.py`, `test_crouch_and_locomotion_headless.py`.
-- `/tmp/rpl_lane.yaml` (externe, usage local) recréé puis remplacé par les yaml embarqués.
+## 6. Fichiers modifiés par rapport à l'upstream (merge Merge_global → racine)
+- `run_sim.py` (ex `Merge_global/run_sim.py`) : point d'entrée unique, chemins adaptés.
+- `arbiter.py`, `controllers/`, `utils/`, `leap_ros_publisher.py` : remontés de `Merge_global/`.
+- `rpl_lane.py` : version unique (racine) — `step(base_height, waist_dofs, stand)`
+  optionnels + verrou crouch ≠ walk ; `Merge_global/rpl_lane.py` supprimé (son
+  `force_stance` est couvert par `stand=0`).
+- `controllers/locomotion.py` : `manip_lock` + `cmd_height`/`nudge_height()` (verrou
+  manipulation : stance seule + accroupissement via flèches ↑/↓).
+- `dev/` : scripts perso (pad, zqsd, test headless, démo viewer, export, joystick).
+- nouveaux : `configs/rpl_lane*.yaml`, `scene/`, `policies/rpl_*.onnx`, `docs/`.
 
-## 6. Limites connues
+## 7. Limites connues
 - Policy figée à 29 actions : mains non pilotées (ctrl=0) en sim comme sur le robot réel.
 - Variantes de mains du robot physique (3 ou 5 doigts) sans impact en sim (seule la masse compte).
 - Accroupissement (`command_base_height`) : testé stable jusqu'à h=0,30 m
