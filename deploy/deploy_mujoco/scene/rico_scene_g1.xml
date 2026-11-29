@@ -1,0 +1,10 @@
+<mujoco model="rico_scene_g1">
+  <!-- Scène métro "rico" + G1 29dof freebase (RPL) pour deploy_mujoco_pad.py.
+       Le robot est inclus EN PREMIER : sa freebase occupe qpos[0:7] / qvel[0:6],
+       ses 29 joints qpos[7:36] / qvel[6:35], ses 35 actuateurs ctrl[0:35]
+       (6 factices en tête, comme la scène RPL d'origine) — le harness suppose ça.
+       Compiler : meshdir/texturedir résolus depuis ce dossier (scene/) ;
+       meshes G1 via le symlink assets/g1_meshes -> thirdparty holosoma. -->
+  <include file="g1_29dof_freebase_local.xml"/>
+  <include file="rico_scene.xml"/>
+</mujoco>

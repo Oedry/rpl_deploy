@@ -1,0 +1,2 @@
+WARNING Thu Nov 26 21:16:39 2026: OpenGL error 0x500 in or before mjr_makeContext
+

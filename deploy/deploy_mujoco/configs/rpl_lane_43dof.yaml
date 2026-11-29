@@ -1,0 +1,53 @@
+# rpl_lane_43dof.yaml — variante 43 dof (G1 29 dof + 2 mains 7 dof) de la config lane RPL (amazon-far/RPL) pour deploy_mujoco_pad.py
+# Autonome : modèle ONNX embarqué dans policies/, scène G1 freebase avec caméras depth.
+# Lancer depuis ce dossier :  PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml python deploy_mujoco_pad.py
+# Contrat : ONNX rpl_holosoma_model_19999.onnx, obs [1,5761]+[1,575],
+# 2 caméras depth 27x48 (cam_front_depth/cam_back_depth de la scène), spawn z=0.78, vy=0.
+
+format: rpl
+
+# Caméra tête dispo dans la scène RPL (d435i_rgb n'existe pas ici) : active le stream [CAM]
+# + le gardien d'escalier (sinon le robot fonce dans les obstacles sans ralentir)
+camera_name: head_camera
+
+# Modèle ONNX RPL (student holosoma) + scène G1 freebase avec caméras depth
+policy_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/policies/rpl_holosoma_model_19999.onnx"
+xml_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/scene/rpl_terrain_43dof.xml"
+
+# 500 Hz physique x décimation 10 = boucle policy 50 Hz
+simulation_dt: 0.002
+control_decimation: 10
+
+# PD 29 dof G1 — RPL_KP / RPL_KD de rpl_lane.py (= inference_presets.py RPL, ordre XML)
+kps: [100, 100, 100, 150, 40, 40, 100, 100, 100, 150, 40, 40, 200, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40]
+kds: [2.0, 2.0, 2.0, 4.0, 2.0, 2.0, 2.0, 2.0, 2.0, 4.0, 2.0, 2.0, 5.0, 5.0, 5.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+# Pose stand RPL (STAND de rpl_lane.py), ordre XML 29 dof
+default_angles: [-0.1, 0.0, 0.0, 0.3, -0.2, 0.0, -0.1, 0.0, 0.0, 0.3, -0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+# Scales du harness (la lane rpl construit ses propres obs ; action_scale est relu par RplLane)
+ang_vel_scale: 1.0
+dof_pos_scale: 1.0
+dof_vel_scale: 1.0
+action_scale: 0.25
+cmd_scale: [1.0, 1.0, 1.0]
+
+num_actions: 29
+num_obs: 5761
+
+# vx et wz appris (±1.0) ; vy jamais entraîné -> 0 (coupé côté manette aussi)
+max_cmd: [1.0, 0.0, 1.0]
+
+# Commandes hauteur (root height) / taille (waist) / stand — extensions OPTIONNELLES
+# de RplLane.step (rpl_lane.py). Repli sûr si absentes : 0.75 / [0.40, 0.80] / ±0.50,
+# comportement production inchangé (hauteur figée à 0.75, waist à 0, auto-walk).
+# Verrou crouch != walk intégré à RplLane.step : tant que h < default_cmd_height - 0.05
+# (soit < 0.70 m) ou |waist_yaw| > 0.10 rad, stand est forcé à 0 et vx/wz annulés.
+default_cmd_height: 0.75   # hauteur nominale du bassin (m) — command_base_height = h * 2.0
+min_cmd_height: 0.40       # borne basse de l'accroupissement (m) — 0.30 = plancher physique, ne pas descendre sous 0.35
+max_cmd_height: 0.80       # borne haute (m)
+max_waist_yaw: 0.50        # borne ± du balayage yaw de la taille (rad) — fait tourner torso_link et les caméras
+
+# Spawn au sol (RplLane.spawn) ; PAD_SPAWN_XY="x,y" prioritaire si défini
+spawn_z: 0.78
+spawn_xy: [0.0, 0.0]

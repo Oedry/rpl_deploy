@@ -1,0 +1,102 @@
+# CHANGEMENTS
+# [2026-11-24] Création — M2B port stair parkour_mjlab.
+# Provenance : parkour_mjlab commit 0e2cb60f4af9645ea9fc0a9645ae752129f80645 (Apache-2.0).
+# Toutes les valeurs chiffrées de ce fichier ont été EXTRAITES PAR IMPORT des modules
+# deploy/stair/sim2sim/policy_runtime.py et sdk2_depth_codec.py (env mjlab, script /tmp/m2b_extract.py,
+# dump /tmp/mjlab_constants.json) — aucune frappe manuelle. Chaque valeur porte sa source fichier:ligne.
+# Contrat complet : ../PORT_CONTRACT.md — NE PAS modifier ces valeurs sans le mettre à jour.
+# INERT : référencé nulle part ; le défaut reste configs/g1_terrain.yaml (PAD_CONFIG non modifié).
+
+format: mjlab_stair   # branche prévue dans deploy_mujoco_pad.py au M2C ; "motion"/"isaac" = lanes existantes
+
+# --- Fichiers (mêmes clés + même placeholder {LEGGED_GYM_ROOT_DIR} que les configs existantes) ---
+# xml_path relatif équivalent : resources/robots/g1_29dof/g1_29dof_terrain_scene.xml
+xml_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/resources/robots/g1_29dof/g1_29dof_terrain_scene.xml"
+# Scène banc d'escalier (10 marches 2,5→40 cm, SYNCHRO STAIR_TEST_H de deploy_mujoco_pad.py:117).
+# Mécanisme PAD_STAIR_TEST actuel : la scène banc se choisit par une 2e config
+# (PAD_CONFIG=configs/g1_stairs.yaml -> xml_path g1_stairs_scene.xml), PAD_STAIR_TEST=1 n'active
+# que le pilotage auto + logs [TEST-MARCHES] (deploy_mujoco_pad.py:110-119,429-431,701-707).
+# Cette clé stairs_test_xml_path est IGNORÉE du code actuel ; elle sera câblée au M2C.
+stairs_test_xml_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/resources/robots/g1_29dof/g1_29dof_stairs_scenario_scene.xml"
+# Policy ONNX copiée en M2A ; SHA256 a063b8b4efb17cac2e233c31f13aa6afd92a3ddb9d91d485653b269a819926a3
+# (source logs/rsl_rl/g1_stair/stair_test/policy.onnx, clone 0e2cb60f)
+policy_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/policies/g1_stair_policy.onnx"
+
+# --- Fréquences (contrat section C) ---
+# Le harness impose deja m.opt.timestep = simulation_dt apres chargement (deploy_mujoco_pad.py:305-306)
+# => ici simulation_dt: 0.005 impose bien le pas physique 200 Hz de leur serveur.
+simulation_dt: 0.005        # PHYSICS_DT, unitree_mujoco_stair_server.py:55,383
+control_decimation: 4       # DEPTH_DECIMATION, unitree_mujoco_stair_server.py:56-57 -> control_dt = 0.02 = 50 Hz = CONTROL_DT (policy_runtime.py:14)
+
+# --- Modèle / DOF (contrat section B) ---
+num_actions: 29             # NUM_ACTIONS, policy_runtime.py:54 ; nq=36 nv=35 nu=29 (unitree_mujoco_stair_server.py:389-394)
+num_obs: 96                 # OBS_DIM = 3+3+3+29*3, policy_runtime.py:55
+spawn_z: 0.8                # spawn pelvis (0,0,0.8) quat identité : --spawn-z default unitree_mujoco_stair_server.py:1089 + initialize_data :500-513
+
+# Ordre DDS exact = ordre modèle = ordre ACTUATED (sdk2_depth_codec.py:37-67 = policy_runtime.py:18-53 ;
+# identité forcée g1_stair_unitree_mujoco.py:63-65, _validate_mapping:455-463)
+joint_names: ["left_hip_pitch_joint", "left_hip_roll_joint", "left_hip_yaw_joint", "left_knee_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint", "right_hip_pitch_joint", "right_hip_roll_joint", "right_hip_yaw_joint", "right_knee_joint", "right_ankle_pitch_joint", "right_ankle_roll_joint", "waist_yaw_joint", "waist_roll_joint", "waist_pitch_joint", "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint", "left_elbow_joint", "left_wrist_roll_joint", "left_wrist_pitch_joint", "left_wrist_yaw_joint", "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint", "right_elbow_joint", "right_wrist_roll_joint", "right_wrist_pitch_joint", "right_wrist_yaw_joint"]
+
+# Pose par défaut 29 (clé existante = default_angles) : DEFAULT_JOINT_POS float64, policy_runtime.py:57-88
+# (= G1_HOME float32 à 1e-7, sdk2_depth_codec.py:96-104 ; validation leur code atol=1e-7, g1_stair_unitree_mujoco.py:459)
+default_angles: [-0.1, 0.0, 0.0, 0.3, -0.2, 0.0, -0.1, 0.0, 0.0, 0.3, -0.2, 0.0, 0.0, 0.0, 0.0, 0.35, 0.18, 0.0, 0.87, 0.0, 0.0, 0.0, 0.35, -0.18, 0.0, 0.87, 0.0, 0.0, 0.0]
+
+# --- PD (contrat section D) ---
+# kp/kd 29, ordre joint_names : G1_KP/G1_KD float64, sdk2_depth_codec.py:106-131 (constantes moteur :80-87 ;
+# provenance mjlab asset_zoo g1_constants.py STIFFNESS/DAMPING, vérifié égal à 1e-15 en M0)
+kps: [40.17923863450712, 99.09842777666111, 40.17923863450712, 99.09842777666111, 28.50124619574858, 28.50124619574858, 40.17923863450712, 99.09842777666111, 40.17923863450712, 99.09842777666111, 28.50124619574858, 28.50124619574858, 40.17923863450712, 28.50124619574858, 28.50124619574858, 14.25062309787429, 14.25062309787429, 14.25062309787429, 14.25062309787429, 14.25062309787429, 16.77832748089279, 16.77832748089279, 14.25062309787429, 14.25062309787429, 14.25062309787429, 14.25062309787429, 14.25062309787429, 16.77832748089279, 16.77832748089279]
+kds: [2.557889775413375, 6.308801853496639, 2.557889775413375, 6.308801853496639, 1.814445686584846, 1.814445686584846, 2.557889775413375, 6.308801853496639, 2.557889775413375, 6.308801853496639, 1.814445686584846, 1.814445686584846, 2.557889775413375, 1.814445686584846, 1.814445686584846, 0.907222843292423, 0.907222843292423, 0.907222843292423, 0.907222843292423, 0.907222843292423, 1.06814150219, 1.06814150219, 0.907222843292423, 0.907222843292423, 0.907222843292423, 0.907222843292423, 0.907222843292423, 1.06814150219, 1.06814150219]
+# Efforts max (bornes du clip côté serveur = actuator ctrlrange du XML, unitree_mujoco_stair_server.py:887-890 ;
+# table G1_EFFORT_LIMIT sdk2_depth_codec.py:134-146). AVERTISSEMENT leur code (:1196-1216) : hip_roll XML=±88 vs table ±139.
+effort_limit: [88.0, 139.0, 88.0, 139.0, 50.0, 50.0, 88.0, 139.0, 88.0, 139.0, 50.0, 50.0, 88.0, 50.0, 50.0, 25.0, 25.0, 25.0, 25.0, 25.0, 5.0, 5.0, 25.0, 25.0, 25.0, 25.0, 25.0, 5.0, 5.0]
+# Formule couple côté serveur : tau = clip(tau_ff + kp*(q_des-q) + kd*(dq_des-dq), ±ctrlrange XML)
+# (unitree_mujoco_stair_server.py:865-890, echo :1193) ; le client envoie tau_ff=0, dq_des=0
+# (g1_stair_unitree_mujoco.py:420-424) => tau = clip(kp*(q_des-q) - kd*dq, ±ctrlrange)
+clip_torque_to_cmd_range: true
+# Cible articulaire : q_des = default_angles + action_scale * action (g1_stair_unitree_mujoco.py:500-508)
+action_scale: [0.5475464463233948, 0.3506614565849304, 0.5475464463233948, 0.3506614565849304, 0.4385773241519928, 0.4385773241519928, 0.5475464463233948, 0.3506614565849304, 0.5475464463233948, 0.3506614565849304, 0.4385773241519928, 0.4385773241519928, 0.5475464463233948, 0.4385773241519928, 0.4385773241519928, 0.4385773241519928, 0.4385773241519928, 0.4385773241519928, 0.4385773241519928, 0.4385773241519928, 0.07450087368488312, 0.07450087368488312, 0.4385773241519928, 0.4385773241519928, 0.4385773241519928, 0.4385773241519928, 0.4385773241519928, 0.07450087368488312, 0.07450087368488312]
+# NOTE action_scale : ACTION_SCALE stocké en float32 dans policy_runtime.py:113 (littéraux float64 :91-113,
+# ex. 0.5475464629911068) ; les valeurs ci-dessus sont les float32 réellement utilisées à l'exécution
+# (ACTION_SCALE.astype(float64) dans _policy_target, g1_stair_unitree_mujoco.py:505-507) — écart < 3e-8,
+# dans la tolérance atol=1e-3 de leur propre validation de métadonnées ONNX (policy_runtime.py:284-288).
+
+# --- Obs : brutes, AUCUNE échelle (contrat section E, g1_stair_unitree_mujoco.py:478-497) ---
+# layout 96 = ang_vel(3) + projected_gravity(3) + command(3) + (joint_pos-default)(29) + joint_vel(29) + last_action(29)
+ang_vel_scale: 1.0    # 1.0 = brut (pas de scale), contrat E
+
+dof_pos_scale: 1.0    # 1.0 = brut (q - default), contrat E
+dof_vel_scale: 1.0    # 1.0 = brut, contrat E
+cmd_scale: [1.0, 1.0, 1.0]   # commande brute dans l'obs (g1_stair_unitree_mujoco.py:486-487)
+
+# --- Commandes (contrat section H) ---
+# Le contrôleur stair clippe seulement le yaw à ±0.8 rad/s (g1_stair_unitree_mujoco.py:468-474) ;
+# pas de clip sur cmd_x/cmd_y ; pas de max_cmd côté leur code (défaut CLI --cmd-x 0.5, :689).
+yaw_clip: 0.8
+
+# --- Caméra / depth policy (contrat sections F-G) ---
+policy_camera:
+  name: front_depth                    # camera ajoutée dans torso_link, unitree_mujoco_stair_server.py:374-379
+  width: 64                            # DEPTH_WIDTH, policy_runtime.py:16 / sdk2_depth_codec.py:24 (W)
+  height: 48                           # DEPTH_HEIGHT, policy_runtime.py:15 / sdk2_depth_codec.py:23 (H) ; Renderer(height=48,width=64) :741
+  fovy: 58.0                           # DEPTH_FOVY_DEG vertical, sdk2_depth_codec.py:25
+  pos: [0.10, 0.0, 0.10]               # DEPTH_CAMERA_POS, unitree_mujoco_stair_server.py:60
+  quat_wxyz: [0.9396926, 0.0, -0.3420201, 0.0]  # DEPTH_CAMERA_QUAT, :61 (pitch -50 deg)
+  depth_clip_min: 0.05                 # DEPTH_MIN_M, sdk2_depth_codec.py:26
+  depth_clip_max: 3.0                  # DEPTH_MAX_M, sdk2_depth_codec.py:27
+  miss_depth_value: 0.05               # pixel z==0 (miss) -> 0.05 avant clip, sdk2_depth_codec.py:364-365
+  normalizer: 3.0                      # /3.0 final, sdk2_depth_codec.py:366
+  render_near_m: 0.001                 # DEPTH_RENDER_NEAR_M, unitree_mujoco_stair_server.py:58 ; znear=0.001/extent :477
+  background_far_fraction: 0.99        # miss si depth >= 0.99*far -> 0.0, unitree_mujoco_stair_server.py:59,760-766
+  # Prétraitement exact : ray = z*sqrt(1+py^2+px^2), f=0.5*48/tan(29°), px=(x+0.5-32)/f, py=(y+0.5-24)/f,
+  # puis clip [0.05, 3.0] / 3.0 -> tenseur (1,1,48,64) float32 (sdk2_depth_codec.py:340-367)
+
+# --- Contrat ONNX (contrat section G ; vérifié onnxruntime en M0) ---
+policy_onnx:
+  obs_dim: 96                          # OBS_DIM, policy_runtime.py:55
+  actions_dim: 29                      # NUM_ACTIONS, policy_runtime.py:54
+  inputs: {obs: [1, 96], depth: [1, 1, 48, 64], estimator_h_in: [1, 1, 128], estimator_c_in: [1, 1, 128], recurrent_h_in: [1, 1, 256]}
+  outputs: {actions: [1, 29], estimator_h_out: [1, 1, 128], estimator_c_out: [1, 1, 128], recurrent_h_out: [1, 1, 256]}
+  # shapes INPUT_SHAPES/OUTPUT_SHAPES, policy_runtime.py:194-207 ; provider CPU par défaut (:212-222)
+  # états remis à zéro au reset (policy_runtime.py:290-293)
+
+# Contrat complet : ../PORT_CONTRACT.md — NE PAS modifier ces valeurs sans le mettre à jour.

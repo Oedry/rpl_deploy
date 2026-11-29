@@ -1,0 +1,1475 @@
+<mujoco model="rico_scene_sac_rigide">
+  <!-- Généré par usda_vers_mjcf.py depuis rico_scene.usda (Isaac Sim) — MuJoCo 3.17 -->
+  <compiler angle="radian" meshdir="assets" texturedir="textures" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" impratio="10"/>
+  <size memory="512M"/>
+  <statistic center="35.15 1.85 0.9" extent="4"/>
+  <visual>
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.3 0.3 0.3" specular="0.05 0.05 0.05"/>
+    <global azimuth="-130" elevation="-25" offwidth="1920" offheight="1080"/>
+    <map znear="0.005" zfar="50" shadowclip="20"/>
+    <quality shadowsize="4096"/>
+  </visual>
+
+  <default>
+    <geom friction="0.8 0.005 0.0001" solref="0.005 1"/>
+    <default class="visuel"><geom type="mesh" contype="0" conaffinity="0" group="2" density="0"/></default>
+    <default class="collision"><geom group="3" rgba="0.6 0.4 0.2 0.5" density="0"/></default>
+    <default class="collision_visible"><geom group="2" density="0"/></default>
+    <default class="tissu"><joint type="slide"/></default>
+  </default>
+
+  <asset>
+    <texture name="ciel" type="skybox" builtin="gradient" rgb1="0.35 0.38 0.42" rgb2="0.08 0.08 0.1" width="512" height="512"/>
+    <texture name="carrelage_metro" type="2d" file="carrelage_metro.png"/>
+    <material name="carrelage_metro" texture="carrelage_metro" specular="0.375" shininess="0.75" metallic="0" roughness="0.25"/>
+    <texture name="sol_granit" type="2d" file="sol_granit.png"/>
+    <material name="sol_granit" texture="sol_granit" specular="0.225" shininess="0.45" metallic="0" roughness="0.55"/>
+    <texture name="nez_marche" type="2d" file="nez_marche.png"/>
+    <material name="nez_marche" texture="nez_marche" specular="0.1" shininess="0.2" metallic="0" roughness="0.8"/>
+    <texture name="banc_metal" type="2d" file="banc_metal.png"/>
+    <material name="banc_metal" texture="banc_metal" specular="0.25" shininess="0.5" metallic="0.6" roughness="0.5"/>
+    <texture name="metal_brosse" type="2d" file="metal_brosse.png"/>
+    <material name="metal_brosse" texture="metal_brosse" specular="0.325" shininess="0.65" metallic="0.9" roughness="0.35"/>
+    <texture name="rayures_danger" type="2d" file="rayures_danger.png"/>
+    <material name="rayures_danger" texture="rayures_danger" specular="0.25" shininess="0.5" metallic="0.2" roughness="0.5"/>
+    <texture name="carton" type="2d" file="carton.png"/>
+    <material name="carton" texture="carton" specular="0.05" shininess="0.1" metallic="0" roughness="0.9"/>
+    <texture name="protege_cable" type="2d" file="protege_cable.png"/>
+    <material name="protege_cable" texture="protege_cable" specular="0.1" shininess="0.2" metallic="0" roughness="0.8"/>
+    <texture name="comptoir" type="2d" file="comptoir.png"/>
+    <material name="comptoir" texture="comptoir" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="panneau_sortie" type="2d" file="panneau_sortie.png"/>
+    <material name="panneau_sortie" texture="panneau_sortie" specular="0.3" shininess="0.6" metallic="0" roughness="0.4"/>
+    <texture name="affiche_expo" type="2d" file="affiche_expo.png"/>
+    <material name="affiche_expo" texture="affiche_expo" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="affiche_concert" type="2d" file="affiche_concert.png"/>
+    <material name="affiche_concert" texture="affiche_concert" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="affiche_prudence" type="2d" file="affiche_prudence.png"/>
+    <material name="affiche_prudence" texture="affiche_prudence" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="panneau_glissant" type="2d" file="panneau_glissant.png"/>
+    <material name="panneau_glissant" texture="panneau_glissant" specular="0.3" shininess="0.6" metallic="0" roughness="0.4"/>
+    <texture name="tissu_sac" type="2d" file="tissu_sac.png"/>
+    <material name="tissu_sac" texture="tissu_sac" specular="0.075" shininess="0.15" metallic="0" roughness="0.85"/>
+    <texture name="sangle" type="2d" file="sangle.png"/>
+    <material name="sangle" texture="sangle" specular="0.075" shininess="0.15" metallic="0" roughness="0.85"/>
+    <texture name="plastique_gris" type="2d" file="plastique_gris.png"/>
+    <material name="plastique_gris" texture="plastique_gris" specular="0.275" shininess="0.55" metallic="0" roughness="0.45"/>
+    <texture name="plastique_clair" type="2d" file="plastique_clair.png"/>
+    <material name="plastique_clair" texture="plastique_clair" specular="0.3" shininess="0.6" metallic="0" roughness="0.4"/>
+    <texture name="etiquette_factice" type="2d" file="etiquette_factice.png"/>
+    <material name="etiquette_factice" texture="etiquette_factice" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="batterie" type="2d" file="batterie.png"/>
+    <material name="batterie" texture="batterie" specular="0.25" shininess="0.5" metallic="0" roughness="0.5"/>
+    <texture name="circuit" type="2d" file="circuit.png"/>
+    <material name="circuit" texture="circuit" specular="0.25" shininess="0.5" metallic="0.1" roughness="0.5"/>
+    <texture name="fil_rouge" type="2d" file="fil_rouge.png"/>
+    <material name="fil_rouge" texture="fil_rouge" specular="0.25" shininess="0.5" metallic="0" roughness="0.5"/>
+    <texture name="fil_bleu" type="2d" file="fil_bleu.png"/>
+    <material name="fil_bleu" texture="fil_bleu" specular="0.25" shininess="0.5" metallic="0" roughness="0.5"/>
+    <texture name="fil_jaune" type="2d" file="fil_jaune.png"/>
+    <material name="fil_jaune" texture="fil_jaune" specular="0.25" shininess="0.5" metallic="0" roughness="0.5"/>
+    <texture name="fil_noir" type="2d" file="fil_noir.png"/>
+    <material name="fil_noir" texture="fil_noir" specular="0.25" shininess="0.5" metallic="0" roughness="0.5"/>
+    <texture name="plastique_noir" type="2d" file="plastique_noir.png"/>
+    <material name="plastique_noir" texture="plastique_noir" specular="0.3" shininess="0.6" metallic="0" roughness="0.4"/>
+    <texture name="fil_vert" type="2d" file="fil_vert.png"/>
+    <material name="fil_vert" texture="fil_vert" specular="0.25" shininess="0.5" metallic="0" roughness="0.5"/>
+    <texture name="fil_blanc" type="2d" file="fil_blanc.png"/>
+    <material name="fil_blanc" texture="fil_blanc" specular="0.25" shininess="0.5" metallic="0" roughness="0.5"/>
+    <texture name="fermeture" type="2d" file="fermeture.png"/>
+    <material name="fermeture" texture="fermeture" specular="0.3" shininess="0.6" metallic="0.6" roughness="0.4"/>
+    <texture name="tricot" type="2d" file="tricot.png"/>
+    <material name="tricot" texture="tricot" specular="0.025" shininess="0.05" metallic="0" roughness="0.95"/>
+    <texture name="cahier" type="2d" file="cahier.png"/>
+    <material name="cahier" texture="cahier" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="trousse" type="2d" file="trousse.png"/>
+    <material name="trousse" texture="trousse" specular="0.1" shininess="0.2" metallic="0" roughness="0.8"/>
+    <texture name="ballast" type="2d" file="ballast.png"/>
+    <material name="ballast" texture="ballast" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="bouteille" type="2d" file="bouteille.png"/>
+    <material name="bouteille" texture="bouteille" specular="0.45" shininess="0.9" metallic="0" roughness="0.1"/>
+    <texture name="coupe" type="2d" file="coupe.png"/>
+    <material name="coupe" texture="coupe" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="distributeur" type="2d" file="distributeur.png"/>
+    <material name="distributeur" texture="distributeur" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="gobelet" type="2d" file="gobelet.png"/>
+    <material name="gobelet" texture="gobelet" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="journal" type="2d" file="journal.png"/>
+    <material name="journal" texture="journal" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="nom_station" type="2d" file="nom_station.png"/>
+    <material name="nom_station" texture="nom_station" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="panneau_correspondance" type="2d" file="panneau_correspondance.png"/>
+    <material name="panneau_correspondance" texture="panneau_correspondance" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="panneau_direction" type="2d" file="panneau_direction.png"/>
+    <material name="panneau_direction" texture="panneau_direction" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="panneau_quai_sud" type="2d" file="panneau_quai_sud.png"/>
+    <material name="panneau_quai_sud" texture="panneau_quai_sud" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="plan_reseau" type="2d" file="plan_reseau.png"/>
+    <material name="plan_reseau" texture="plan_reseau" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="podotactile" type="2d" file="podotactile.png"/>
+    <material name="podotactile" texture="podotactile" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="poubelle" type="2d" file="poubelle.png"/>
+    <material name="poubelle" texture="poubelle" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="rail" type="2d" file="rail.png"/>
+    <material name="rail" texture="rail" specular="0.35" shininess="0.7" metallic="0.8" roughness="0.3"/>
+    <texture name="rame_bout" type="2d" file="rame_bout.png"/>
+    <material name="rame_bout" texture="rame_bout" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="rame_flanc" type="2d" file="rame_flanc.png"/>
+    <material name="rame_flanc" texture="rame_flanc" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="rayures_rouge" type="2d" file="rayures_rouge.png"/>
+    <material name="rayures_rouge" texture="rayures_rouge" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="rouge_vif" type="2d" file="rouge_vif.png"/>
+    <material name="rouge_vif" texture="rouge_vif" specular="0.325" shininess="0.65" metallic="0" roughness="0.35"/>
+    <texture name="sac_courses" type="2d" file="sac_courses.png"/>
+    <material name="sac_courses" texture="sac_courses" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="siege_jaune" type="2d" file="siege_jaune.png"/>
+    <material name="siege_jaune" texture="siege_jaune" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="siege_orange" type="2d" file="siege_orange.png"/>
+    <material name="siege_orange" texture="siege_orange" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="siege_rouge" type="2d" file="siege_rouge.png"/>
+    <material name="siege_rouge" texture="siege_rouge" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="siege_vert" type="2d" file="siege_vert.png"/>
+    <material name="siege_vert" texture="siege_vert" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="tissu_gris" type="2d" file="tissu_gris.png"/>
+    <material name="tissu_gris" texture="tissu_gris" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="tissu_rouge" type="2d" file="tissu_rouge.png"/>
+    <material name="tissu_rouge" texture="tissu_rouge" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="tissu_vert" type="2d" file="tissu_vert.png"/>
+    <material name="tissu_vert" texture="tissu_vert" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="traverse" type="2d" file="traverse.png"/>
+    <material name="traverse" texture="traverse" specular="0.2" shininess="0.4" metallic="0" roughness="0.6"/>
+    <texture name="valise_bleue" type="2d" file="valise_bleue.png"/>
+    <material name="valise_bleue" texture="valise_bleue" specular="0.35" shininess="0.7" metallic="0" roughness="0.3"/>
+    <texture name="valise_grise" type="2d" file="valise_grise.png"/>
+    <material name="valise_grise" texture="valise_grise" specular="0.35" shininess="0.7" metallic="0" roughness="0.3"/>
+    <texture name="valise_rouge" type="2d" file="valise_rouge.png"/>
+    <material name="valise_rouge" texture="valise_rouge" specular="0.35" shininess="0.7" metallic="0" roughness="0.3"/>
+    <texture name="verre" type="2d" file="verre.png"/>
+    <material name="verre" texture="verre" specular="0.475" shininess="0.95" metallic="0" roughness="0.05"/>
+    <mesh name="Sol" file="visuel/Sol.obj" inertia="shell"/>
+    <mesh name="BandesPodotactiles" file="visuel/BandesPodotactiles.obj" inertia="shell"/>
+    <mesh name="Ballast" file="visuel/Ballast.obj" inertia="shell"/>
+    <mesh name="Traverses" file="visuel/Traverses.obj" inertia="shell"/>
+    <mesh name="Rails" file="visuel/Rails.obj" inertia="shell"/>
+    <mesh name="Heurtoirs" file="visuel/Heurtoirs.obj" inertia="shell"/>
+    <mesh name="RameFlancs" file="visuel/RameFlancs.obj" inertia="shell"/>
+    <mesh name="RameBouts" file="visuel/RameBouts.obj" inertia="shell"/>
+    <mesh name="RameToit" file="visuel/RameToit.obj" inertia="shell"/>
+    <mesh name="Murs" file="visuel/Murs.obj" inertia="shell"/>
+    <mesh name="Chaperons" file="visuel/Chaperons.obj" inertia="shell"/>
+    <mesh name="Mezzanine" file="visuel/Mezzanine.obj" inertia="shell"/>
+    <mesh name="Poteaux" file="visuel/Poteaux.obj" inertia="shell"/>
+    <mesh name="Escalier" file="visuel/Escalier.obj" inertia="shell"/>
+    <mesh name="NezMarches" file="visuel/NezMarches.obj" inertia="shell"/>
+    <mesh name="GardeCorps" file="visuel/GardeCorps.obj" inertia="shell"/>
+    <mesh name="GardeCorps_hull0" file="collision/GardeCorps_hull0.obj"/>
+    <mesh name="GardeCorps_hull1" file="collision/GardeCorps_hull1.obj"/>
+    <mesh name="GardeCorps_hull2" file="collision/GardeCorps_hull2.obj"/>
+    <mesh name="GardeCorps_hull3" file="collision/GardeCorps_hull3.obj"/>
+    <mesh name="GardeCorps_hull4" file="collision/GardeCorps_hull4.obj"/>
+    <mesh name="GardeCorps_hull5" file="collision/GardeCorps_hull5.obj"/>
+    <mesh name="GardeCorps_hull6" file="collision/GardeCorps_hull6.obj"/>
+    <mesh name="GardeCorps_hull7" file="collision/GardeCorps_hull7.obj"/>
+    <mesh name="GardeCorps_hull8" file="collision/GardeCorps_hull8.obj"/>
+    <mesh name="GardeCorps_hull9" file="collision/GardeCorps_hull9.obj"/>
+    <mesh name="GardeCorps_hull10" file="collision/GardeCorps_hull10.obj"/>
+    <mesh name="GardeCorps_hull11" file="collision/GardeCorps_hull11.obj"/>
+    <mesh name="GardeCorps_hull12" file="collision/GardeCorps_hull12.obj"/>
+    <mesh name="GardeCorps_hull13" file="collision/GardeCorps_hull13.obj"/>
+    <mesh name="GardeCorps_hull14" file="collision/GardeCorps_hull14.obj"/>
+    <mesh name="GardeCorps_hull15" file="collision/GardeCorps_hull15.obj"/>
+    <mesh name="GardeCorps_hull16" file="collision/GardeCorps_hull16.obj"/>
+    <mesh name="GardeCorps_hull17" file="collision/GardeCorps_hull17.obj"/>
+    <mesh name="GardeCorps_hull18" file="collision/GardeCorps_hull18.obj"/>
+    <mesh name="GardeCorps_hull19" file="collision/GardeCorps_hull19.obj"/>
+    <mesh name="GardeCorps_hull20" file="collision/GardeCorps_hull20.obj"/>
+    <mesh name="GardeCorps_hull21" file="collision/GardeCorps_hull21.obj"/>
+    <mesh name="GardeCorps_hull22" file="collision/GardeCorps_hull22.obj"/>
+    <mesh name="EscalierSortie" file="visuel/EscalierSortie.obj" inertia="shell"/>
+    <mesh name="EscalierSortie_nez" file="visuel/EscalierSortie_nez.obj" inertia="shell"/>
+    <mesh name="EscalierSortie_mc" file="visuel/EscalierSortie_mc.obj" inertia="shell"/>
+    <mesh name="EscalierSortie_mc_hull0" file="collision/EscalierSortie_mc_hull0.obj"/>
+    <mesh name="EscalierSortie_mc_hull1" file="collision/EscalierSortie_mc_hull1.obj"/>
+    <mesh name="SiegesNord1_0" file="visuel/SiegesNord1_0.obj" inertia="shell"/>
+    <mesh name="SiegesNord1_1" file="visuel/SiegesNord1_1.obj" inertia="shell"/>
+    <mesh name="SiegesNord1_2" file="visuel/SiegesNord1_2.obj" inertia="shell"/>
+    <mesh name="SiegesNord1_3" file="visuel/SiegesNord1_3.obj" inertia="shell"/>
+    <mesh name="SiegesNord1_pieds" file="visuel/SiegesNord1_pieds.obj" inertia="shell"/>
+    <mesh name="SiegesNord2_0" file="visuel/SiegesNord2_0.obj" inertia="shell"/>
+    <mesh name="SiegesNord2_1" file="visuel/SiegesNord2_1.obj" inertia="shell"/>
+    <mesh name="SiegesNord2_2" file="visuel/SiegesNord2_2.obj" inertia="shell"/>
+    <mesh name="SiegesNord2_3" file="visuel/SiegesNord2_3.obj" inertia="shell"/>
+    <mesh name="SiegesNord2_pieds" file="visuel/SiegesNord2_pieds.obj" inertia="shell"/>
+    <mesh name="SiegesNord3_0" file="visuel/SiegesNord3_0.obj" inertia="shell"/>
+    <mesh name="SiegesNord3_1" file="visuel/SiegesNord3_1.obj" inertia="shell"/>
+    <mesh name="SiegesNord3_2" file="visuel/SiegesNord3_2.obj" inertia="shell"/>
+    <mesh name="SiegesNord3_3" file="visuel/SiegesNord3_3.obj" inertia="shell"/>
+    <mesh name="SiegesNord3_pieds" file="visuel/SiegesNord3_pieds.obj" inertia="shell"/>
+    <mesh name="SiegesSud1_0" file="visuel/SiegesSud1_0.obj" inertia="shell"/>
+    <mesh name="SiegesSud1_1" file="visuel/SiegesSud1_1.obj" inertia="shell"/>
+    <mesh name="SiegesSud1_2" file="visuel/SiegesSud1_2.obj" inertia="shell"/>
+    <mesh name="SiegesSud1_3" file="visuel/SiegesSud1_3.obj" inertia="shell"/>
+    <mesh name="SiegesSud1_pieds" file="visuel/SiegesSud1_pieds.obj" inertia="shell"/>
+    <mesh name="NomStation0" file="visuel/NomStation0.obj" inertia="shell"/>
+    <mesh name="NomStation0_poteau" file="visuel/NomStation0_poteau.obj" inertia="shell"/>
+    <mesh name="NomStation0_poteau_hull0" file="collision/NomStation0_poteau_hull0.obj"/>
+    <mesh name="NomStation1" file="visuel/NomStation1.obj" inertia="shell"/>
+    <mesh name="NomStation1_poteau" file="visuel/NomStation1_poteau.obj" inertia="shell"/>
+    <mesh name="NomStation1_poteau_hull0" file="collision/NomStation1_poteau_hull0.obj"/>
+    <mesh name="NomStation2" file="visuel/NomStation2.obj" inertia="shell"/>
+    <mesh name="NomStation2_poteau" file="visuel/NomStation2_poteau.obj" inertia="shell"/>
+    <mesh name="NomStation2_poteau_hull0" file="collision/NomStation2_poteau_hull0.obj"/>
+    <mesh name="NomStation3" file="visuel/NomStation3.obj" inertia="shell"/>
+    <mesh name="NomStation3_poteau" file="visuel/NomStation3_poteau.obj" inertia="shell"/>
+    <mesh name="NomStation3_poteau_hull0" file="collision/NomStation3_poteau_hull0.obj"/>
+    <mesh name="DirectionNord" file="visuel/DirectionNord.obj" inertia="shell"/>
+    <mesh name="DirectionNord_poteau" file="visuel/DirectionNord_poteau.obj" inertia="shell"/>
+    <mesh name="DirectionNord_poteau_hull0" file="collision/DirectionNord_poteau_hull0.obj"/>
+    <mesh name="QuaiSud" file="visuel/QuaiSud.obj" inertia="shell"/>
+    <mesh name="QuaiSud_poteau" file="visuel/QuaiSud_poteau.obj" inertia="shell"/>
+    <mesh name="QuaiSud_poteau_hull0" file="collision/QuaiSud_poteau_hull0.obj"/>
+    <mesh name="Poubelle0" file="visuel/Poubelle0.obj" inertia="shell"/>
+    <mesh name="Poubelle0_hull0" file="collision/Poubelle0_hull0.obj"/>
+    <mesh name="Poubelle1" file="visuel/Poubelle1.obj" inertia="shell"/>
+    <mesh name="Poubelle1_hull0" file="collision/Poubelle1_hull0.obj"/>
+    <mesh name="Poubelle2" file="visuel/Poubelle2.obj" inertia="shell"/>
+    <mesh name="Poubelle2_hull0" file="collision/Poubelle2_hull0.obj"/>
+    <mesh name="Poubelle3" file="visuel/Poubelle3.obj" inertia="shell"/>
+    <mesh name="Poubelle3_hull0" file="collision/Poubelle3_hull0.obj"/>
+    <mesh name="Poubelle4" file="visuel/Poubelle4.obj" inertia="shell"/>
+    <mesh name="Poubelle4_hull0" file="collision/Poubelle4_hull0.obj"/>
+    <mesh name="Poubelle5" file="visuel/Poubelle5.obj" inertia="shell"/>
+    <mesh name="Poubelle5_hull0" file="collision/Poubelle5_hull0.obj"/>
+    <mesh name="AfficheNord1" file="visuel/AfficheNord1.obj" inertia="shell"/>
+    <mesh name="AfficheNord1_support" file="visuel/AfficheNord1_support.obj" inertia="shell"/>
+    <mesh name="AfficheNord2" file="visuel/AfficheNord2.obj" inertia="shell"/>
+    <mesh name="AfficheNord2_support" file="visuel/AfficheNord2_support.obj" inertia="shell"/>
+    <mesh name="AfficheSud1" file="visuel/AfficheSud1.obj" inertia="shell"/>
+    <mesh name="AfficheSud1_support" file="visuel/AfficheSud1_support.obj" inertia="shell"/>
+    <mesh name="TravauxB1_cadre" file="visuel/TravauxB1_cadre.obj" inertia="shell"/>
+    <mesh name="TravauxB1_panneau" file="visuel/TravauxB1_panneau.obj" inertia="shell"/>
+    <mesh name="TravauxB2_cadre" file="visuel/TravauxB2_cadre.obj" inertia="shell"/>
+    <mesh name="TravauxB2_panneau" file="visuel/TravauxB2_panneau.obj" inertia="shell"/>
+    <mesh name="TravauxB3_cadre" file="visuel/TravauxB3_cadre.obj" inertia="shell"/>
+    <mesh name="TravauxB3_panneau" file="visuel/TravauxB3_panneau.obj" inertia="shell"/>
+    <mesh name="ProtegeCable" file="visuel/ProtegeCable.obj" inertia="shell"/>
+    <mesh name="TourniquetsCaissons" file="visuel/TourniquetsCaissons.obj" inertia="shell"/>
+    <mesh name="Separation" file="visuel/Separation.obj" inertia="shell"/>
+    <mesh name="TourniquetsBras" file="visuel/TourniquetsBras.obj" inertia="shell"/>
+    <mesh name="TourniquetsBras_hull0" file="collision/TourniquetsBras_hull0.obj"/>
+    <mesh name="TourniquetsBras_hull1" file="collision/TourniquetsBras_hull1.obj"/>
+    <mesh name="TourniquetsBras_hull2" file="collision/TourniquetsBras_hull2.obj"/>
+    <mesh name="TourniquetsBras_hull3" file="collision/TourniquetsBras_hull3.obj"/>
+    <mesh name="TourniquetsBras_hull4" file="collision/TourniquetsBras_hull4.obj"/>
+    <mesh name="TourniquetsBras_hull5" file="collision/TourniquetsBras_hull5.obj"/>
+    <mesh name="TourniquetsBras_hull6" file="collision/TourniquetsBras_hull6.obj"/>
+    <mesh name="TourniquetsBras_hull7" file="collision/TourniquetsBras_hull7.obj"/>
+    <mesh name="TourniquetsBras_hull8" file="collision/TourniquetsBras_hull8.obj"/>
+    <mesh name="TourniquetsBras_hull9" file="collision/TourniquetsBras_hull9.obj"/>
+    <mesh name="TourniquetsBras_hull10" file="collision/TourniquetsBras_hull10.obj"/>
+    <mesh name="TourniquetsBras_hull11" file="collision/TourniquetsBras_hull11.obj"/>
+    <mesh name="Distributeur0_caisse" file="visuel/Distributeur0_caisse.obj" inertia="shell"/>
+    <mesh name="Distributeur0_face" file="visuel/Distributeur0_face.obj" inertia="shell"/>
+    <mesh name="Distributeur1_caisse" file="visuel/Distributeur1_caisse.obj" inertia="shell"/>
+    <mesh name="Distributeur1_face" file="visuel/Distributeur1_face.obj" inertia="shell"/>
+    <mesh name="Guichet_bas" file="visuel/Guichet_bas.obj" inertia="shell"/>
+    <mesh name="Guichet_vitre" file="visuel/Guichet_vitre.obj" inertia="shell"/>
+    <mesh name="PlanReseau" file="visuel/PlanReseau.obj" inertia="shell"/>
+    <mesh name="PlanReseau_support" file="visuel/PlanReseau_support.obj" inertia="shell"/>
+    <mesh name="Sortie" file="visuel/Sortie.obj" inertia="shell"/>
+    <mesh name="Sortie_poteau" file="visuel/Sortie_poteau.obj" inertia="shell"/>
+    <mesh name="Sortie_poteau_hull0" file="collision/Sortie_poteau_hull0.obj"/>
+    <mesh name="Correspondance" file="visuel/Correspondance.obj" inertia="shell"/>
+    <mesh name="Correspondance_poteau" file="visuel/Correspondance_poteau.obj" inertia="shell"/>
+    <mesh name="Correspondance_poteau_hull0" file="collision/Correspondance_poteau_hull0.obj"/>
+    <mesh name="ProtegeCable2" file="visuel/ProtegeCable2.obj" inertia="shell"/>
+    <mesh name="AssisDebout1_planche" file="visuel/AssisDebout1_planche.obj" inertia="shell"/>
+    <mesh name="AssisDebout1_pieds" file="visuel/AssisDebout1_pieds.obj" inertia="shell"/>
+    <mesh name="AssisDebout2_planche" file="visuel/AssisDebout2_planche.obj" inertia="shell"/>
+    <mesh name="AssisDebout2_pieds" file="visuel/AssisDebout2_pieds.obj" inertia="shell"/>
+    <mesh name="AssisDebout3_planche" file="visuel/AssisDebout3_planche.obj" inertia="shell"/>
+    <mesh name="AssisDebout3_pieds" file="visuel/AssisDebout3_pieds.obj" inertia="shell"/>
+    <mesh name="AfficheCouloir" file="visuel/AfficheCouloir.obj" inertia="shell"/>
+    <mesh name="AfficheCouloir_support" file="visuel/AfficheCouloir_support.obj" inertia="shell"/>
+    <mesh name="Carton0" file="visuel/Carton0.obj" inertia="shell"/>
+    <mesh name="Carton1" file="visuel/Carton1.obj" inertia="shell"/>
+    <mesh name="Carton2" file="visuel/Carton2.obj" inertia="shell"/>
+    <mesh name="Carton3" file="visuel/Carton3.obj" inertia="shell"/>
+    <mesh name="PanneauGlissant" file="visuel/PanneauGlissant.obj" inertia="shell"/>
+    <mesh name="PanneauGlissant_hull0" file="collision/PanneauGlissant_hull0.obj"/>
+    <mesh name="ValiseGrise_coque" file="visuel/ValiseGrise_coque.obj" inertia="shell"/>
+    <mesh name="ValiseGrise_pieds" file="visuel/ValiseGrise_pieds.obj" inertia="shell"/>
+    <mesh name="ValiseGrise_poignee" file="visuel/ValiseGrise_poignee.obj" inertia="shell"/>
+    <mesh name="SacSportQuai" file="visuel/SacSportQuai.obj" inertia="shell"/>
+    <mesh name="SacSportQuai_hull0" file="collision/SacSportQuai_hull0.obj"/>
+    <mesh name="SacSportQuai_anse" file="visuel/SacSportQuai_anse.obj" inertia="shell"/>
+    <mesh name="JournalQuai" file="visuel/JournalQuai.obj" inertia="shell"/>
+    <mesh name="GobeletQuai" file="visuel/GobeletQuai.obj" inertia="shell"/>
+    <mesh name="GobeletQuai_hull0" file="collision/GobeletQuai_hull0.obj"/>
+    <mesh name="BouteilleQuai" file="visuel/BouteilleQuai.obj" inertia="shell"/>
+    <mesh name="BouteilleQuai_hull0" file="collision/BouteilleQuai_hull0.obj"/>
+    <mesh name="SacDosGris_corps" file="visuel/SacDosGris_corps.obj" inertia="shell"/>
+    <mesh name="SacDosGris_poche" file="visuel/SacDosGris_poche.obj" inertia="shell"/>
+    <mesh name="SacDosGris_sangles" file="visuel/SacDosGris_sangles.obj" inertia="shell"/>
+    <mesh name="ValiseRouge_coque" file="visuel/ValiseRouge_coque.obj" inertia="shell"/>
+    <mesh name="ValiseRouge_pieds" file="visuel/ValiseRouge_pieds.obj" inertia="shell"/>
+    <mesh name="ValiseRouge_poignee" file="visuel/ValiseRouge_poignee.obj" inertia="shell"/>
+    <mesh name="SacCourses" file="visuel/SacCourses.obj" inertia="shell"/>
+    <mesh name="SacDosRouge_corps" file="visuel/SacDosRouge_corps.obj" inertia="shell"/>
+    <mesh name="SacDosRouge_poche" file="visuel/SacDosRouge_poche.obj" inertia="shell"/>
+    <mesh name="SacDosRouge_sangles" file="visuel/SacDosRouge_sangles.obj" inertia="shell"/>
+    <mesh name="GobeletCouloir" file="visuel/GobeletCouloir.obj" inertia="shell"/>
+    <mesh name="GobeletCouloir_hull0" file="collision/GobeletCouloir_hull0.obj"/>
+    <mesh name="JournalCouloir" file="visuel/JournalCouloir.obj" inertia="shell"/>
+    <mesh name="ValiseBleue_coque" file="visuel/ValiseBleue_coque.obj" inertia="shell"/>
+    <mesh name="ValiseBleue_pieds" file="visuel/ValiseBleue_pieds.obj" inertia="shell"/>
+    <mesh name="ValiseBleue_poignee" file="visuel/ValiseBleue_poignee.obj" inertia="shell"/>
+    <mesh name="SacSportCouloir" file="visuel/SacSportCouloir.obj" inertia="shell"/>
+    <mesh name="SacSportCouloir_hull0" file="collision/SacSportCouloir_hull0.obj"/>
+    <mesh name="SacSportCouloir_anse" file="visuel/SacSportCouloir_anse.obj" inertia="shell"/>
+    <mesh name="Parapluie" file="visuel/Parapluie.obj" inertia="shell"/>
+    <mesh name="Parapluie_hull0" file="collision/Parapluie_hull0.obj"/>
+    <mesh name="PlaqueDos" file="visuel/PlaqueDos.obj" inertia="shell"/>
+    <mesh name="PlaqueFond" file="visuel/PlaqueFond.obj" inertia="shell"/>
+    <mesh name="Bretelles" file="visuel/Bretelles.obj" inertia="shell"/>
+    <mesh name="RubanAvant" file="visuel/RubanAvant.obj" inertia="shell"/>
+    <mesh name="DentsAvant" file="visuel/DentsAvant.obj" inertia="shell"/>
+    <mesh name="Dents0_ruban" file="visuel/Dents0_ruban.obj" inertia="shell"/>
+    <mesh name="Dents0" file="visuel/Dents0.obj" inertia="shell"/>
+    <mesh name="Dents1_ruban" file="visuel/Dents1_ruban.obj" inertia="shell"/>
+    <mesh name="Dents1" file="visuel/Dents1.obj" inertia="shell"/>
+    <mesh name="Dents2_ruban" file="visuel/Dents2_ruban.obj" inertia="shell"/>
+    <mesh name="Dents2" file="visuel/Dents2.obj" inertia="shell"/>
+    <mesh name="Dents3_ruban" file="visuel/Dents3_ruban.obj" inertia="shell"/>
+    <mesh name="Dents3" file="visuel/Dents3.obj" inertia="shell"/>
+    <mesh name="Dents4_ruban" file="visuel/Dents4_ruban.obj" inertia="shell"/>
+    <mesh name="Dents4" file="visuel/Dents4.obj" inertia="shell"/>
+    <mesh name="Dents5_ruban" file="visuel/Dents5_ruban.obj" inertia="shell"/>
+    <mesh name="Dents5" file="visuel/Dents5.obj" inertia="shell"/>
+    <mesh name="Curseur" file="visuel/Curseur.obj" inertia="shell"/>
+    <mesh name="Tirette" file="visuel/Tirette.obj" inertia="shell"/>
+    <mesh name="Cahier" file="visuel/Cahier.obj" inertia="shell"/>
+    <mesh name="Bouteille" file="visuel/Bouteille.obj" inertia="shell"/>
+    <mesh name="Bouteille_hull0" file="collision/Bouteille_hull0.obj"/>
+    <mesh name="Bouteille_hull1" file="collision/Bouteille_hull1.obj"/>
+    <mesh name="ParoiBoite0" file="visuel/ParoiBoite0.obj" inertia="shell"/>
+    <mesh name="ParoiBoite1" file="visuel/ParoiBoite1.obj" inertia="shell"/>
+    <mesh name="ParoiBoite2" file="visuel/ParoiBoite2.obj" inertia="shell"/>
+    <mesh name="ParoiBoite3" file="visuel/ParoiBoite3.obj" inertia="shell"/>
+    <mesh name="ParoiBoite4" file="visuel/ParoiBoite4.obj" inertia="shell"/>
+    <mesh name="EtiquetteCote" file="visuel/EtiquetteCote.obj" inertia="shell"/>
+    <mesh name="Couvercle" file="visuel/Couvercle.obj" inertia="shell"/>
+    <mesh name="EtiquetteCouvercle" file="visuel/EtiquetteCouvercle.obj" inertia="shell"/>
+    <mesh name="Pull" file="visuel/Pull.obj" inertia="shell"/>
+    <mesh name="Trousse" file="visuel/Trousse.obj" inertia="shell"/>
+    <mesh name="Trousse_hull0" file="collision/Trousse_hull0.obj"/>
+    <mesh name="BatterieA" file="visuel/BatterieA.obj" inertia="shell"/>
+    <mesh name="CarteA" file="visuel/CarteA.obj" inertia="shell"/>
+    <mesh name="ComposantsA" file="visuel/ComposantsA.obj" inertia="shell"/>
+    <mesh name="FilRougeA_0" file="visuel/FilRougeA_0.obj" inertia="shell"/>
+    <mesh name="FilRougeA_0_hull0" file="collision/FilRougeA_0_hull0.obj"/>
+    <mesh name="FilRougeA_1" file="visuel/FilRougeA_1.obj" inertia="shell"/>
+    <mesh name="FilRougeA_1_hull0" file="collision/FilRougeA_1_hull0.obj"/>
+    <mesh name="FilRougeA_2" file="visuel/FilRougeA_2.obj" inertia="shell"/>
+    <mesh name="FilRougeA_2_hull0" file="collision/FilRougeA_2_hull0.obj"/>
+    <mesh name="FilNoirA_0" file="visuel/FilNoirA_0.obj" inertia="shell"/>
+    <mesh name="FilNoirA_0_hull0" file="collision/FilNoirA_0_hull0.obj"/>
+    <mesh name="FilNoirA_1" file="visuel/FilNoirA_1.obj" inertia="shell"/>
+    <mesh name="FilNoirA_1_hull0" file="collision/FilNoirA_1_hull0.obj"/>
+    <mesh name="FilNoirA_2" file="visuel/FilNoirA_2.obj" inertia="shell"/>
+    <mesh name="FilNoirA_2_hull0" file="collision/FilNoirA_2_hull0.obj"/>
+    <mesh name="FilJauneA_0" file="visuel/FilJauneA_0.obj" inertia="shell"/>
+    <mesh name="FilJauneA_0_hull0" file="collision/FilJauneA_0_hull0.obj"/>
+    <mesh name="FilJauneA_1" file="visuel/FilJauneA_1.obj" inertia="shell"/>
+    <mesh name="FilJauneA_1_hull0" file="collision/FilJauneA_1_hull0.obj"/>
+    <mesh name="FilJauneA_2" file="visuel/FilJauneA_2.obj" inertia="shell"/>
+    <mesh name="FilJauneA_2_hull0" file="collision/FilJauneA_2_hull0.obj"/>
+    <mesh name="FilJauneA_3" file="visuel/FilJauneA_3.obj" inertia="shell"/>
+    <mesh name="FilJauneA_3_hull0" file="collision/FilJauneA_3_hull0.obj"/>
+    <mesh name="Collier" file="visuel/Collier.obj" inertia="shell"/>
+    <mesh name="CollierPatte0" file="visuel/CollierPatte0.obj" inertia="shell"/>
+    <mesh name="CollierPatte1" file="visuel/CollierPatte1.obj" inertia="shell"/>
+    <mesh name="BoitierB" file="visuel/BoitierB.obj" inertia="shell"/>
+    <mesh name="CarteB" file="visuel/CarteB.obj" inertia="shell"/>
+    <mesh name="ComposantsB" file="visuel/ComposantsB.obj" inertia="shell"/>
+    <mesh name="EtiquetteB" file="visuel/EtiquetteB.obj" inertia="shell"/>
+    <mesh name="ConnecteurC1" file="visuel/ConnecteurC1.obj" inertia="shell"/>
+    <mesh name="FilBleuC1_0" file="visuel/FilBleuC1_0.obj" inertia="shell"/>
+    <mesh name="FilBleuC1_0_hull0" file="collision/FilBleuC1_0_hull0.obj"/>
+    <mesh name="FilBleuC1_1" file="visuel/FilBleuC1_1.obj" inertia="shell"/>
+    <mesh name="FilBleuC1_1_hull0" file="collision/FilBleuC1_1_hull0.obj"/>
+    <mesh name="FilBleuC1_2" file="visuel/FilBleuC1_2.obj" inertia="shell"/>
+    <mesh name="FilBleuC1_2_hull0" file="collision/FilBleuC1_2_hull0.obj"/>
+    <mesh name="ConnecteurC2" file="visuel/ConnecteurC2.obj" inertia="shell"/>
+    <mesh name="FilVertC2_0" file="visuel/FilVertC2_0.obj" inertia="shell"/>
+    <mesh name="FilVertC2_0_hull0" file="collision/FilVertC2_0_hull0.obj"/>
+    <mesh name="FilVertC2_1" file="visuel/FilVertC2_1.obj" inertia="shell"/>
+    <mesh name="FilVertC2_1_hull0" file="collision/FilVertC2_1_hull0.obj"/>
+    <mesh name="FilVertC2_2" file="visuel/FilVertC2_2.obj" inertia="shell"/>
+    <mesh name="FilVertC2_2_hull0" file="collision/FilVertC2_2_hull0.obj"/>
+    <mesh name="FilVertC2_3" file="visuel/FilVertC2_3.obj" inertia="shell"/>
+    <mesh name="FilVertC2_3_hull0" file="collision/FilVertC2_3_hull0.obj"/>
+    <mesh name="ConnecteurC3" file="visuel/ConnecteurC3.obj" inertia="shell"/>
+    <mesh name="FilBlancC3_0" file="visuel/FilBlancC3_0.obj" inertia="shell"/>
+    <mesh name="FilBlancC3_0_hull0" file="collision/FilBlancC3_0_hull0.obj"/>
+    <mesh name="FilBlancC3_1" file="visuel/FilBlancC3_1.obj" inertia="shell"/>
+    <mesh name="FilBlancC3_1_hull0" file="collision/FilBlancC3_1_hull0.obj"/>
+    <mesh name="FilBlancC3_2" file="visuel/FilBlancC3_2.obj" inertia="shell"/>
+    <mesh name="FilBlancC3_2_hull0" file="collision/FilBlancC3_2_hull0.obj"/>
+  </asset>
+
+  <worldbody>
+    <light name="Soleil" type="directional" pos="26.339411 -24.836588 40.957602" dir="-0.286788 0.496732 -0.819152" diffuse="0.55 0.55 0.52" specular="0.2 0.2 0.2" castshadow="true"/>
+    <light name="Rampe_370_0" type="spot" pos="37 0 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_325_0" type="spot" pos="32.5 0 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_280_0" type="spot" pos="28 0 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_225_40" type="spot" pos="22.5 4 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_225_m40" type="spot" pos="22.5 -4 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_175_40" type="spot" pos="17.5 4 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_175_m40" type="spot" pos="17.5 -4 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_120_0" type="spot" pos="12 0 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_120_55" type="spot" pos="12 5.5 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_120_m55" type="spot" pos="12 -5.5 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_60_0" type="spot" pos="6 0 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_60_55" type="spot" pos="6 5.5 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_60_m55" type="spot" pos="6 -5.5 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_0_0" type="spot" pos="0 0 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_0_55" type="spot" pos="0 5.5 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_0_m55" type="spot" pos="0 -5.5 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_m60_0" type="spot" pos="-6 0 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_m60_55" type="spot" pos="-6 5.5 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_m60_m55" type="spot" pos="-6 -5.5 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_m120_0" type="spot" pos="-12 0 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_m120_55" type="spot" pos="-12 5.5 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <light name="Rampe_m120_m55" type="spot" pos="-12 -5.5 3.6" dir="0 0 -1" cutoff="75" exponent="2" diffuse="0.35 0.339 0.322" specular="0.05 0.05 0.05" attenuation="1 0.05 0.01" castshadow="false"/>
+    <camera name="Cam_facile" pos="-14.5 3.9 3.4" xyaxes="0.165678 -0.98618 0 0.227137 0.038159 0.973115" fovy="60"/>
+    <camera name="Cam_difficile" pos="-14.6 -4 4.6" xyaxes="-0.212047 -0.977259 0 0.338131 -0.073368 0.938235" fovy="60"/>
+    <camera name="Cam_manipulation" pos="37.8 -1.7 2.8" xyaxes="0.797258 0.603638 0 -0.239761 0.316666 0.917735" fovy="60"/>
+    <site name="Depart_facile" pos="-12.5 5.6 0" quat="1 0 0 0" type="box" size="0.25 0.1 0.005" rgba="0.1 0.8 0.2 0.5" group="4"/>
+    <site name="Depart_difficile" pos="-13 -6.3 2.4" quat="1 0 0 0" type="box" size="0.25 0.1 0.005" rgba="0.1 0.8 0.2 0.5" group="4"/>
+    <site name="Poste_manipulation" pos="35.15 1.42 0" quat="0.707107 0 0 0.707107" type="box" size="0.25 0.1 0.005" rgba="0.1 0.8 0.2 0.5" group="4"/>
+
+    <!-- /Scene/Station/Sol -->
+    <geom class="visuel" mesh="Sol" material="sol_granit"/>
+    <geom class="collision" name="Sol_c0" type="box" pos="0 -5.55 -0.65" size="15 1.95 0.65"/>
+    <geom class="collision" name="Sol_c1" type="box" pos="0 5.55 -0.65" size="15 1.95 0.65"/>
+    <geom class="collision" name="Sol_c2" type="box" pos="20 0 -0.65" size="5 7.5 0.65"/>
+    <geom class="collision" name="Sol_c3" type="box" pos="32 0 -0.05" size="7 2 0.05"/>
+    <geom class="visuel" mesh="BandesPodotactiles" material="podotactile"/>
+    <geom class="collision" name="BandesPodotactiles_c0" type="box" pos="0 -3.85 0.002" size="15 0.25 0.002"/>
+    <geom class="collision" name="BandesPodotactiles_c1" type="box" pos="0 3.85 0.002" size="15 0.25 0.002"/>
+    <!-- /Scene/Station/Voies -->
+    <geom class="visuel" mesh="Ballast" material="ballast"/>
+    <geom class="collision" name="Ballast_c0" type="box" pos="0 0 -1.2" size="15 3.6 0.1"/>
+    <geom class="visuel" mesh="Traverses" material="traverse"/>
+    <geom class="collision" name="Traverses_c0" type="box" pos="-14.7 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c1" type="box" pos="-14.1 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c2" type="box" pos="-13.5 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c3" type="box" pos="-12.9 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c4" type="box" pos="-12.3 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c5" type="box" pos="-11.7 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c6" type="box" pos="-11.1 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c7" type="box" pos="-10.5 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c8" type="box" pos="-9.9 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c9" type="box" pos="-9.3 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c10" type="box" pos="-8.7 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c11" type="box" pos="-8.1 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c12" type="box" pos="-7.5 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c13" type="box" pos="-6.9 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c14" type="box" pos="-6.3 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c15" type="box" pos="-5.7 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c16" type="box" pos="-5.1 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c17" type="box" pos="-4.5 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c18" type="box" pos="-3.9 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c19" type="box" pos="-3.3 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c20" type="box" pos="-2.7 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c21" type="box" pos="-2.1 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c22" type="box" pos="-1.5 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c23" type="box" pos="-0.9 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c24" type="box" pos="-0.3 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c25" type="box" pos="0.3 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c26" type="box" pos="0.9 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c27" type="box" pos="1.5 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c28" type="box" pos="2.1 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c29" type="box" pos="2.7 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c30" type="box" pos="3.3 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c31" type="box" pos="3.9 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c32" type="box" pos="4.5 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c33" type="box" pos="5.1 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c34" type="box" pos="5.7 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c35" type="box" pos="6.3 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c36" type="box" pos="6.9 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c37" type="box" pos="7.5 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c38" type="box" pos="8.1 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c39" type="box" pos="8.7 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c40" type="box" pos="9.3 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c41" type="box" pos="9.9 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c42" type="box" pos="10.5 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c43" type="box" pos="11.1 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c44" type="box" pos="11.7 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c45" type="box" pos="12.3 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c46" type="box" pos="12.9 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c47" type="box" pos="13.5 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c48" type="box" pos="14.1 -1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c49" type="box" pos="-14.7 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c50" type="box" pos="-14.1 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c51" type="box" pos="-13.5 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c52" type="box" pos="-12.9 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c53" type="box" pos="-12.3 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c54" type="box" pos="-11.7 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c55" type="box" pos="-11.1 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c56" type="box" pos="-10.5 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c57" type="box" pos="-9.9 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c58" type="box" pos="-9.3 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c59" type="box" pos="-8.7 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c60" type="box" pos="-8.1 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c61" type="box" pos="-7.5 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c62" type="box" pos="-6.9 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c63" type="box" pos="-6.3 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c64" type="box" pos="-5.7 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c65" type="box" pos="-5.1 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c66" type="box" pos="-4.5 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c67" type="box" pos="-3.9 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c68" type="box" pos="-3.3 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c69" type="box" pos="-2.7 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c70" type="box" pos="-2.1 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c71" type="box" pos="-1.5 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c72" type="box" pos="-0.9 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c73" type="box" pos="-0.3 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c74" type="box" pos="0.3 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c75" type="box" pos="0.9 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c76" type="box" pos="1.5 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c77" type="box" pos="2.1 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c78" type="box" pos="2.7 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c79" type="box" pos="3.3 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c80" type="box" pos="3.9 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c81" type="box" pos="4.5 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c82" type="box" pos="5.1 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c83" type="box" pos="5.7 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c84" type="box" pos="6.3 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c85" type="box" pos="6.9 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c86" type="box" pos="7.5 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c87" type="box" pos="8.1 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c88" type="box" pos="8.7 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c89" type="box" pos="9.3 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c90" type="box" pos="9.9 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c91" type="box" pos="10.5 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c92" type="box" pos="11.1 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c93" type="box" pos="11.7 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c94" type="box" pos="12.3 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c95" type="box" pos="12.9 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c96" type="box" pos="13.5 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="collision" name="Traverses_c97" type="box" pos="14.1 1.8 -1.025" size="0.12 1.2 0.075"/>
+    <geom class="visuel" mesh="Rails" material="rail"/>
+    <geom class="collision" name="Rails_c0" type="box" pos="-0.3 -2.5175 -0.875" size="14.7 0.035 0.075"/>
+    <geom class="collision" name="Rails_c1" type="box" pos="-0.3 -1.0825 -0.875" size="14.7 0.035 0.075"/>
+    <geom class="collision" name="Rails_c2" type="box" pos="-0.3 1.0825 -0.875" size="14.7 0.035 0.075"/>
+    <geom class="collision" name="Rails_c3" type="box" pos="-0.3 2.5175 -0.875" size="14.7 0.035 0.075"/>
+    <geom class="visuel" mesh="Heurtoirs" material="rayures_rouge"/>
+    <geom class="collision" name="Heurtoirs_c0" type="box" pos="14.7 -1.8 -0.6" size="0.3 0.9 0.5"/>
+    <geom class="collision" name="Heurtoirs_c1" type="box" pos="14.7 1.8 -0.6" size="0.3 0.9 0.5"/>
+    <!-- /Scene/Station/Rame -->
+    <geom class="visuel" mesh="RameFlancs" material="rame_flanc"/>
+    <geom class="collision" name="RameFlancs_c0" type="box" pos="-6.6 0.6 0.95" size="8 0.005 1.7"/>
+    <geom class="collision" name="RameFlancs_c1" type="box" pos="-6.6 3 0.95" size="8 0.005 1.7"/>
+    <geom class="visuel" mesh="RameBouts" material="rame_bout"/>
+    <geom class="collision" name="RameBouts_c0" type="box" pos="-14.6 1.8 0.95" size="0.005 1.2 1.7"/>
+    <geom class="collision" name="RameBouts_c1" type="box" pos="1.4 1.8 0.95" size="0.005 1.2 1.7"/>
+    <geom class="visuel" mesh="RameToit" material="metal_brosse"/>
+    <geom class="collision" name="RameToit_c0" type="box" pos="-6.6 1.8 -0.75" size="8 1.2 0.005"/>
+    <geom class="collision" name="RameToit_c1" type="box" pos="-6.6 1.8 2.65" size="8 1.2 0.005"/>
+    <!-- /Scene/Station/Murs -->
+    <geom class="visuel" mesh="Murs" material="carrelage_metro"/>
+    <geom class="collision" name="Murs_c0" type="box" pos="5 -7.65 -0.05" size="20.3 0.15 1.25"/>
+    <geom class="collision" name="Murs_c1" type="box" pos="5 7.65 -0.05" size="20.3 0.15 1.25"/>
+    <geom class="collision" name="Murs_c2" type="box" pos="-15.15 0 -0.05" size="0.15 7.5 1.25"/>
+    <geom class="collision" name="Murs_c3" type="box" pos="25.15 -4.75 0.55" size="0.15 2.75 0.65"/>
+    <geom class="collision" name="Murs_c4" type="box" pos="25.15 4.75 0.55" size="0.15 2.75 0.65"/>
+    <geom class="collision" name="Murs_c5" type="box" pos="32.3 -2.15 0.55" size="7 0.15 0.65"/>
+    <geom class="collision" name="Murs_c6" type="box" pos="32.3 2.15 0.55" size="7 0.15 0.65"/>
+    <geom class="collision" name="Murs_c7" type="box" pos="39.15 0 0.55" size="0.15 2 0.65"/>
+    <geom class="visuel" mesh="Chaperons" material="coupe"/>
+    <!-- /Scene/Station/Mezzanine -->
+    <geom class="visuel" mesh="Mezzanine" material="sol_granit"/>
+    <geom class="collision" name="Mezzanine_c0" type="box" pos="-12 -6.05 2.3" size="3 1.45 0.1"/>
+    <geom class="visuel" mesh="Poteaux" material="carrelage_metro"/>
+    <geom class="collision" name="Poteaux_c0" type="box" pos="-14.6 -4.8 1.1" size="0.15 0.15 1.1"/>
+    <geom class="collision" name="Poteaux_c1" type="box" pos="-12 -4.8 1.1" size="0.15 0.15 1.1"/>
+    <geom class="collision" name="Poteaux_c2" type="box" pos="-9.3 -4.8 1.1" size="0.15 0.15 1.1"/>
+    <!-- /Scene/Station/Escalier -->
+    <geom class="visuel" mesh="Escalier" material="sol_granit"/>
+    <geom class="collision" name="Escalier_c0" type="box" pos="-8.85 -6.3 1.125" size="0.15 1 1.125"/>
+    <geom class="collision" name="Escalier_c1" type="box" pos="-8.55 -6.3 1.05" size="0.15 1 1.05"/>
+    <geom class="collision" name="Escalier_c2" type="box" pos="-8.25 -6.3 0.975" size="0.15 1 0.975"/>
+    <geom class="collision" name="Escalier_c3" type="box" pos="-7.95 -6.3 0.9" size="0.15 1 0.9"/>
+    <geom class="collision" name="Escalier_c4" type="box" pos="-7.65 -6.3 0.825" size="0.15 1 0.825"/>
+    <geom class="collision" name="Escalier_c5" type="box" pos="-7.35 -6.3 0.75" size="0.15 1 0.75"/>
+    <geom class="collision" name="Escalier_c6" type="box" pos="-7.05 -6.3 0.675" size="0.15 1 0.675"/>
+    <geom class="collision" name="Escalier_c7" type="box" pos="-6.75 -6.3 0.6" size="0.15 1 0.6"/>
+    <geom class="collision" name="Escalier_c8" type="box" pos="-6.45 -6.3 0.525" size="0.15 1 0.525"/>
+    <geom class="collision" name="Escalier_c9" type="box" pos="-6.15 -6.3 0.45" size="0.15 1 0.45"/>
+    <geom class="collision" name="Escalier_c10" type="box" pos="-5.85 -6.3 0.375" size="0.15 1 0.375"/>
+    <geom class="collision" name="Escalier_c11" type="box" pos="-5.55 -6.3 0.3" size="0.15 1 0.3"/>
+    <geom class="collision" name="Escalier_c12" type="box" pos="-5.25 -6.3 0.225" size="0.15 1 0.225"/>
+    <geom class="collision" name="Escalier_c13" type="box" pos="-4.95 -6.3 0.15" size="0.15 1 0.15"/>
+    <geom class="collision" name="Escalier_c14" type="box" pos="-4.65 -6.3 0.075" size="0.15 1 0.075"/>
+    <geom class="visuel" mesh="NezMarches" material="nez_marche"/>
+    <geom class="collision" name="NezMarches_c0" type="box" pos="-8.975 -6.3 2.252" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c1" type="box" pos="-8.675 -6.3 2.102" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c2" type="box" pos="-8.375 -6.3 1.952" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c3" type="box" pos="-8.075 -6.3 1.802" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c4" type="box" pos="-7.775 -6.3 1.652" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c5" type="box" pos="-7.475 -6.3 1.502" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c6" type="box" pos="-7.175 -6.3 1.352" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c7" type="box" pos="-6.875 -6.3 1.202" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c8" type="box" pos="-6.575 -6.3 1.052" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c9" type="box" pos="-6.275 -6.3 0.902" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c10" type="box" pos="-5.975 -6.3 0.752" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c11" type="box" pos="-5.675 -6.3 0.602" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c12" type="box" pos="-5.375 -6.3 0.452" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c13" type="box" pos="-5.075 -6.3 0.302" size="0.025 1 0.002"/>
+    <geom class="collision" name="NezMarches_c14" type="box" pos="-4.775 -6.3 0.152" size="0.025 1 0.002"/>
+    <!-- /Scene/Station/GardeCorps -->
+    <geom class="visuel" mesh="GardeCorps" material="metal_brosse"/>
+    <geom class="collision" name="GardeCorps_c0" type="mesh" mesh="GardeCorps_hull0"/>
+    <geom class="collision" name="GardeCorps_c1" type="mesh" mesh="GardeCorps_hull1"/>
+    <geom class="collision" name="GardeCorps_c2" type="mesh" mesh="GardeCorps_hull2"/>
+    <geom class="collision" name="GardeCorps_c3" type="mesh" mesh="GardeCorps_hull3"/>
+    <geom class="collision" name="GardeCorps_c4" type="mesh" mesh="GardeCorps_hull4"/>
+    <geom class="collision" name="GardeCorps_c5" type="mesh" mesh="GardeCorps_hull5"/>
+    <geom class="collision" name="GardeCorps_c6" type="mesh" mesh="GardeCorps_hull6"/>
+    <geom class="collision" name="GardeCorps_c7" type="mesh" mesh="GardeCorps_hull7"/>
+    <geom class="collision" name="GardeCorps_c8" type="mesh" mesh="GardeCorps_hull8"/>
+    <geom class="collision" name="GardeCorps_c9" type="mesh" mesh="GardeCorps_hull9"/>
+    <geom class="collision" name="GardeCorps_c10" type="mesh" mesh="GardeCorps_hull10"/>
+    <geom class="collision" name="GardeCorps_c11" type="mesh" mesh="GardeCorps_hull11"/>
+    <geom class="collision" name="GardeCorps_c12" type="mesh" mesh="GardeCorps_hull12"/>
+    <geom class="collision" name="GardeCorps_c13" type="mesh" mesh="GardeCorps_hull13"/>
+    <geom class="collision" name="GardeCorps_c14" type="mesh" mesh="GardeCorps_hull14"/>
+    <geom class="collision" name="GardeCorps_c15" type="mesh" mesh="GardeCorps_hull15"/>
+    <geom class="collision" name="GardeCorps_c16" type="mesh" mesh="GardeCorps_hull16"/>
+    <geom class="collision" name="GardeCorps_c17" type="mesh" mesh="GardeCorps_hull17"/>
+    <geom class="collision" name="GardeCorps_c18" type="mesh" mesh="GardeCorps_hull18"/>
+    <geom class="collision" name="GardeCorps_c19" type="mesh" mesh="GardeCorps_hull19"/>
+    <geom class="collision" name="GardeCorps_c20" type="mesh" mesh="GardeCorps_hull20"/>
+    <geom class="collision" name="GardeCorps_c21" type="mesh" mesh="GardeCorps_hull21"/>
+    <geom class="collision" name="GardeCorps_c22" type="mesh" mesh="GardeCorps_hull22"/>
+    <!-- /Scene/Station/EscalierSortie -->
+    <geom class="visuel" mesh="EscalierSortie" material="sol_granit"/>
+    <geom class="collision" name="EscalierSortie_c0" type="box" pos="21.15 3.9 0.075" size="0.15 1.5 0.075"/>
+    <geom class="collision" name="EscalierSortie_c1" type="box" pos="21.45 3.9 0.15" size="0.15 1.5 0.15"/>
+    <geom class="collision" name="EscalierSortie_c2" type="box" pos="21.75 3.9 0.225" size="0.15 1.5 0.225"/>
+    <geom class="collision" name="EscalierSortie_c3" type="box" pos="22.05 3.9 0.3" size="0.15 1.5 0.3"/>
+    <geom class="collision" name="EscalierSortie_c4" type="box" pos="22.35 3.9 0.375" size="0.15 1.5 0.375"/>
+    <geom class="collision" name="EscalierSortie_c5" type="box" pos="22.65 3.9 0.45" size="0.15 1.5 0.45"/>
+    <geom class="collision" name="EscalierSortie_c6" type="box" pos="22.95 3.9 0.525" size="0.15 1.5 0.525"/>
+    <geom class="collision" name="EscalierSortie_c7" type="box" pos="23.25 3.9 0.6" size="0.15 1.5 0.6"/>
+    <geom class="collision" name="EscalierSortie_c8" type="box" pos="23.55 3.9 0.675" size="0.15 1.5 0.675"/>
+    <geom class="collision" name="EscalierSortie_c9" type="box" pos="23.85 3.9 0.75" size="0.15 1.5 0.75"/>
+    <geom class="collision" name="EscalierSortie_c10" type="box" pos="24.15 3.9 0.825" size="0.15 1.5 0.825"/>
+    <geom class="collision" name="EscalierSortie_c11" type="box" pos="24.45 3.9 0.9" size="0.15 1.5 0.9"/>
+    <geom class="collision" name="EscalierSortie_c12" type="box" pos="24.75 3.9 0.975" size="0.15 1.5 0.975"/>
+    <geom class="visuel" mesh="EscalierSortie_nez" material="nez_marche"/>
+    <geom class="collision" name="EscalierSortie_nez_c0" type="box" pos="21.275 3.9 0.152" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c1" type="box" pos="21.575 3.9 0.302" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c2" type="box" pos="21.875 3.9 0.452" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c3" type="box" pos="22.175 3.9 0.602" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c4" type="box" pos="22.475 3.9 0.752" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c5" type="box" pos="22.775 3.9 0.902" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c6" type="box" pos="23.075 3.9 1.052" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c7" type="box" pos="23.375 3.9 1.202" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c8" type="box" pos="23.675 3.9 1.352" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c9" type="box" pos="23.975 3.9 1.502" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c10" type="box" pos="24.275 3.9 1.652" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c11" type="box" pos="24.575 3.9 1.802" size="0.025 1.5 0.002"/>
+    <geom class="collision" name="EscalierSortie_nez_c12" type="box" pos="24.875 3.9 1.952" size="0.025 1.5 0.002"/>
+    <geom class="visuel" mesh="EscalierSortie_mc" material="metal_brosse"/>
+    <geom class="collision" name="EscalierSortie_mc_c0" type="mesh" mesh="EscalierSortie_mc_hull0"/>
+    <geom class="collision" name="EscalierSortie_mc_c1" type="mesh" mesh="EscalierSortie_mc_hull1"/>
+    <!-- /Scene/Mobilier/SiegesNord1 -->
+    <geom class="visuel" mesh="SiegesNord1_0" material="siege_jaune"/>
+    <geom class="collision" name="SiegesNord1_0_c0" type="box" pos="-10.78 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord1_0_c1" type="box" pos="-10.78 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord1_1" material="siege_rouge"/>
+    <geom class="collision" name="SiegesNord1_1_c0" type="box" pos="-10.28 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord1_1_c1" type="box" pos="-10.28 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord1_2" material="siege_orange"/>
+    <geom class="collision" name="SiegesNord1_2_c0" type="box" pos="-9.78 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord1_2_c1" type="box" pos="-9.78 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord1_3" material="siege_vert"/>
+    <geom class="collision" name="SiegesNord1_3_c0" type="box" pos="-9.28 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord1_3_c1" type="box" pos="-9.28 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord1_pieds" material="metal_brosse"/>
+    <geom class="collision" name="SiegesNord1_pieds_c0" type="box" pos="-10.78 7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesNord1_pieds_c1" type="box" pos="-10.28 7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesNord1_pieds_c2" type="box" pos="-9.78 7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesNord1_pieds_c3" type="box" pos="-9.28 7.28 0.21" size="0.04 0.04 0.21"/>
+    <!-- /Scene/Mobilier/SiegesNord2 -->
+    <geom class="visuel" mesh="SiegesNord2_0" material="siege_jaune"/>
+    <geom class="collision" name="SiegesNord2_0_c0" type="box" pos="-0.78 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord2_0_c1" type="box" pos="-0.78 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord2_1" material="siege_rouge"/>
+    <geom class="collision" name="SiegesNord2_1_c0" type="box" pos="-0.28 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord2_1_c1" type="box" pos="-0.28 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord2_2" material="siege_orange"/>
+    <geom class="collision" name="SiegesNord2_2_c0" type="box" pos="0.22 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord2_2_c1" type="box" pos="0.22 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord2_3" material="siege_vert"/>
+    <geom class="collision" name="SiegesNord2_3_c0" type="box" pos="0.72 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord2_3_c1" type="box" pos="0.72 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord2_pieds" material="metal_brosse"/>
+    <geom class="collision" name="SiegesNord2_pieds_c0" type="box" pos="-0.78 7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesNord2_pieds_c1" type="box" pos="-0.28 7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesNord2_pieds_c2" type="box" pos="0.22 7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesNord2_pieds_c3" type="box" pos="0.72 7.28 0.21" size="0.04 0.04 0.21"/>
+    <!-- /Scene/Mobilier/SiegesNord3 -->
+    <geom class="visuel" mesh="SiegesNord3_0" material="siege_jaune"/>
+    <geom class="collision" name="SiegesNord3_0_c0" type="box" pos="8.22 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord3_0_c1" type="box" pos="8.22 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord3_1" material="siege_rouge"/>
+    <geom class="collision" name="SiegesNord3_1_c0" type="box" pos="8.72 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord3_1_c1" type="box" pos="8.72 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord3_2" material="siege_orange"/>
+    <geom class="collision" name="SiegesNord3_2_c0" type="box" pos="9.22 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord3_2_c1" type="box" pos="9.22 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord3_3" material="siege_vert"/>
+    <geom class="collision" name="SiegesNord3_3_c0" type="box" pos="9.72 7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesNord3_3_c1" type="box" pos="9.72 7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesNord3_pieds" material="metal_brosse"/>
+    <geom class="collision" name="SiegesNord3_pieds_c0" type="box" pos="8.22 7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesNord3_pieds_c1" type="box" pos="8.72 7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesNord3_pieds_c2" type="box" pos="9.22 7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesNord3_pieds_c3" type="box" pos="9.72 7.28 0.21" size="0.04 0.04 0.21"/>
+    <!-- /Scene/Mobilier/SiegesSud1 -->
+    <geom class="visuel" mesh="SiegesSud1_0" material="siege_jaune"/>
+    <geom class="collision" name="SiegesSud1_0_c0" type="box" pos="11.82 -7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesSud1_0_c1" type="box" pos="11.82 -7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesSud1_1" material="siege_rouge"/>
+    <geom class="collision" name="SiegesSud1_1_c0" type="box" pos="12.32 -7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesSud1_1_c1" type="box" pos="12.32 -7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesSud1_2" material="siege_orange"/>
+    <geom class="collision" name="SiegesSud1_2_c0" type="box" pos="12.82 -7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesSud1_2_c1" type="box" pos="12.82 -7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesSud1_3" material="siege_vert"/>
+    <geom class="collision" name="SiegesSud1_3_c0" type="box" pos="13.32 -7.26 0.44" size="0.22 0.2 0.02"/>
+    <geom class="collision" name="SiegesSud1_3_c1" type="box" pos="13.32 -7.46 0.63" size="0.22 0.02 0.17"/>
+    <geom class="visuel" mesh="SiegesSud1_pieds" material="metal_brosse"/>
+    <geom class="collision" name="SiegesSud1_pieds_c0" type="box" pos="11.82 -7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesSud1_pieds_c1" type="box" pos="12.32 -7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesSud1_pieds_c2" type="box" pos="12.82 -7.28 0.21" size="0.04 0.04 0.21"/>
+    <geom class="collision" name="SiegesSud1_pieds_c3" type="box" pos="13.32 -7.28 0.21" size="0.04 0.04 0.21"/>
+    <!-- /Scene/Mobilier/NomStation0 -->
+    <geom class="visuel" mesh="NomStation0" material="nom_station"/>
+    <geom class="collision" name="NomStation0_c0" type="box" pos="-5 6.9 2.2" size="0.6 0.03 0.15"/>
+    <geom class="visuel" mesh="NomStation0_poteau" material="metal_brosse"/>
+    <geom class="collision" name="NomStation0_poteau_c0" type="mesh" mesh="NomStation0_poteau_hull0"/>
+    <!-- /Scene/Mobilier/NomStation1 -->
+    <geom class="visuel" mesh="NomStation1" material="nom_station"/>
+    <geom class="collision" name="NomStation1_c0" type="box" pos="6 6.9 2.2" size="0.6 0.03 0.15"/>
+    <geom class="visuel" mesh="NomStation1_poteau" material="metal_brosse"/>
+    <geom class="collision" name="NomStation1_poteau_c0" type="mesh" mesh="NomStation1_poteau_hull0"/>
+    <!-- /Scene/Mobilier/NomStation2 -->
+    <geom class="visuel" mesh="NomStation2" material="nom_station"/>
+    <geom class="collision" name="NomStation2_c0" type="box" pos="-3 -6.9 2.2" size="0.6 0.03 0.15"/>
+    <geom class="visuel" mesh="NomStation2_poteau" material="metal_brosse"/>
+    <geom class="collision" name="NomStation2_poteau_c0" type="mesh" mesh="NomStation2_poteau_hull0"/>
+    <!-- /Scene/Mobilier/NomStation3 -->
+    <geom class="visuel" mesh="NomStation3" material="nom_station"/>
+    <geom class="collision" name="NomStation3_c0" type="box" pos="9 -4.6 2.2" size="0.6 0.03 0.15"/>
+    <geom class="visuel" mesh="NomStation3_poteau" material="metal_brosse"/>
+    <geom class="collision" name="NomStation3_poteau_c0" type="mesh" mesh="NomStation3_poteau_hull0"/>
+    <!-- /Scene/Mobilier/DirectionNord -->
+    <geom class="visuel" mesh="DirectionNord" material="panneau_direction"/>
+    <geom class="collision" name="DirectionNord_c0" type="box" pos="12.5 6.9 2.2" size="0.6 0.03 0.15"/>
+    <geom class="visuel" mesh="DirectionNord_poteau" material="metal_brosse"/>
+    <geom class="collision" name="DirectionNord_poteau_c0" type="mesh" mesh="DirectionNord_poteau_hull0"/>
+    <!-- /Scene/Mobilier/QuaiSud -->
+    <geom class="visuel" mesh="QuaiSud" material="panneau_quai_sud"/>
+    <geom class="collision" name="QuaiSud_c0" type="box" pos="14 -6.9 2.2" size="0.6 0.03 0.15"/>
+    <geom class="visuel" mesh="QuaiSud_poteau" material="metal_brosse"/>
+    <geom class="collision" name="QuaiSud_poteau_c0" type="mesh" mesh="QuaiSud_poteau_hull0"/>
+    <!-- /Scene/Mobilier/Poubelle0 -->
+    <geom class="visuel" mesh="Poubelle0" material="poubelle"/>
+    <geom class="collision" name="Poubelle0_c0" type="mesh" mesh="Poubelle0_hull0"/>
+    <!-- /Scene/Mobilier/Poubelle1 -->
+    <geom class="visuel" mesh="Poubelle1" material="poubelle"/>
+    <geom class="collision" name="Poubelle1_c0" type="mesh" mesh="Poubelle1_hull0"/>
+    <!-- /Scene/Mobilier/Poubelle2 -->
+    <geom class="visuel" mesh="Poubelle2" material="poubelle"/>
+    <geom class="collision" name="Poubelle2_c0" type="mesh" mesh="Poubelle2_hull0"/>
+    <!-- /Scene/Mobilier/Poubelle3 -->
+    <geom class="visuel" mesh="Poubelle3" material="poubelle"/>
+    <geom class="collision" name="Poubelle3_c0" type="mesh" mesh="Poubelle3_hull0"/>
+    <!-- /Scene/Mobilier/Poubelle4 -->
+    <geom class="visuel" mesh="Poubelle4" material="poubelle"/>
+    <geom class="collision" name="Poubelle4_c0" type="mesh" mesh="Poubelle4_hull0"/>
+    <!-- /Scene/Mobilier/Poubelle5 -->
+    <geom class="visuel" mesh="Poubelle5" material="poubelle"/>
+    <geom class="collision" name="Poubelle5_c0" type="mesh" mesh="Poubelle5_hull0"/>
+    <!-- /Scene/Mobilier/AfficheNord1 -->
+    <geom class="visuel" mesh="AfficheNord1" material="affiche_expo"/>
+    <geom class="collision" name="AfficheNord1_c0" type="box" pos="2.5 7.315 1.35" size="0.42 0.005 0.6"/>
+    <geom class="visuel" mesh="AfficheNord1_support" material="metal_brosse"/>
+    <geom class="collision" name="AfficheNord1_support_c0" type="box" pos="2.5 7.35 1.35" size="0.46 0.03 0.65"/>
+    <geom class="collision" name="AfficheNord1_support_c1" type="box" pos="2.08 7.35 0.35" size="0.02 0.02 0.35"/>
+    <geom class="collision" name="AfficheNord1_support_c2" type="box" pos="2.92 7.35 0.35" size="0.02 0.02 0.35"/>
+    <!-- /Scene/Mobilier/AfficheNord2 -->
+    <geom class="visuel" mesh="AfficheNord2" material="affiche_concert"/>
+    <geom class="collision" name="AfficheNord2_c0" type="box" pos="13 7.315 1.35" size="0.42 0.005 0.6"/>
+    <geom class="visuel" mesh="AfficheNord2_support" material="metal_brosse"/>
+    <geom class="collision" name="AfficheNord2_support_c0" type="box" pos="13 7.35 1.35" size="0.46 0.03 0.65"/>
+    <geom class="collision" name="AfficheNord2_support_c1" type="box" pos="12.58 7.35 0.35" size="0.02 0.02 0.35"/>
+    <geom class="collision" name="AfficheNord2_support_c2" type="box" pos="13.42 7.35 0.35" size="0.02 0.02 0.35"/>
+    <!-- /Scene/Mobilier/AfficheSud1 -->
+    <geom class="visuel" mesh="AfficheSud1" material="affiche_prudence"/>
+    <geom class="collision" name="AfficheSud1_c0" type="box" pos="-1.8 -7.315 1.35" size="0.42 0.005 0.6"/>
+    <geom class="visuel" mesh="AfficheSud1_support" material="metal_brosse"/>
+    <geom class="collision" name="AfficheSud1_support_c0" type="box" pos="-1.8 -7.35 1.35" size="0.46 0.03 0.65"/>
+    <geom class="collision" name="AfficheSud1_support_c1" type="box" pos="-2.22 -7.35 0.35" size="0.02 0.02 0.35"/>
+    <geom class="collision" name="AfficheSud1_support_c2" type="box" pos="-1.38 -7.35 0.35" size="0.02 0.02 0.35"/>
+    <!-- /Scene/Mobilier/TravauxB1 -->
+    <geom class="visuel" mesh="TravauxB1_cadre" material="metal_brosse"/>
+    <geom class="collision" name="TravauxB1_cadre_c0" type="box" pos="0.5 -7.47 0.5" size="0.025 0.025 0.5"/>
+    <geom class="collision" name="TravauxB1_cadre_c1" type="box" pos="0.5 -7.47 0.02" size="0.25 0.04 0.02"/>
+    <geom class="collision" name="TravauxB1_cadre_c2" type="box" pos="0.5 -5.33 0.5" size="0.025 0.025 0.5"/>
+    <geom class="collision" name="TravauxB1_cadre_c3" type="box" pos="0.5 -5.33 0.02" size="0.25 0.04 0.02"/>
+    <geom class="collision" name="TravauxB1_cadre_c4" type="box" pos="0.5 -6.4 0.98" size="0.02 1.1 0.02"/>
+    <geom class="visuel" mesh="TravauxB1_panneau" material="rayures_danger"/>
+    <geom class="collision" name="TravauxB1_panneau_c0" type="box" pos="0.5 -6.4 0.7" size="0.01 1.04 0.2"/>
+    <!-- /Scene/Mobilier/TravauxB2 -->
+    <geom class="visuel" mesh="TravauxB2_cadre" material="metal_brosse"/>
+    <geom class="collision" name="TravauxB2_cadre_c0" type="box" pos="3.5 -6.07 0.5" size="0.025 0.025 0.5"/>
+    <geom class="collision" name="TravauxB2_cadre_c1" type="box" pos="3.5 -6.07 0.02" size="0.25 0.04 0.02"/>
+    <geom class="collision" name="TravauxB2_cadre_c2" type="box" pos="3.5 -4.23 0.5" size="0.025 0.025 0.5"/>
+    <geom class="collision" name="TravauxB2_cadre_c3" type="box" pos="3.5 -4.23 0.02" size="0.25 0.04 0.02"/>
+    <geom class="collision" name="TravauxB2_cadre_c4" type="box" pos="3.5 -5.15 0.98" size="0.02 0.95 0.02"/>
+    <geom class="visuel" mesh="TravauxB2_panneau" material="rayures_danger"/>
+    <geom class="collision" name="TravauxB2_panneau_c0" type="box" pos="3.5 -5.15 0.7" size="0.01 0.89 0.2"/>
+    <!-- /Scene/Mobilier/TravauxB3 -->
+    <geom class="visuel" mesh="TravauxB3_cadre" material="metal_brosse"/>
+    <geom class="collision" name="TravauxB3_cadre_c0" type="box" pos="6.5 -7.47 0.5" size="0.025 0.025 0.5"/>
+    <geom class="collision" name="TravauxB3_cadre_c1" type="box" pos="6.5 -7.47 0.02" size="0.25 0.04 0.02"/>
+    <geom class="collision" name="TravauxB3_cadre_c2" type="box" pos="6.5 -5.33 0.5" size="0.025 0.025 0.5"/>
+    <geom class="collision" name="TravauxB3_cadre_c3" type="box" pos="6.5 -5.33 0.02" size="0.25 0.04 0.02"/>
+    <geom class="collision" name="TravauxB3_cadre_c4" type="box" pos="6.5 -6.4 0.98" size="0.02 1.1 0.02"/>
+    <geom class="visuel" mesh="TravauxB3_panneau" material="rayures_danger"/>
+    <geom class="collision" name="TravauxB3_panneau_c0" type="box" pos="6.5 -6.4 0.7" size="0.01 1.04 0.2"/>
+    <!-- /Scene/Mobilier/ProtegeCable -->
+    <geom class="visuel" mesh="ProtegeCable" material="protege_cable"/>
+    <geom class="collision" name="ProtegeCable_c0" type="box" pos="10.2 -5.6 0.025" size="0.15 1.5 0.025"/>
+    <!-- /Scene/Mobilier/Tourniquets -->
+    <geom class="visuel" mesh="TourniquetsCaissons" material="metal_brosse"/>
+    <geom class="collision" name="TourniquetsCaissons_c0" type="box" pos="19 -7.35 0.5" size="0.6 0.15 0.5"/>
+    <geom class="collision" name="TourniquetsCaissons_c1" type="box" pos="19 -6.45 0.5" size="0.6 0.15 0.5"/>
+    <geom class="collision" name="TourniquetsCaissons_c2" type="box" pos="19 -5.55 0.5" size="0.6 0.15 0.5"/>
+    <geom class="collision" name="TourniquetsCaissons_c3" type="box" pos="19 -4.65 0.5" size="0.6 0.15 0.5"/>
+    <geom class="collision" name="TourniquetsCaissons_c4" type="box" pos="19 -3.15 0.5" size="0.6 0.15 0.5"/>
+    <geom class="collision" name="TourniquetsCaissons_c5" type="box" pos="19 3.15 0.5" size="0.6 0.15 0.5"/>
+    <geom class="collision" name="TourniquetsCaissons_c6" type="box" pos="19 4.95 0.5" size="0.6 0.15 0.5"/>
+    <geom class="collision" name="TourniquetsCaissons_c7" type="box" pos="19 5.85 0.5" size="0.6 0.15 0.5"/>
+    <geom class="collision" name="TourniquetsCaissons_c8" type="box" pos="19 6.75 0.5" size="0.6 0.15 0.5"/>
+    <geom class="visuel" mesh="Separation" material="verre"/>
+    <geom class="collision" name="Separation_c0" type="box" pos="19 0 0.6" size="0.05 3 0.6"/>
+    <!-- /Scene/Mobilier/TourniquetsBras -->
+    <geom class="visuel" mesh="TourniquetsBras" material="rouge_vif"/>
+    <geom class="collision" name="TourniquetsBras_c0" type="mesh" mesh="TourniquetsBras_hull0"/>
+    <geom class="collision" name="TourniquetsBras_c1" type="mesh" mesh="TourniquetsBras_hull1"/>
+    <geom class="collision" name="TourniquetsBras_c2" type="mesh" mesh="TourniquetsBras_hull2"/>
+    <geom class="collision" name="TourniquetsBras_c3" type="mesh" mesh="TourniquetsBras_hull3"/>
+    <geom class="collision" name="TourniquetsBras_c4" type="mesh" mesh="TourniquetsBras_hull4"/>
+    <geom class="collision" name="TourniquetsBras_c5" type="mesh" mesh="TourniquetsBras_hull5"/>
+    <geom class="collision" name="TourniquetsBras_c6" type="mesh" mesh="TourniquetsBras_hull6"/>
+    <geom class="collision" name="TourniquetsBras_c7" type="mesh" mesh="TourniquetsBras_hull7"/>
+    <geom class="collision" name="TourniquetsBras_c8" type="mesh" mesh="TourniquetsBras_hull8"/>
+    <geom class="collision" name="TourniquetsBras_c9" type="mesh" mesh="TourniquetsBras_hull9"/>
+    <geom class="collision" name="TourniquetsBras_c10" type="mesh" mesh="TourniquetsBras_hull10"/>
+    <geom class="collision" name="TourniquetsBras_c11" type="mesh" mesh="TourniquetsBras_hull11"/>
+    <!-- /Scene/Mobilier/Distributeur0 -->
+    <geom class="visuel" mesh="Distributeur0_caisse" material="metal_brosse"/>
+    <geom class="collision" name="Distributeur0_caisse_c0" type="box" pos="22.6 7.25 0.875" size="0.45 0.25 0.875"/>
+    <geom class="visuel" mesh="Distributeur0_face" material="distributeur"/>
+    <geom class="collision" name="Distributeur0_face_c0" type="box" pos="22.6 6.998 0.95" size="0.42 0.005 0.75"/>
+    <!-- /Scene/Mobilier/Distributeur1 -->
+    <geom class="visuel" mesh="Distributeur1_caisse" material="metal_brosse"/>
+    <geom class="collision" name="Distributeur1_caisse_c0" type="box" pos="23.8 7.25 0.875" size="0.45 0.25 0.875"/>
+    <geom class="visuel" mesh="Distributeur1_face" material="distributeur"/>
+    <geom class="collision" name="Distributeur1_face_c0" type="box" pos="23.8 6.998 0.95" size="0.42 0.005 0.75"/>
+    <!-- /Scene/Mobilier/Guichet -->
+    <geom class="visuel" mesh="Guichet_bas" material="comptoir"/>
+    <geom class="collision" name="Guichet_bas_c0" type="box" pos="22.5 -6.55 0.525" size="1.5 0.95 0.525"/>
+    <geom class="visuel" mesh="Guichet_vitre" material="verre"/>
+    <geom class="collision" name="Guichet_vitre_c0" type="box" pos="22.5 -5.625 1.675" size="1.5 0.025 0.625"/>
+    <geom class="collision" name="Guichet_vitre_c1" type="box" pos="20.975 -6.55 1.675" size="0.025 0.95 0.625"/>
+    <!-- /Scene/Mobilier/PlanReseau -->
+    <geom class="visuel" mesh="PlanReseau" material="plan_reseau"/>
+    <geom class="collision" name="PlanReseau_c0" type="box" pos="17.125 0 1.45" size="0.005 0.6 0.425"/>
+    <geom class="visuel" mesh="PlanReseau_support" material="metal_brosse"/>
+    <geom class="collision" name="PlanReseau_support_c0" type="box" pos="17.16 0 1.45" size="0.03 0.65 0.5"/>
+    <geom class="collision" name="PlanReseau_support_c1" type="box" pos="17.16 -0.6 0.475" size="0.02 0.02 0.475"/>
+    <geom class="collision" name="PlanReseau_support_c2" type="box" pos="17.16 0.6 0.475" size="0.02 0.02 0.475"/>
+    <!-- /Scene/Mobilier/Sortie -->
+    <geom class="visuel" mesh="Sortie" material="panneau_sortie"/>
+    <geom class="collision" name="Sortie_c0" type="box" pos="20.4 3.9 2.2" size="0.03 0.6 0.15"/>
+    <geom class="visuel" mesh="Sortie_poteau" material="metal_brosse"/>
+    <geom class="collision" name="Sortie_poteau_c0" type="mesh" mesh="Sortie_poteau_hull0"/>
+    <!-- /Scene/Mobilier/Correspondance -->
+    <geom class="visuel" mesh="Correspondance" material="panneau_correspondance"/>
+    <geom class="collision" name="Correspondance_c0" type="box" pos="24.4 -2.8 2.2" size="0.03 0.6 0.15"/>
+    <geom class="visuel" mesh="Correspondance_poteau" material="metal_brosse"/>
+    <geom class="collision" name="Correspondance_poteau_c0" type="mesh" mesh="Correspondance_poteau_hull0"/>
+    <!-- /Scene/Mobilier/ProtegeCable2 -->
+    <geom class="visuel" mesh="ProtegeCable2" material="protege_cable"/>
+    <geom class="collision" name="ProtegeCable2_c0" type="box" pos="26.65 0 0.015" size="0.15 2 0.015"/>
+    <!-- /Scene/Mobilier/AssisDebout1 -->
+    <geom class="visuel" mesh="AssisDebout1_planche" material="banc_metal"/>
+    <geom class="collision" name="AssisDebout1_planche_c0" type="box" pos="30 1.8 0.7" size="0.7 0.2 0.02"/>
+    <geom class="visuel" mesh="AssisDebout1_pieds" material="metal_brosse"/>
+    <geom class="collision" name="AssisDebout1_pieds_c0" type="box" pos="29.36 1.825 0.34" size="0.03 0.125 0.34"/>
+    <geom class="collision" name="AssisDebout1_pieds_c1" type="box" pos="30.64 1.825 0.34" size="0.03 0.125 0.34"/>
+    <!-- /Scene/Mobilier/AssisDebout2 -->
+    <geom class="visuel" mesh="AssisDebout2_planche" material="banc_metal"/>
+    <geom class="collision" name="AssisDebout2_planche_c0" type="box" pos="35.15 1.8 0.7" size="0.7 0.2 0.02"/>
+    <geom class="visuel" mesh="AssisDebout2_pieds" material="metal_brosse"/>
+    <geom class="collision" name="AssisDebout2_pieds_c0" type="box" pos="34.51 1.825 0.34" size="0.03 0.125 0.34"/>
+    <geom class="collision" name="AssisDebout2_pieds_c1" type="box" pos="35.79 1.825 0.34" size="0.03 0.125 0.34"/>
+    <!-- /Scene/Mobilier/AssisDebout3 -->
+    <geom class="visuel" mesh="AssisDebout3_planche" material="banc_metal"/>
+    <geom class="collision" name="AssisDebout3_planche_c0" type="box" pos="37.6 1.8 0.7" size="0.7 0.2 0.02"/>
+    <geom class="visuel" mesh="AssisDebout3_pieds" material="metal_brosse"/>
+    <geom class="collision" name="AssisDebout3_pieds_c0" type="box" pos="36.96 1.825 0.34" size="0.03 0.125 0.34"/>
+    <geom class="collision" name="AssisDebout3_pieds_c1" type="box" pos="38.24 1.825 0.34" size="0.03 0.125 0.34"/>
+    <!-- /Scene/Mobilier/AfficheCouloir -->
+    <geom class="visuel" mesh="AfficheCouloir" material="affiche_concert"/>
+    <geom class="collision" name="AfficheCouloir_c0" type="box" pos="38.815 -0.9 1.35" size="0.005 0.42 0.6"/>
+    <geom class="visuel" mesh="AfficheCouloir_support" material="metal_brosse"/>
+    <geom class="collision" name="AfficheCouloir_support_c0" type="box" pos="38.85 -0.9 1.35" size="0.03 0.46 0.65"/>
+    <geom class="collision" name="AfficheCouloir_support_c1" type="box" pos="38.85 -1.32 0.35" size="0.02 0.02 0.35"/>
+    <geom class="collision" name="AfficheCouloir_support_c2" type="box" pos="38.85 -0.48 0.35" size="0.02 0.02 0.35"/>
+
+    <body name="Carton0" pos="1.6 -6.9 0">
+      <freejoint name="Carton0_libre"/>
+      <inertial pos="0 0 0.1575" mass="3.8" fullinertia="0.07246125 0.09554625 0.105165 0 0 0"/>
+      <geom class="visuel" mesh="Carton0" material="carton"/>
+      <geom class="collision" name="Carton0_c0" type="box" pos="0 0 0.1575" size="0.225 0.18 0.1575"/>
+    </body>
+
+    <body name="Carton1" pos="2.4 -4.8 0">
+      <freejoint name="Carton1_libre"/>
+      <inertial pos="0 0 0.14" mass="3.6" fullinertia="0.05424 0.07152 0.07872 0 0 0"/>
+      <geom class="visuel" mesh="Carton1" material="carton"/>
+      <geom class="collision" name="Carton1_c0" type="box" pos="0 0 0.14" size="0.2 0.16 0.14"/>
+    </body>
+
+    <body name="Carton2" pos="5 -6.7 0">
+      <freejoint name="Carton2_libre"/>
+      <inertial pos="0 0 0.175" mass="4" fullinertia="0.094166667 0.124166667 0.136666667 0 0 0"/>
+      <geom class="visuel" mesh="Carton2" material="carton"/>
+      <geom class="collision" name="Carton2_c0" type="box" pos="0 0 0.175" size="0.25 0.2 0.175"/>
+    </body>
+
+    <body name="Carton3" pos="7.8 -5 0">
+      <freejoint name="Carton3_libre"/>
+      <inertial pos="0 0 0.1225" mass="3.4" fullinertia="0.039220417 0.051715417 0.056921667 0 0 0"/>
+      <geom class="visuel" mesh="Carton3" material="carton"/>
+      <geom class="collision" name="Carton3_c0" type="box" pos="0 0 0.1225" size="0.175 0.14 0.1225"/>
+    </body>
+
+    <body name="PanneauGlissant" pos="5.2 -4.9 0">
+      <freejoint name="PanneauGlissant_libre"/>
+      <inertial pos="0 0 0.2" mass="1.5" fullinertia="0.035625 0.05 0.025625 0 0 0"/>
+      <geom class="visuel" mesh="PanneauGlissant" material="panneau_glissant"/>
+      <geom class="collision" name="PanneauGlissant_c0" type="mesh" mesh="PanneauGlissant_hull0"/>
+    </body>
+
+    <body name="ValiseGrise" pos="9.6 -6.95 0">
+      <freejoint name="ValiseGrise_libre"/>
+      <inertial pos="0 0 0.339588" mass="12" fullinertia="0.479680434 0.587292805 0.239397938 0 0 0"/>
+      <geom class="visuel" mesh="ValiseGrise_coque" material="valise_grise"/>
+      <geom class="collision" name="ValiseGrise_coque_c0" type="box" pos="0 0 0.36" size="0.21 0.13 0.3"/>
+      <geom class="visuel" mesh="ValiseGrise_pieds" material="plastique_noir"/>
+      <geom class="collision" name="ValiseGrise_pieds_c0" type="box" pos="0 0 0.03" size="0.18 0.1 0.03"/>
+      <geom class="visuel" mesh="ValiseGrise_poignee" material="plastique_noir"/>
+    </body>
+
+    <body name="SacSportQuai" pos="11 -5.6 0">
+      <freejoint name="SacSportQuai_libre"/>
+      <inertial pos="0 0 0.15" mass="5" fullinertia="0.054822992 0.158078327 0.158077998 0 0 0"/>
+      <geom class="visuel" mesh="SacSportQuai" material="tissu_vert"/>
+      <geom class="collision" name="SacSportQuai_c0" type="mesh" mesh="SacSportQuai_hull0"/>
+      <geom class="visuel" mesh="SacSportQuai_anse" material="sangle"/>
+    </body>
+
+    <body name="JournalQuai" pos="12 -7.2 0.46">
+      <freejoint name="JournalQuai_libre"/>
+      <inertial pos="0 0 0.006" mass="0.2" fullinertia="0.002669067 0.0015024 0.004166667 0 0 0"/>
+      <geom class="visuel" mesh="JournalQuai" material="journal"/>
+      <geom class="collision" name="JournalQuai_c0" type="box" pos="0 0 0.006" size="0.15 0.2 0.006"/>
+    </body>
+
+    <body name="GobeletQuai" pos="12.82 -7.25 0.46">
+      <freejoint name="GobeletQuai_libre"/>
+      <inertial pos="0 0 0.055" mass="0.05" fullinertia="0.000069757 0.000069756 0.00003868 0 0 0"/>
+      <geom class="visuel" mesh="GobeletQuai" material="gobelet"/>
+      <geom class="collision" name="GobeletQuai_c0" type="mesh" mesh="GobeletQuai_hull0"/>
+    </body>
+
+    <body name="BouteilleQuai" pos="-0.4 -6.4 0">
+      <freejoint name="BouteilleQuai_libre"/>
+      <inertial pos="0 0 0.035" mass="0.3" fullinertia="0.000177683 0.001528843 0.00152884 0 0 0"/>
+      <geom class="visuel" mesh="BouteilleQuai" material="bouteille"/>
+      <geom class="collision" name="BouteilleQuai_c0" type="mesh" mesh="BouteilleQuai_hull0"/>
+    </body>
+
+    <body name="SacDosGris" pos="-10.25 7.27 0.46">
+      <freejoint name="SacDosGris_libre"/>
+      <inertial pos="0 -0.009426 0.203443" mass="3" fullinertia="0.053066736 0.06727592 0.03515475 0 0 -0.002076861"/>
+      <geom class="visuel" mesh="SacDosGris_corps" material="tissu_gris"/>
+      <geom class="collision" name="SacDosGris_corps_c0" type="box" pos="0 0 0.21" size="0.16 0.09 0.21"/>
+      <geom class="visuel" mesh="SacDosGris_poche" material="tissu_gris"/>
+      <geom class="collision" name="SacDosGris_poche_c0" type="box" pos="0 -0.115 0.13" size="0.12 0.025 0.09"/>
+      <geom class="visuel" mesh="SacDosGris_sangles" material="sangle"/>
+    </body>
+
+    <body name="ValiseRouge" pos="20.3 -5.2 0">
+      <freejoint name="ValiseRouge_libre"/>
+      <inertial pos="0 0 0.339588" mass="12" fullinertia="0.479680434 0.587292805 0.239397938 0 0 0"/>
+      <geom class="visuel" mesh="ValiseRouge_coque" material="valise_rouge"/>
+      <geom class="collision" name="ValiseRouge_coque_c0" type="box" pos="0 0 0.36" size="0.21 0.13 0.3"/>
+      <geom class="visuel" mesh="ValiseRouge_pieds" material="plastique_noir"/>
+      <geom class="collision" name="ValiseRouge_pieds_c0" type="box" pos="0 0 0.03" size="0.18 0.1 0.03"/>
+      <geom class="visuel" mesh="ValiseRouge_poignee" material="plastique_noir"/>
+    </body>
+
+    <body name="SacCourses" pos="21.6 6.75 0">
+      <freejoint name="SacCourses_libre"/>
+      <inertial pos="0 0 0.17" mass="1.5" fullinertia="0.01765 0.02725 0.016 0 0 0"/>
+      <geom class="visuel" mesh="SacCourses" material="sac_courses"/>
+      <geom class="collision" name="SacCourses_c0" type="box" pos="0 0 0.17" size="0.16 0.08 0.17"/>
+    </body>
+
+    <body name="SacDosRouge" pos="29.7 1.8 0.72">
+      <freejoint name="SacDosRouge_libre"/>
+      <inertial pos="0 -0.009426 0.203443" mass="3" fullinertia="0.053066736 0.06727592 0.03515475 0 0 -0.002076861"/>
+      <geom class="visuel" mesh="SacDosRouge_corps" material="tissu_rouge"/>
+      <geom class="collision" name="SacDosRouge_corps_c0" type="box" pos="0 0 0.21" size="0.16 0.09 0.21"/>
+      <geom class="visuel" mesh="SacDosRouge_poche" material="tissu_rouge"/>
+      <geom class="collision" name="SacDosRouge_poche_c0" type="box" pos="0 -0.115 0.13" size="0.12 0.025 0.09"/>
+      <geom class="visuel" mesh="SacDosRouge_sangles" material="sangle"/>
+    </body>
+
+    <body name="GobeletCouloir" pos="30.5 1.85 0.72">
+      <freejoint name="GobeletCouloir_libre"/>
+      <inertial pos="0 0 0.055" mass="0.05" fullinertia="0.000069757 0.000069756 0.00003868 0 0 0"/>
+      <geom class="visuel" mesh="GobeletCouloir" material="gobelet"/>
+      <geom class="collision" name="GobeletCouloir_c0" type="mesh" mesh="GobeletCouloir_hull0"/>
+    </body>
+
+    <body name="JournalCouloir" pos="37.6 1.8 0.72">
+      <freejoint name="JournalCouloir_libre"/>
+      <inertial pos="0 0 0.006" mass="0.2" fullinertia="0.002669067 0.0015024 0.004166667 0 0 0"/>
+      <geom class="visuel" mesh="JournalCouloir" material="journal"/>
+      <geom class="collision" name="JournalCouloir_c0" type="box" pos="0 0 0.006" size="0.15 0.2 0.006"/>
+    </body>
+
+    <body name="ValiseBleue" pos="32.6 1.82 0">
+      <freejoint name="ValiseBleue_libre"/>
+      <inertial pos="0 0 0.339588" mass="12" fullinertia="0.479680434 0.587292805 0.239397938 0 0 0"/>
+      <geom class="visuel" mesh="ValiseBleue_coque" material="valise_bleue"/>
+      <geom class="collision" name="ValiseBleue_coque_c0" type="box" pos="0 0 0.36" size="0.21 0.13 0.3"/>
+      <geom class="visuel" mesh="ValiseBleue_pieds" material="plastique_noir"/>
+      <geom class="collision" name="ValiseBleue_pieds_c0" type="box" pos="0 0 0.03" size="0.18 0.1 0.03"/>
+      <geom class="visuel" mesh="ValiseBleue_poignee" material="plastique_noir"/>
+    </body>
+
+    <body name="SacSportCouloir" pos="36.6 -1.6 0">
+      <freejoint name="SacSportCouloir_libre"/>
+      <inertial pos="0 0 0.15" mass="5" fullinertia="0.054822992 0.158078327 0.158077998 0 0 0"/>
+      <geom class="visuel" mesh="SacSportCouloir" material="tissu_vert"/>
+      <geom class="collision" name="SacSportCouloir_c0" type="mesh" mesh="SacSportCouloir_hull0"/>
+      <geom class="visuel" mesh="SacSportCouloir_anse" material="sangle"/>
+    </body>
+
+    <body name="Parapluie" pos="31.5 -1.75 0">
+      <freejoint name="Parapluie_libre"/>
+      <inertial pos="0 0 0.03" mass="0.4" fullinertia="0.000171963 0.023605981 0.023605982 0 0 0"/>
+      <geom class="visuel" mesh="Parapluie" material="plastique_noir"/>
+      <geom class="collision" name="Parapluie_c0" type="mesh" mesh="Parapluie_hull0"/>
+    </body>
+
+    <body name="Dos" pos="35.15 1.85 0.722">
+      <freejoint name="Dos_libre"/>
+      <inertial pos="0 0.028555 0.152998" mass="0.8" fullinertia="0.016220948 0.021234973 0.013456295 0 0 -0.000775123"/>
+      <geom class="visuel" mesh="PlaqueDos" material="plastique_noir"/>
+      <geom class="collision" name="PlaqueDos_c0" type="box" pos="0 0.083 0.191" size="0.15 0.005 0.169"/>
+      <geom class="visuel" mesh="PlaqueFond" material="plastique_noir"/>
+      <geom class="collision" name="PlaqueFond_c0" type="box" pos="0 0.004 0.017" size="0.15 0.084 0.005"/>
+      <geom class="visuel" mesh="Bretelles" material="sangle"/>
+      <geom class="collision_visible" name="SacRigide_paroi" type="box" pos="0 0 0.0015" size="0.17 0.1 0.0015" material="tissu_sac"/>
+      <geom class="collision_visible" name="SacRigide_paroi_2" type="box" pos="-0.1685 0 0.2" size="0.0015 0.1 0.2" material="tissu_sac"/>
+      <geom class="collision_visible" name="SacRigide_paroi_3" type="box" pos="0.1685 0 0.2" size="0.0015 0.1 0.2" material="tissu_sac"/>
+      <geom class="collision_visible" name="SacRigide_paroi_4" type="box" pos="0 -0.0985 0.2" size="0.17 0.0015 0.2" material="tissu_sac"/>
+      <geom class="collision_visible" name="SacRigide_paroi_5" type="box" pos="0 0.0985 0.2" size="0.17 0.0015 0.2" material="tissu_sac"/>
+    </body>
+
+    <body name="RubanAvant" pos="35.15 1.85 0.722">
+      <freejoint name="RubanAvant_libre"/>
+      <inertial pos="0 -0.061 0.3855" mass="0.05" fullinertia="0.000003771 0.000427171 0.000429933 0 0 0"/>
+      <geom class="visuel" mesh="RubanAvant" material="sangle"/>
+      <geom class="collision" name="RubanAvant_c0" type="box" pos="0 -0.061 0.3855" size="0.16 0.014 0.0055"/>
+      <geom class="visuel" mesh="DentsAvant" material="fermeture"/>
+      <body name="Curseur" pos="0 0 0">
+        <joint name="Glissiere_curseur" type="slide" axis="1 0 0" pos="-0.145 -0.04 0.408" range="0 0.29" damping="3" stiffness="0"/>
+        <inertial pos="-0.145 -0.051272 0.407822" mass="0.015" fullinertia="0.000004512 0.000001001 0.000004924 0 0 -0.000000049"/>
+        <geom class="visuel" mesh="Curseur" material="metal_brosse"/>
+        <geom class="collision" name="Curseur_c0" type="box" pos="-0.145 -0.04 0.408" size="0.011 0.009 0.004"/>
+        <geom class="visuel" mesh="Tirette" material="metal_brosse"/>
+        <geom class="collision" name="Tirette_c0" type="box" pos="-0.145 -0.0645 0.4075" size="0.006 0.0155 0.0015"/>
+        <geom class="collision" name="Tirette_c1" type="box" pos="-0.145 -0.084 0.4075" size="0.008 0.004 0.0025"/>
+      </body>
+    </body>
+
+    <body name="Dents0" pos="35.15 1.85 0.722">
+      <freejoint name="Dents0_libre"/>
+      <inertial pos="-0.137215 -0.019 0.3855" mass="0.02" fullinertia="0.000001508 0.000003366 0.000004471 0 0 0"/>
+      <geom class="visuel" mesh="Dents0_ruban" material="sangle"/>
+      <geom class="collision" name="Dents0_ruban_c0" type="box" pos="-0.137215 -0.019 0.3855" size="0.021785 0.014 0.0055"/>
+      <geom class="visuel" mesh="Dents0" material="fermeture"/>
+    </body>
+
+    <body name="Dents1" pos="35.15 1.85 0.722">
+      <freejoint name="Dents1_libre"/>
+      <inertial pos="-0.084998 -0.019 0.3855" mass="0.02" fullinertia="0.000001508 0.000002396 0.000003501 0 0 0"/>
+      <geom class="visuel" mesh="Dents1_ruban" material="sangle"/>
+      <geom class="collision" name="Dents1_ruban_c0" type="box" pos="-0.084999 -0.019 0.3855" size="0.018141 0.014 0.0055"/>
+      <geom class="visuel" mesh="Dents1" material="fermeture"/>
+    </body>
+
+    <body name="Dents2" pos="35.15 1.85 0.722">
+      <freejoint name="Dents2_libre"/>
+      <inertial pos="-0.035309 -0.019 0.3855" mass="0.02" fullinertia="0.000001508 0.000002134 0.000003239 0 0 0"/>
+      <geom class="visuel" mesh="Dents2_ruban" material="sangle"/>
+      <geom class="collision" name="Dents2_ruban_c0" type="box" pos="-0.03531 -0.019 0.3855" size="0.017023 0.014 0.0055"/>
+      <geom class="visuel" mesh="Dents2" material="fermeture"/>
+    </body>
+
+    <body name="Dents3" pos="35.15 1.85 0.722">
+      <freejoint name="Dents3_libre"/>
+      <inertial pos="0.026666 -0.019 0.3855" mass="0.02" fullinertia="0.000001508 0.000004593 0.000005698 0 0 0"/>
+      <geom class="visuel" mesh="Dents3_ruban" material="sangle"/>
+      <geom class="collision" name="Dents3_ruban_c0" type="box" pos="0.026666 -0.019 0.3855" size="0.025666 0.014 0.0055"/>
+      <geom class="visuel" mesh="Dents3" material="fermeture"/>
+    </body>
+
+    <body name="Dents4" pos="35.15 1.85 0.722">
+      <freejoint name="Dents4_libre"/>
+      <inertial pos="0.084998 -0.019 0.3855" mass="0.02" fullinertia="0.000001508 0.000002396 0.000003501 0 0 0"/>
+      <geom class="visuel" mesh="Dents4_ruban" material="sangle"/>
+      <geom class="collision" name="Dents4_ruban_c0" type="box" pos="0.084999 -0.019 0.3855" size="0.018141 0.014 0.0055"/>
+      <geom class="visuel" mesh="Dents4" material="fermeture"/>
+    </body>
+
+    <body name="Dents5" pos="35.15 1.85 0.722">
+      <freejoint name="Dents5_libre"/>
+      <inertial pos="0.137215 -0.019 0.3855" mass="0.02" fullinertia="0.000001508 0.000003366 0.000004471 0 0 0"/>
+      <geom class="visuel" mesh="Dents5_ruban" material="sangle"/>
+      <geom class="collision" name="Dents5_ruban_c0" type="box" pos="0.137215 -0.019 0.3855" size="0.021785 0.014 0.0055"/>
+      <geom class="visuel" mesh="Dents5" material="fermeture"/>
+    </body>
+
+    <body name="Cahier" pos="35.15 1.85 0.722">
+      <freejoint name="Cahier_libre"/>
+      <inertial pos="-0.045 0.07 0.162" mass="0.3" fullinertia="0.0019636 0.0030625 0.0011061 0 0 0"/>
+      <geom class="visuel" mesh="Cahier" material="cahier"/>
+      <geom class="collision" name="Cahier_c0" type="box" pos="-0.045 0.07 0.162" size="0.105 0.006 0.14"/>
+    </body>
+
+    <body name="Bouteille" pos="35.15 1.85 0.722">
+      <freejoint name="Bouteille_libre"/>
+      <inertial pos="0.124999 -0.03 0.119033" mass="0.55" fullinertia="0.001873096 0.001873078 0.000270144 0 0 0"/>
+      <geom class="visuel" mesh="Bouteille" material="bouteille"/>
+      <geom class="collision" name="Bouteille_c0" type="mesh" mesh="Bouteille_hull0"/>
+      <geom class="collision" name="Bouteille_c1" type="mesh" mesh="Bouteille_hull1"/>
+    </body>
+
+    <body name="Boite" pos="35.15 1.85 0.722">
+      <freejoint name="Boite_libre"/>
+      <inertial pos="-0.03 -0.005 0.062246" mass="0.3" fullinertia="0.001138016 0.002451568 0.002826014 0 0 0"/>
+      <geom class="visuel" mesh="ParoiBoite0" material="plastique_gris"/>
+      <geom class="collision" name="ParoiBoite0_c0" type="box" pos="-0.03 -0.005 0.025" size="0.12 0.065 0.003"/>
+      <geom class="visuel" mesh="ParoiBoite1" material="plastique_gris"/>
+      <geom class="collision" name="ParoiBoite1_c0" type="box" pos="-0.03 -0.067 0.077" size="0.12 0.003 0.055"/>
+      <geom class="visuel" mesh="ParoiBoite2" material="plastique_gris"/>
+      <geom class="collision" name="ParoiBoite2_c0" type="box" pos="-0.03 0.057 0.077" size="0.12 0.003 0.055"/>
+      <geom class="visuel" mesh="ParoiBoite3" material="plastique_gris"/>
+      <geom class="collision" name="ParoiBoite3_c0" type="box" pos="-0.147 -0.005 0.077" size="0.003 0.059 0.055"/>
+      <geom class="visuel" mesh="ParoiBoite4" material="plastique_gris"/>
+      <geom class="collision" name="ParoiBoite4_c0" type="box" pos="0.087 -0.005 0.077" size="0.003 0.059 0.055"/>
+      <geom class="visuel" mesh="EtiquetteCote" material="etiquette_factice"/>
+    </body>
+
+    <body name="Couvercle" pos="35.15 1.85 0.722">
+      <freejoint name="Couvercle_libre"/>
+      <inertial pos="-0.03 -0.00567 0.137982" mass="0.06" fullinertia="0.000100783 0.00031055 0.000409897 0 0 -0.00000008"/>
+      <geom class="visuel" mesh="Couvercle" material="plastique_clair"/>
+      <geom class="collision" name="Couvercle_c0" type="box" pos="-0.03 -0.005 0.138" size="0.125 0.07 0.006"/>
+      <geom class="collision" name="Couvercle_c1" type="box" pos="-0.03 -0.079 0.136" size="0.03 0.004 0.004"/>
+      <geom class="visuel" mesh="EtiquetteCouvercle" material="etiquette_factice"/>
+    </body>
+
+    <body name="Pull" pos="35.15 1.85 0.722">
+      <freejoint name="Pull_libre"/>
+      <inertial pos="-0.035 -0.0085 0.174" mass="0.35" fullinertia="0.000620929 0.001647917 0.002058846 0 0 0"/>
+      <geom class="visuel" mesh="Pull" material="tricot"/>
+      <geom class="collision" name="Pull_c0" type="box" pos="-0.035 -0.0085 0.174" size="0.115 0.0665 0.03"/>
+    </body>
+
+    <body name="Trousse" pos="35.15 1.85 0.722">
+      <freejoint name="Trousse_libre"/>
+      <inertial pos="-0.035 -0.02 0.234" mass="0.15" fullinertia="0.000065271 0.000393886 0.000393885 0 0 0"/>
+      <geom class="visuel" mesh="Trousse" material="trousse"/>
+      <geom class="collision" name="Trousse_c0" type="mesh" mesh="Trousse_hull0"/>
+    </body>
+
+    <body name="ModuleA" pos="35.15 1.85 0.722">
+      <freejoint name="ModuleA_libre"/>
+      <inertial pos="-0.093299 -0.004696 0.049477" mass="0.3" fullinertia="0.000188988 0.000325533 0.000389268 -0.000005635 0.000028049 0.000000943"/>
+      <geom class="visuel" mesh="BatterieA" material="batterie"/>
+      <geom class="collision" name="BatterieA_c0" type="box" pos="-0.1 -0.005 0.0505" size="0.04 0.035 0.0225"/>
+      <geom class="visuel" mesh="CarteA" material="circuit"/>
+      <geom class="collision" name="CarteA_c0" type="box" pos="-0.0325 -0.005 0.03" size="0.0225 0.045 0.002"/>
+      <geom class="visuel" mesh="ComposantsA" material="plastique_noir"/>
+      <geom class="collision" name="ComposantsA_c0" type="box" pos="-0.043 -0.0225 0.036" size="0.008 0.0125 0.004"/>
+      <geom class="collision" name="ComposantsA_c1" type="box" pos="-0.043 0.0175 0.037" size="0.008 0.0125 0.005"/>
+      <geom class="collision" name="ComposantsA_c2" type="box" pos="-0.021 0.01 0.035" size="0.008 0.015 0.003"/>
+      <geom class="visuel" mesh="FilRougeA_0" material="fil_rouge"/>
+      <geom class="collision" name="FilRougeA_0_c0" type="mesh" mesh="FilRougeA_0_hull0"/>
+      <geom class="visuel" mesh="FilRougeA_1" material="fil_rouge"/>
+      <geom class="collision" name="FilRougeA_1_c0" type="mesh" mesh="FilRougeA_1_hull0"/>
+      <geom class="visuel" mesh="FilRougeA_2" material="fil_rouge"/>
+      <geom class="collision" name="FilRougeA_2_c0" type="mesh" mesh="FilRougeA_2_hull0"/>
+      <geom class="visuel" mesh="FilNoirA_0" material="fil_noir"/>
+      <geom class="collision" name="FilNoirA_0_c0" type="mesh" mesh="FilNoirA_0_hull0"/>
+      <geom class="visuel" mesh="FilNoirA_1" material="fil_noir"/>
+      <geom class="collision" name="FilNoirA_1_c0" type="mesh" mesh="FilNoirA_1_hull0"/>
+      <geom class="visuel" mesh="FilNoirA_2" material="fil_noir"/>
+      <geom class="collision" name="FilNoirA_2_c0" type="mesh" mesh="FilNoirA_2_hull0"/>
+      <geom class="visuel" mesh="FilJauneA_0" material="fil_jaune"/>
+      <geom class="collision" name="FilJauneA_0_c0" type="mesh" mesh="FilJauneA_0_hull0"/>
+      <geom class="visuel" mesh="FilJauneA_1" material="fil_jaune"/>
+      <geom class="collision" name="FilJauneA_1_c0" type="mesh" mesh="FilJauneA_1_hull0"/>
+      <geom class="visuel" mesh="FilJauneA_2" material="fil_jaune"/>
+      <geom class="collision" name="FilJauneA_2_c0" type="mesh" mesh="FilJauneA_2_hull0"/>
+      <geom class="visuel" mesh="FilJauneA_3" material="fil_jaune"/>
+      <geom class="collision" name="FilJauneA_3_c0" type="mesh" mesh="FilJauneA_3_hull0"/>
+    </body>
+
+    <body name="Collier" pos="35.15 1.85 0.722">
+      <freejoint name="Collier_libre"/>
+      <inertial pos="-0.1 -0.005 0.065007" mass="0.012" fullinertia="0.000026696 0.000003607 0.000023889 0 0 0"/>
+      <geom class="visuel" mesh="Collier" material="sangle"/>
+      <geom class="collision" name="Collier_c0" type="box" pos="-0.1 -0.005 0.078" size="0.01 0.057 0.003"/>
+      <geom class="visuel" mesh="CollierPatte0" material="sangle"/>
+      <geom class="collision" name="CollierPatte0_c0" type="box" pos="-0.1 -0.0585 0.0515" size="0.01 0.0035 0.0235"/>
+      <geom class="visuel" mesh="CollierPatte1" material="sangle"/>
+      <geom class="collision" name="CollierPatte1_c0" type="box" pos="-0.1 0.0485 0.0515" size="0.01 0.0035 0.0235"/>
+    </body>
+
+    <body name="ModuleB" pos="35.15 1.85 0.722">
+      <freejoint name="ModuleB_libre"/>
+      <inertial pos="0.039858 -0.005015 0.047583" mass="0.15" fullinertia="0.000140428 0.000089421 0.000190195 -0.000000891 0.000000515 0.000000088"/>
+      <geom class="visuel" mesh="BoitierB" material="plastique_noir"/>
+      <geom class="collision" name="BoitierB_c0" type="box" pos="0.04 -0.005 0.0455" size="0.038 0.05 0.0175"/>
+      <geom class="visuel" mesh="CarteB" material="circuit"/>
+      <geom class="collision" name="CarteB_c0" type="box" pos="0.04 -0.005 0.065" size="0.032 0.042 0.002"/>
+      <geom class="visuel" mesh="ComposantsB" material="plastique_gris"/>
+      <geom class="collision" name="ComposantsB_c0" type="box" pos="0.025 -0.02 0.071" size="0.01 0.015 0.004"/>
+      <geom class="collision" name="ComposantsB_c1" type="box" pos="0.05 0.0175 0.07" size="0.01 0.0125 0.003"/>
+      <geom class="visuel" mesh="EtiquetteB" material="etiquette_factice"/>
+    </body>
+
+    <body name="ConnecteurC1" pos="35.15 1.85 0.722">
+      <freejoint name="ConnecteurC1_libre"/>
+      <inertial pos="-0.015067 -0.038213 0.049979" mass="0.012" fullinertia="0.000006402 0.000008378 0.000003277 0.000000299 -0.000003333 0.000001001"/>
+      <geom class="visuel" mesh="ConnecteurC1" material="plastique_noir"/>
+      <geom class="collision" name="ConnecteurC1_c0" type="box" pos="-0.0215 -0.036 0.038" size="0.0085 0.009 0.006"/>
+      <geom class="visuel" mesh="FilBleuC1_0" material="fil_bleu"/>
+      <geom class="collision" name="FilBleuC1_0_c0" type="mesh" mesh="FilBleuC1_0_hull0"/>
+      <geom class="visuel" mesh="FilBleuC1_1" material="fil_bleu"/>
+      <geom class="collision" name="FilBleuC1_1_c0" type="mesh" mesh="FilBleuC1_1_hull0"/>
+      <geom class="visuel" mesh="FilBleuC1_2" material="fil_bleu"/>
+      <geom class="collision" name="FilBleuC1_2_c0" type="mesh" mesh="FilBleuC1_2_hull0"/>
+    </body>
+
+    <body name="ConnecteurC2" pos="35.15 1.85 0.722">
+      <freejoint name="ConnecteurC2_libre"/>
+      <inertial pos="0.011888 -0.032882 0.092446" mass="0.012" fullinertia="0.000006043 0.00005295 0.000047278 -0.000000814 0.000010296 0.000000412"/>
+      <geom class="visuel" mesh="ConnecteurC2" material="plastique_noir"/>
+      <geom class="collision" name="ConnecteurC2_c0" type="box" pos="0.056 -0.0315 0.073" size="0.01 0.0085 0.006"/>
+      <geom class="visuel" mesh="FilVertC2_0" material="fil_vert"/>
+      <geom class="collision" name="FilVertC2_0_c0" type="mesh" mesh="FilVertC2_0_hull0"/>
+      <geom class="visuel" mesh="FilVertC2_1" material="fil_vert"/>
+      <geom class="collision" name="FilVertC2_1_c0" type="mesh" mesh="FilVertC2_1_hull0"/>
+      <geom class="visuel" mesh="FilVertC2_2" material="fil_vert"/>
+      <geom class="collision" name="FilVertC2_2_c0" type="mesh" mesh="FilVertC2_2_hull0"/>
+      <geom class="visuel" mesh="FilVertC2_3" material="fil_vert"/>
+      <geom class="collision" name="FilVertC2_3_c0" type="mesh" mesh="FilVertC2_3_hull0"/>
+    </body>
+
+    <body name="ConnecteurC3" pos="35.15 1.85 0.722">
+      <freejoint name="ConnecteurC3_libre"/>
+      <inertial pos="0.017837 0.020433 0.078545" mass="0.012" fullinertia="0.00000321 0.000004244 0.000003531 0.000001006 0.000000403 -0.000000536"/>
+      <geom class="visuel" mesh="ConnecteurC3" material="plastique_clair"/>
+      <geom class="collision" name="ConnecteurC3_c0" type="box" pos="0.023 0.017 0.0745" size="0.013 0.014 0.0075"/>
+      <geom class="visuel" mesh="FilBlancC3_0" material="fil_blanc"/>
+      <geom class="collision" name="FilBlancC3_0_c0" type="mesh" mesh="FilBlancC3_0_hull0"/>
+      <geom class="visuel" mesh="FilBlancC3_1" material="fil_blanc"/>
+      <geom class="collision" name="FilBlancC3_1_c0" type="mesh" mesh="FilBlancC3_1_hull0"/>
+      <geom class="visuel" mesh="FilBlancC3_2" material="fil_blanc"/>
+      <geom class="collision" name="FilBlancC3_2_c0" type="mesh" mesh="FilBlancC3_2_hull0"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude body1="RubanAvant" body2="Dents0"/>
+    <exclude body1="RubanAvant" body2="Dents1"/>
+    <exclude body1="RubanAvant" body2="Dents2"/>
+    <exclude body1="RubanAvant" body2="Dents3"/>
+    <exclude body1="RubanAvant" body2="Dents4"/>
+    <exclude body1="RubanAvant" body2="Dents5"/>
+    <exclude body1="RubanAvant" body2="Curseur"/>
+    <exclude body1="Boite" body2="Collier"/>
+    <exclude body1="ModuleA" body2="ConnecteurC1"/>
+    <exclude body1="ModuleB" body2="ConnecteurC2"/>
+    <exclude body1="ModuleB" body2="ConnecteurC3"/>
+    <exclude body1="RubanAvant" body2="Dos"/>
+  </contact>
+
+  <equality>
+    <weld name="Dent0" body1="Dents0" body2="RubanAvant" anchor="-0.13333 -0.04 0.383" solref="0.005 1"/>
+    <weld name="Dent1" body1="Dents1" body2="RubanAvant" anchor="-0.08 -0.04 0.383" solref="0.005 1"/>
+    <weld name="Dent2" body1="Dents2" body2="RubanAvant" anchor="-0.026667 -0.04 0.383" solref="0.005 1"/>
+    <weld name="Dent3" body1="Dents3" body2="RubanAvant" anchor="0.026667 -0.04 0.383" solref="0.005 1"/>
+    <weld name="Dent4" body1="Dents4" body2="RubanAvant" anchor="0.08 -0.04 0.383" solref="0.005 1"/>
+    <weld name="Dent5" body1="Dents5" body2="RubanAvant" anchor="0.13333 -0.04 0.383" solref="0.005 1"/>
+    <weld name="Liaison_collier" body1="Collier" body2="Boite" anchor="-0.1 0.049 0.028" solref="0.005 1"/>
+    <weld name="Liaison_C1" body1="ConnecteurC1" body2="ModuleA" anchor="-0.0215 -0.036 0.032" solref="0.005 1"/>
+    <weld name="Liaison_C2" body1="ConnecteurC2" body2="ModuleB" anchor="0.056 -0.0315 0.067" solref="0.005 1"/>
+    <weld name="Liaison_C3" body1="ConnecteurC3" body2="ModuleB" anchor="0.023 0.017 0.067" solref="0.005 1"/>
+    <weld name="ruban_sac" body1="RubanAvant" body2="Dos" solref="0.005 1"/>
+  </equality>
+
+  <custom>
+    <text name="etiquette:Sol" data="sol"/>
+    <text name="etiquette:Voies" data="voie"/>
+    <text name="etiquette:Rame" data="rame"/>
+    <text name="etiquette:Murs" data="mur"/>
+    <text name="etiquette:Mezzanine" data="mezzanine"/>
+    <text name="etiquette:Escalier" data="escalier"/>
+    <text name="etiquette:GardeCorps" data="garde_corps"/>
+    <text name="etiquette:EscalierSortie" data="escalier"/>
+    <text name="etiquette:SiegesNord1" data="siege"/>
+    <text name="etiquette:SiegesNord2" data="siege"/>
+    <text name="etiquette:SiegesNord3" data="siege"/>
+    <text name="etiquette:SiegesSud1" data="siege"/>
+    <text name="etiquette:NomStation0" data="panneau"/>
+    <text name="etiquette:NomStation1" data="panneau"/>
+    <text name="etiquette:NomStation2" data="panneau"/>
+    <text name="etiquette:NomStation3" data="panneau"/>
+    <text name="etiquette:DirectionNord" data="panneau"/>
+    <text name="etiquette:QuaiSud" data="panneau"/>
+    <text name="etiquette:Poubelle0" data="poubelle"/>
+    <text name="etiquette:Poubelle1" data="poubelle"/>
+    <text name="etiquette:Poubelle2" data="poubelle"/>
+    <text name="etiquette:Poubelle3" data="poubelle"/>
+    <text name="etiquette:Poubelle4" data="poubelle"/>
+    <text name="etiquette:Poubelle5" data="poubelle"/>
+    <text name="etiquette:AfficheNord1" data="affiche"/>
+    <text name="etiquette:AfficheNord2" data="affiche"/>
+    <text name="etiquette:AfficheSud1" data="affiche"/>
+    <text name="etiquette:TravauxB1" data="barriere"/>
+    <text name="etiquette:TravauxB2" data="barriere"/>
+    <text name="etiquette:TravauxB3" data="barriere"/>
+    <text name="etiquette:ProtegeCable" data="obstacle_sol"/>
+    <text name="etiquette:Tourniquets" data="tourniquet"/>
+    <text name="etiquette:TourniquetsBras" data="tourniquet"/>
+    <text name="etiquette:Distributeur0" data="distributeur"/>
+    <text name="etiquette:Distributeur1" data="distributeur"/>
+    <text name="etiquette:Guichet" data="guichet"/>
+    <text name="etiquette:PlanReseau" data="plan"/>
+    <text name="etiquette:Sortie" data="panneau"/>
+    <text name="etiquette:Correspondance" data="panneau"/>
+    <text name="etiquette:ProtegeCable2" data="obstacle_sol"/>
+    <text name="etiquette:AssisDebout1" data="assis_debout"/>
+    <text name="etiquette:AssisDebout2" data="assis_debout"/>
+    <text name="etiquette:AssisDebout3" data="assis_debout"/>
+    <text name="etiquette:AfficheCouloir" data="affiche"/>
+    <text name="etiquette:Carton0" data="carton"/>
+    <text name="etiquette:Carton1" data="carton"/>
+    <text name="etiquette:Carton2" data="carton"/>
+    <text name="etiquette:Carton3" data="carton"/>
+    <text name="etiquette:PanneauGlissant" data="panneau_sol"/>
+    <text name="etiquette:ValiseGrise" data="valise"/>
+    <text name="etiquette:SacSportQuai" data="sac_de_sport"/>
+    <text name="etiquette:JournalQuai" data="journal"/>
+    <text name="etiquette:GobeletQuai" data="gobelet"/>
+    <text name="etiquette:BouteilleQuai" data="bouteille"/>
+    <text name="etiquette:SacDosGris" data="sac_a_dos"/>
+    <text name="etiquette:ValiseRouge" data="valise"/>
+    <text name="etiquette:SacCourses" data="sac_courses"/>
+    <text name="etiquette:SacDosRouge" data="sac_a_dos"/>
+    <text name="etiquette:GobeletCouloir" data="gobelet"/>
+    <text name="etiquette:JournalCouloir" data="journal"/>
+    <text name="etiquette:ValiseBleue" data="valise"/>
+    <text name="etiquette:SacSportCouloir" data="sac_de_sport"/>
+    <text name="etiquette:Parapluie" data="parapluie"/>
+    <text name="etiquette:Dos" data="sac_a_dos"/>
+    <text name="etiquette:RubanAvant" data="fermeture_eclair"/>
+    <text name="etiquette:Dents0" data="fermeture_eclair"/>
+    <text name="etiquette:Dents1" data="fermeture_eclair"/>
+    <text name="etiquette:Dents2" data="fermeture_eclair"/>
+    <text name="etiquette:Dents3" data="fermeture_eclair"/>
+    <text name="etiquette:Dents4" data="fermeture_eclair"/>
+    <text name="etiquette:Dents5" data="fermeture_eclair"/>
+    <text name="etiquette:Curseur" data="curseur_fermeture"/>
+    <text name="etiquette:Cahier" data="cahier"/>
+    <text name="etiquette:Bouteille" data="bouteille"/>
+    <text name="etiquette:Boite" data="boite_plastique"/>
+    <text name="etiquette:Couvercle" data="couvercle"/>
+    <text name="etiquette:Pull" data="vetement"/>
+    <text name="etiquette:Trousse" data="trousse"/>
+    <text name="etiquette:ModuleA" data="module_factice"/>
+    <text name="etiquette:Collier" data="collier"/>
+    <text name="etiquette:ModuleB" data="module_factice"/>
+    <text name="etiquette:ConnecteurC1" data="connecteur"/>
+    <text name="etiquette:ConnecteurC2" data="connecteur"/>
+    <text name="etiquette:ConnecteurC3" data="connecteur"/>
+    <numeric name="rupture_force:Dent0" data="12"/>
+    <numeric name="rupture_couple:Dent0" data="0.6"/>
+    <numeric name="xdent:Dent0" data="-0.13333"/>
+    <numeric name="rupture_force:Dent1" data="12"/>
+    <numeric name="rupture_couple:Dent1" data="0.6"/>
+    <numeric name="xdent:Dent1" data="-0.08"/>
+    <numeric name="rupture_force:Dent2" data="12"/>
+    <numeric name="rupture_couple:Dent2" data="0.6"/>
+    <numeric name="xdent:Dent2" data="-0.026667"/>
+    <numeric name="rupture_force:Dent3" data="12"/>
+    <numeric name="rupture_couple:Dent3" data="0.6"/>
+    <numeric name="xdent:Dent3" data="0.026667"/>
+    <numeric name="rupture_force:Dent4" data="12"/>
+    <numeric name="rupture_couple:Dent4" data="0.6"/>
+    <numeric name="xdent:Dent4" data="0.08"/>
+    <numeric name="rupture_force:Dent5" data="12"/>
+    <numeric name="rupture_couple:Dent5" data="0.6"/>
+    <numeric name="xdent:Dent5" data="0.13333"/>
+    <numeric name="rupture_force:Liaison_collier" data="20"/>
+    <numeric name="rupture_couple:Liaison_collier" data="1"/>
+    <numeric name="rupture_force:Liaison_C1" data="5"/>
+    <numeric name="rupture_couple:Liaison_C1" data="0.25"/>
+    <numeric name="rupture_force:Liaison_C2" data="8"/>
+    <numeric name="rupture_couple:Liaison_C2" data="0.4"/>
+    <numeric name="rupture_force:Liaison_C3" data="12"/>
+    <numeric name="rupture_couple:Liaison_C3" data="0.6"/>
+    <numeric name="xdepart:Glissiere_curseur" data="-0.145"/>
+  </custom>
+</mujoco>

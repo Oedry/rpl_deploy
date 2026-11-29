@@ -1,0 +1,125 @@
+# 02 — Commandes de lancement et options
+
+Toujours se lancer depuis le dossier du script (les chemins `configs/`, `scene/`,
+`policies/` sont relatifs à ce dossier, ou résolus via `LEGGED_GYM_ROOT_DIR`) :
+
+```bash
+cd ~/rpl_deploy/unitree_rl_gym/deploy/deploy_mujoco
+```
+
+## Choisir le robot (mains) et l'environnement
+
+| Robot | Config | Scène par défaut (dans le yaml) | Métro « rico » |
+|---|---|---|---|
+| G1 **29 dof** (gant, masse contrat) | `configs/rpl_lane.yaml` | `scene/rpl_terrain_29dof.xml` | `PAD_SCENE=scene/rico_scene_g1_static.xml` |
+| G1 **43 dof** (2 mains **3 doigts**, 7 dof/main) | `configs/rpl_lane_43dof.yaml` | `scene/rpl_terrain_43dof.xml` | `PAD_SCENE=scene/rico_scene_g1_43dof_static.xml` |
+
+### Terrain RPL (défaut, sol + obstacles : escaliers, pierres, pente)
+```bash
+# 43 dof (mains 3 doigts)
+PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane_43dof.yaml OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  python deploy_mujoco_pad.py
+# 29 dof
+PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  python deploy_mujoco_pad.py
+```
+
+### Métro « rico » (spawn au centre du hall : PAD_SPAWN_XY="32,0")
+```bash
+# 43 dof + métro
+PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane_43dof.yaml \
+  PAD_SCENE=scene/rico_scene_g1_43dof_static.xml PAD_SPAWN_XY="32,0" \
+  OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 python deploy_mujoco_pad.py
+# 29 dof + métro
+PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml \
+  PAD_SCENE=scene/rico_scene_g1_static.xml PAD_SPAWN_XY="32,0" \
+  OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 python deploy_mujoco_pad.py
+```
+> Toujours utiliser la variante `*_static` (RTF≈0,35). La scène complète
+> `rico_scene_g1.xml` est ~40× trop lente (RTF≈0,025).
+
+## Variables d'environnement utiles
+
+| Variable | Effet |
+|---|---|
+| `PAD_CONFIG=<yaml>` | fichier de config (relatif à `configs/` ou absolu) |
+| `PAD_SCENE=<xml>` | surcharge la scène du yaml (relatif au dossier du script) |
+| `PAD_SPAWN_XY="x,y"` | point de spawn (lane rpl ; défaut `spawn_xy` du yaml) |
+| `PAD_CAM_VIEW=0` | désactive la fenêtre stream caméra tête |
+| `PAD_STAIR_TEST=1` + `PAD_TEST_VX=0.6` | pilotage auto constant (test sans toucher la manette) |
+| `SDL_VIDEODRIVER=x11` / `PAD_NO_SDL_DUMMY=1` | si les axes restent figés à 0 (piège SDL « dummy ») |
+| `OMP_NUM_THREADS=1`, `ORT_NUM_THREADS=1` | 1 thread CPU : boucle policy 50 Hz stable |
+
+## Mapping manette (Xbox Series X vérifié)
+- Stick gauche haut/bas : avancer/reculer (`vx` ∈ ±1.0 m/s, rampe 3 m/s²)
+- Stick gauche gauche/droite : strafe `vy` (coupé en lane rpl, `max_cmd[1]=0`)
+- Stick droit gauche/droite : yaw `wz` (±1.0 rad/s)
+- **L2** ou **A** : arrêt doux · **X** : frein de station anti-dérive (ON par défaut)
+- **RB** : outrepasse le gardien d'obstacles · **Start** : quitter
+- D-pad : cibles fixes (+0.5 / −0.4 m/s, ±0.4 latéral)
+
+## Crouch + SCAN sans manette (headless et viewer interactif)
+
+La lane RPL accepte désormais des commandes optionnelles de **hauteur**
+(`command_base_height`, échelle 2.0) et de **taille** (`command_waist_dofs`,
+[yaw, roll, pitch]) via `RplLane.step(d, cmd, base_height=..., waist_dofs=...,
+stand=...)` — sans ces arguments, le comportement est strictement celui de la
+téléop manette (hauteur figée 0,75 m, waist 0, auto-walk one-way).
+Bornes dans `configs/rpl_lane_43dof.yaml` : `default_cmd_height: 0.75`,
+`min_cmd_height: 0.40`, `max_cmd_height: 0.80`, `max_waist_yaw: 0.50`
+(repli sûr `config.get` si absentes). **Verrou crouch ≠ walk** intégré à
+`RplLane.step` : tant que `h < 0.70 m` ou `|waist_yaw| > 0.10 rad`, `stand=0`
+forcé et `vx/wz` annulés.
+
+### Test automatisé headless (sans écran, EGL) — `test_crouch_and_locomotion_headless.py`
+```bash
+cd ~/unitree/unitree_rl_gym
+MUJOCO_GL=egl OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  ~/unitree_env/bin/python deploy/deploy_mujoco/test_crouch_and_locomotion_headless.py \
+  --mode both --crouch-min 0.45 --log /tmp/log_crouch045.csv
+# --mode dry-run (tenseurs/sensibilité ONNX seul) | --mode sim | --crouch-min 0.40/0.35/0.30
+```
+Séquence : P1 stance → P2 walk fwd/back/yaw → P3 crouch par paliers + SCAN
+(waist ±0,5 rad) + remontée → P4 test du verrou (marche refusée tant que h<0,70).
+Log CSV : consigne, actions (min/max/sat/NaN), x/y/z, roll/pitch/yaw, contacts
+pieds, auto-collisions mains, `waist_yaw_q`.
+
+### Démo visuelle interactive (viewer MuJoCo, sans manette) — `demo_crouch_scan_viewer.py`
+```bash
+cd ~/unitree/unitree_rl_gym
+DISPLAY=:1 PYTHONPATH=deploy/deploy_mujoco OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  ~/unitree_env/bin/python deploy/deploy_mujoco/demo_crouch_scan_viewer.py \
+  --config configs/rpl_lane_43dof.yaml --auto
+# options : --crouch-min 0.45 | --loop | --headless (sans écran) | --log /tmp/demo.csv
+# touches (sans --auto) : 1=stance 2=walk 3=crouch 4=SCAN 5=remontée 6=test verrou
+#                         r=séquence auto  l=boucle  q=quitte
+```
+> Piège : `import mujoco` seul ne charge pas `mujoco.viewer` → le script fait
+> `import mujoco.viewer` explicitement. Si le viewer échoue au lancement GL :
+> `MUJOCO_GL=glfw` (ou `egl`) avec `DISPLAY=:1`.
+
+### Limites mesurées (sim MuJoCo 43 dof, paliers de 0,05 m, maintien 3 s)
+| `h_cmd` | z pelvis min | chute | |action|max | verdict |
+|---|---|---|---|---|---|
+| 0,50 | 0,494 m | non | 5,6 | stable |
+| 0,45 | 0,441 m | non | 6,2 | stable |
+| 0,40 | 0,391 m | non | 6,9 | **recommandé** |
+| 0,35 | 0,348 m | non | 7,4 | OK |
+| 0,30 | 0,313 m | non | 7,9 | plancher physique |
+| 0,25 | ~0,30 m | **oui** | 8,1 | chute + auto-collision main |
+
+SCAN validé en crouch : `waist_yaw_q` suit ±0,50 rad, z/pitch stables, pieds au
+sol (≥2 contacts), dérive < 1 cm, 0 auto-collision main. La tête n'a **pas de
+moteur de cou** : les 3 caméras sont fixées sur `torso_link` → le balayage passe
+par `command_waist_dofs[0]` (yaw de taille), pas par un joint de cou.
+
+## Dépannage rapide
+- `[PAD] ERREUR : aucune manette détectée` malgré `/dev/input/js0` → `sudo usermod -aG input $USER` + reconnexion.
+- Axes à 0 → `SDL_VIDEODRIVER=x11` (ou `PAD_NO_SDL_DUMMY=1`).
+- `The camera "d435i_rgb" does not exist` → normal hors scène caméra ; les yaml rpl
+  mettent déjà `camera_name: head_camera` (sinon le gardien d'escalier est off).
+- Robot qui tombe dans le vide → mauvaise scène : ne jamais utiliser
+  `g1_29dof_freebase_local.xml` / `g1_43dof_freebase_local.xml` directement
+  (pas de sol) ; passer par `rpl_terrain_*.xml` ou `PAD_SCENE=rico_scene_g1_*_static.xml`.
+- Robot instable en 43 dof → vérifier que `scene/g1_43dof_freebase_local.xml` est
+  bien la version patchée (doigts 0,01 kg, gant `rubber_hand` sans geom, masse 2,5 kg).
