@@ -63,6 +63,18 @@ def build() -> None:
         raise RuntimeError("include du robot attendu dans rpl_terrain_29dof.xml")
     inc.set("file", robot_out.name)
     scene_root.set("model", "rpl_terrain_29dof_m3")
+    # framebuffer offscreen : le rig D435i rend en 1280x720 ; l'upstream
+    # n'exige que 640x480 (défaut MuJoCo). On dimensionne pour la caméra
+    # la plus grande, marge incluse.
+    OFFW, OFFH = 1920, 1080
+    visual = scene_root.find("visual")
+    if visual is None:
+        visual = ET.SubElement(scene_root, "visual")
+    glob = visual.find("global")
+    if glob is None:
+        glob = ET.SubElement(visual, "global")
+    glob.set("offwidth", str(OFFW))
+    glob.set("offheight", str(OFFH))
     scene_out = OUT_DIR / "rpl_terrain_29dof_m3.xml"
     scene_tree.write(scene_out, encoding="unicode")
 

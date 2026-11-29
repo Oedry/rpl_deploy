@@ -152,10 +152,6 @@ def _camera_info(width: int, height: int, fovy_deg: float, frame_id: str, stamp:
         p=p,
         binning_x=0,
         binning_y=0,
-        roi_x_offset=0,
-        roi_y_offset=0,
-        roi_height=0,
-        roi_width=0,
     )
 
 
@@ -290,7 +286,8 @@ class M3RosBridge:
         self._ray_normal = np.zeros(
             3 * self._depth_dirs.shape[0], dtype=np.float64)
         self._ray_group = np.zeros(mujoco.mjNGROUP, dtype=np.uint8)
-        self._ray_group[0] = 1
+        self._ray_group[0] = 1   # collisions robot + géométrie par défaut
+        self._ray_group[2] = 1   # sol et obstacles de la scène RPL (group 2)
         self._multiray_with_normal = None  # signature détectée au 1er appel
 
         # --- rclpy
@@ -322,7 +319,12 @@ class M3RosBridge:
         )
         self._tf_bc = TransformBroadcaster(n)
 
-        self._q_cap: "queue.Queue" = queue.Queue(maxsize=2)
+        self._q_cap: "queue.Queue[tuple]" = queue.Queue(maxsize=2)
+        # pool de copies MjData (recyclées entre le thread simulateur et
+        # le thread capture, une seule copie vivante par slot)
+        self._dest_pool: "queue.Queue[mujoco.MjData]" = queue.Queue()
+        for _ in range(3):
+            self._dest_pool.put(mujoco.MjData(model))
         self._stop = threading.Event()
         self._renderer = None  # GL : créé paresseusement (thread simulateur)
         self._stats = {
@@ -398,7 +400,11 @@ class M3RosBridge:
             self._capture(model, data)
 
     def _capture(self, model, data) -> None:
-        dcopy = mujoco.Mj_copyData(data, model)
+        try:
+            dcopy = self._dest_pool.get_nowait()
+        except queue.Empty:
+            return  # 3 captures en vol : on saute cette frame (jamais de blocage)
+        mujoco.mj_copyData(dcopy, model, data)
         stamp = float(dcopy.time)
         rgb = self._render_rgb(model, dcopy)
         try:
@@ -406,12 +412,13 @@ class M3RosBridge:
             self._stats["n_frames"] += 1
         except queue.Full:
             # file bornée : on abandonne la frame la plus ancienne (jamais
-            # de blocage de la physique)
+            # de blocage de la physique) ; le buffer est recyclé
             try:
-                self._q_cap.get_nowait()
+                old = self._q_cap.get_nowait()
+                self._dest_pool.put(old[0])
                 self._q_cap.put_nowait((dcopy, rgb, stamp))
             except (queue.Empty, queue.Full):
-                pass
+                self._dest_pool.put(dcopy)
 
     def _render_rgb(self, model, data):
         if self._renderer is None:
@@ -518,8 +525,13 @@ class M3RosBridge:
         msg.orientation = _quat(q)
         msg.angular_velocity = _vec3(
             s["sensordata"][self._gyro_sid:self._gyro_sid + 3])
+        # L'accéléromètre MuJoCo EXCLUT la gravité (mesure cinématique).
+        # Une IMU réelle mesure la force spécifique f = a - g ; à l'arrêt
+        # elle lit +9.81 selon z. On réinjecte g : f_site = acc_mj + R^T·(0,0,+9.81).
+        q = s["sensordata"][self._imu_sid:self._imu_sid + 4]  # site (wxyz)
+        g_up_site = quat_rotate(quat_conj(q), np.array([0.0, 0.0, 9.81]))
         msg.linear_acceleration = _vec3(
-            s["sensordata"][self._acc_sid:self._acc_sid + 3])
+            s["sensordata"][self._acc_sid:self._acc_sid + 3] + g_up_site)
         msg.orientation_covariance[0] = -1.0  # covariance non calibrée
         msg.angular_velocity_covariance[0] = -1.0
         msg.linear_acceleration_covariance[0] = -1.0
@@ -541,7 +553,7 @@ class M3RosBridge:
             dtw = now - self._stats["t_start"]
             if dtw > 0:
                 self._stats["cam_hz"] = self._stats["n_frames_pub"] / dtw
-            del dcopy
+            self._dest_pool.put(dcopy)
 
     def _render_depth(self, data: mujoco.MjData) -> np.ndarray:
         rot = data.cam_xmat[self._cam_depth_id].reshape(3, 3)
@@ -597,8 +609,9 @@ class M3RosBridge:
         # Diagnostique uniquement : anneau horizontal de rayons depuis le
         # repère MID-360 provisoire (= montage d435). PAS une simulation
         # fidèle du motif Livox. Copie de MjData avant usage.
-        data_copy = mujoco.Mj_copyData(self._live_data, self._model)
+        data_copy = mujoco.MjData(self._model)
         try:
+            mujoco.mj_copyData(data_copy, self._model, self._live_data)
             pts = self._lidar_ring(data_copy)
             if pts.size and self._pub_lidar is not None:
                 self._pub_lidar.publish(_pointcloud(pts, "mid360_link", t))

@@ -18,11 +18,16 @@
        ============================================================ -->
   <worldbody>
     <body name="d435_mount" pos="0.0576235 0.01753 0.42987" euler="0 0.8308 0">
+      <!-- Offset avant +3 cm (axe optique +X du mount) : dans le mesh RPL
+           la coque de la tête entoure la position URDF (rayons auto-occlus
+           à ~7 mm, mesuré M3) ; la D435 réelle est montée DEVANT la face.
+           Approximation de simulation, appliquée aux deux caméras (l'
+           extrinsèque RGB-depth relative est conservée). -->
       <!-- RGB : FOV vertical 42° (69° x 42° documenté D435i), 1280x720 -->
-      <camera name="d435_color" fovy="42" resolution="1280 720"
+      <camera name="d435_color" pos="0.03 0 0" fovy="42" resolution="1280 720"
               quat="0.5 0.5 -0.5 -0.5"/>
       <!-- Depth : FOV vertical 58° (87° x 58° documenté D435i), 848x480 -->
-      <camera name="d435_depth" fovy="58" resolution="848 480"
+      <camera name="d435_depth" pos="0.03 0 0" fovy="58" resolution="848 480"
               quat="0.5 0.5 -0.5 -0.5"/>
     </body>
   </worldbody>
