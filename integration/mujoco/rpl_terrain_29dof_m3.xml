@@ -1,0 +1,16 @@
+<mujoco model="rpl_terrain_29dof_m3">
+  <!-- ============================================================
+       Scène de référence M3 : surcouche ADDITIVE de
+       deploy/deploy_mujoco/scene/rpl_terrain_29dof.xml (inchangée).
+       Ajoute uniquement le rig D435i (2 caméras) attaché à torso_link.
+       L'IMU existe déjà dans le modèle RPL (site "imu" + sensors
+       imu_quat / imu_gyro / imu_acc).
+       ============================================================ -->
+  <include file="../../deploy/deploy_mujoco/scene/rpl_terrain_29dof.xml"/>
+  <asset>
+    <model name="d435_rig" file="d435_rig.xml"/>
+  </asset>
+  <worldbody>
+    <attach model="d435_rig" body="torso_link" prefix=""/>
+  </worldbody>
+</mujoco>

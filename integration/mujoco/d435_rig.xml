@@ -1,0 +1,29 @@
+<mujoco model="d435_rig_m3">
+  <!-- ============================================================
+       Rig capteur D435i (M3, PROVISOIRE) — attaché à torso_link.
+
+       Montage provisoire repris de l'URDF officiel unitree_ros
+       g1_description rev_1_0 :
+         d435_link xyz="0.0576235 0.01753 0.42987" rpy="0 0.8308 0"
+       Frame d435_link (convention RealSense URDF) :
+         +X = axe optique avant, +Y = gauche, +Z = haut.
+
+       Conventions MJCF caméra : axe optique = -Z, +X droite, +Y haut.
+       R(mj<-urdf) = colonnes [X_mj=-Y_u, Y_mj=+Z_u, Z_mj=-X_u]
+       quat MJCF (w x y z) = 0.5 0.5 -0.5 -0.5
+       (calculé et vérifié numériquement, voir docs/M3_VALIDATION.md).
+
+       La calibration physique de l'exemplaire hackathon n'est PAS
+       confirmée : positions/FOV à revalider sur le robot réel.
+       ============================================================ -->
+  <worldbody>
+    <body name="d435_mount" pos="0.0576235 0.01753 0.42987" euler="0 0.8308 0">
+      <!-- RGB : FOV vertical 42° (69° x 42° documenté D435i), 1280x720 -->
+      <camera name="d435_color" fovy="42" resolution="1280 720"
+              quat="0.5 0.5 -0.5 -0.5"/>
+      <!-- Depth : FOV vertical 58° (87° x 58° documenté D435i), 848x480 -->
+      <camera name="d435_depth" fovy="58" resolution="848 480"
+              quat="0.5 0.5 -0.5 -0.5"/>
+    </body>
+  </worldbody>
+</mujoco>
