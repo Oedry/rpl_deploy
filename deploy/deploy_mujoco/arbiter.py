@@ -2,7 +2,8 @@ import mujoco
 import numpy as np
 
 
-# Posture fixe des 8 articulations épaules/coudes pendant la manipulation (supprime le balancement RL)
+# Posture par défaut des 8 articulations épaules/coudes pendant la manipulation
+# (utilisée tant qu'aucune cible webcam n'est reçue ou en fallback sans ROS)
 ARM_MANIP_POSE: dict[str, float] = {
     "left_shoulder_pitch_joint": -0.30,
     "left_shoulder_roll_joint": 0.18,
@@ -21,10 +22,10 @@ ARM_MANIP_POSE: dict[str, float] = {
 
 class JointArbiter:
     """
-    Centralise et fusionne à 50 Hz les consignes articulaires entre :
-      - Locomotion (29 DDL corps + poignets du contrat RPL)
-      - Verrouillage posture bras (8 DDL épaules/coudes, touche B)
-      - Manipulation Leap Motion (6 DDL poignets + 14 DDL doigts Dex3-1)
+    Centralise et fusionne à 50 Hz les consignes articulaires sans overlap entre :
+      - Locomotion RL (29 DDL corps + balancier bras/poignets quand B est OFF)
+      - Bras IA Webcam (8 DDL épaules/coudes uniquement quand B est ON)
+      - Mains Leap Motion (6 DDL poignets + 14 DDL doigts Dex3-1 uniquement quand B est ON)
     """
 
     def __init__(
@@ -41,13 +42,18 @@ class JointArbiter:
 
         self.body_target = default_angles.copy().astype(np.float32)
 
-        # Indexation des 8 articulations épaules/coudes dans body_target
+        # Indexation stricte des 8 articulations épaules/coudes dans body_target
+        self.arm_targets: dict[str, float] = dict(ARM_MANIP_POSE)
+        self.arm_index_by_name: dict[str, tuple[int, int]] = {}
         self.arm_indices: list[tuple[int, float]] = []
         for jname, target_val in ARM_MANIP_POSE.items():
             if jname in self.body_joint_names:
-                self.arm_indices.append((self.body_joint_names.index(jname), target_val))
+                idx_in_body = self.body_joint_names.index(jname)
+                jnt_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, jname)
+                self.arm_index_by_name[jname] = (idx_in_body, jnt_id)
+                self.arm_indices.append((idx_in_body, target_val))
 
-        # Indexation des 6 axes de poignets dans body_target
+        # Indexation stricte des 6 axes de poignets dans body_target
         self.wrist_indices: dict[str, list[tuple[int, int, int]]] = {}
         for side in ("left", "right"):
             self.wrist_indices[side] = []
@@ -71,18 +77,40 @@ class JointArbiter:
             if suffix in self.body_joint_names:
                 self.waist_indices[axis] = self.body_joint_names.index(suffix)
 
-
     def update_locomotion(self, target_dof_pos: np.ndarray) -> None:
         self.body_target[:] = target_dof_pos
         if self.lock_arms_for_manip:
-            for idx_in_body, target_val in self.arm_indices:
-                self.body_target[idx_in_body] = target_val
+            for jname, (idx_in_body, _) in self.arm_index_by_name.items():
+                self.body_target[idx_in_body] = self.arm_targets[jname]
+
+    def update_arms(self, arm_targets: dict[str, float] | None = None) -> None:
+        """Applique uniquement les 8 DDL épaules/coudes en mode manipulation (B ON)."""
+        if not self.lock_arms_for_manip:
+            return
+        if arm_targets:
+            for jname, val in arm_targets.items():
+                entry = self.arm_index_by_name.get(jname)
+                if entry is not None:
+                    idx_in_body, jnt_id = entry
+                    v = float(val)
+                    if jnt_id >= 0:
+                        low, high = self.model.jnt_range[jnt_id]
+                        if low < high:
+                            v = float(np.clip(v, low, high))
+                    self.arm_targets[jname] = v
+                    self.body_target[idx_in_body] = v
 
     def update_hands(
         self,
         wrist_overrides: dict[str, list[float]] | None = None,
         finger_targets: dict[str, float] | None = None,
     ) -> None:
+        """Applique uniquement les 6 DDL poignets + 14 DDL doigts en mode manipulation (B ON)."""
+        if not self.lock_arms_for_manip:
+            for jname in self.hand_targets:
+                self.hand_targets[jname] = 0.0
+            return
+
         if wrist_overrides:
             for side, rpy in wrist_overrides.items():
                 for axis_idx, idx_in_body, jnt_id in self.wrist_indices.get(side, []):
