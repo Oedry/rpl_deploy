@@ -35,9 +35,23 @@ CALIBRATION_DELAY_SEC = 3.0
 CURL_GAMMA = 0.85
 CURL_GAIN = 1.15
 
+# Verrouillage de la rotation de base du pouce (0.0 = alignement horizontal face aux 2 doigts)
+THUMB_0_FIXED_ANGLE = 0.0
+
 WRIST_ROLL_GAIN = 1.0
 WRIST_PITCH_GAIN = 1.0
 WRIST_YAW_GAIN = 1.0
+
+# Signes [roll, pitch, yaw] et offsets neutres (rad) par côté :
+# passer un élément à -1.0 si un axe du poignet droit tourne à l'envers dans le modèle XML
+WRIST_AXIS_SIGN = {
+    "left":  [1.0, 1.0, 1.0],
+    "right": [1.0, 1.0, 1.0],
+}
+WRIST_ZERO_OFFSET = {
+    "left":  [0.0, 0.0, 0.0],
+    "right": [0.0, 0.0, 0.0],
+}
 
 # Réglages haute réactivité (basés sur l'horloge réelle et non le RTF simulé)
 FINGER_EMA_ALPHA = 0.65
@@ -131,13 +145,19 @@ class LeapTeleopSubscriber(Node):
         now = time.monotonic()
         axes = quat_to_leap_axes(msg.pose.orientation)
         R_cur = quat_to_robot_hand_matrix(msg.pose.orientation, side)
+        signs = WRIST_AXIS_SIGN[side]
+        offsets = WRIST_ZERO_OFFSET[side]
         with self.lock:
             self.palm_axes[side] = axes
             self.latest_R[side] = R_cur
-            R_rel = self.neutral_R_inv[side] @ R_cur
-            target_rpy = matrix_to_xyz_euler(
+            # Multiplication à droite : conserve les axes X/Y/Z du robot quelle que soit la pose neutre
+            R_rel = R_cur @ self.neutral_R_inv[side]
+            raw_rpy = matrix_to_xyz_euler(
                 R_rel, WRIST_ROLL_GAIN, WRIST_PITCH_GAIN, WRIST_YAW_GAIN
             )
+            target_rpy = [
+                signs[i] * raw_rpy[i] + offsets[i] for i in range(3)
+            ]
             for i in range(3):
                 curr = self.wrist_rpy[side][i]
                 delta = wrap_angle(target_rpy[i] - curr)
@@ -180,7 +200,7 @@ class LeapTeleopSubscriber(Node):
 
             updated = []
             for side in ("left", "right"):
-                if self.last_seen[side] > 0.0 and (now - self.last_seen[side]) < 0.8:
+                if self.last_seen[side] > 0.0 and (now - self.last_seen[side]) < 1.5:
                     if mode == "open":
                         self.cal[side][0]["open_val"] = self.raw_metrics[side][0] - 0.006
                         for i in (1, 2):
@@ -194,6 +214,7 @@ class LeapTeleopSubscriber(Node):
                             self.cal[side][i]["closed_val"] = min(open_v - min_span, closed_v + margin)
                     elif mode == "neutral":
                         self.neutral_R_inv[side] = self.latest_R[side].T
+                        self.wrist_rpy[side] = list(WRIST_ZERO_OFFSET[side])
                     updated.append(side)
 
             if updated:
@@ -244,6 +265,20 @@ class HandsLeapController:
             if jname:
                 self.joint_name_to_id[jname] = j
 
+        # Diagnostic au démarrage des 6 articulations de poignets dans le XML MuJoCo
+        for side in ("left", "right"):
+            info = []
+            for suffix in ("wrist_roll_joint", "wrist_pitch_joint", "wrist_yaw_joint"):
+                jname = f"{side}_{suffix}"
+                jid = self.joint_name_to_id.get(jname, -1)
+                if jid >= 0:
+                    ax = np.round(model.jnt_axis[jid], 2).tolist()
+                    rng = np.round(model.jnt_range[jid], 2).tolist()
+                    info.append(f"{suffix}:ax={ax},rng={rng}")
+                else:
+                    info.append(f"{suffix}:ABSENT")
+            print(f"[LEAP-WRIST {side.upper()}] " + " | ".join(info), flush=True)
+
         self.smoothed_curls = {"left": [0.0, 0.0, 0.0], "right": [0.0, 0.0, 0.0]}
         self.smoothed_wrists = {"left": [0.0, 0.0, 0.0], "right": [0.0, 0.0, 0.0]}
 
@@ -273,7 +308,7 @@ class HandsLeapController:
         sign_opp = 1.0 if side == "left" else -1.0
 
         explicit_map = {
-            f"{side}_hand_thumb_0_joint": sign_opp * 0.85 * thumb_curl,
+            f"{side}_hand_thumb_0_joint": sign_opp * THUMB_0_FIXED_ANGLE,
         }
         curl_by_joint = {
             f"{side}_hand_thumb_1_joint": thumb_curl,
@@ -325,10 +360,12 @@ class HandsLeapController:
         if log:
             l_c = [round(v, 2) for v in self.smoothed_curls["left"]]
             r_c = [round(v, 2) for v in self.smoothed_curls["right"]]
+            l_w = [round(v, 2) for v in self.smoothed_wrists["left"]]
+            r_w = [round(v, 2) for v in self.smoothed_wrists["right"]]
             l_st = "ACT" if active["left"] else "FIG"
             r_st = "ACT" if active["right"] else "FIG"
             cal_tag = f" | CAL:{cal_status}" if cal_status else ""
-            print(f"[LEAP] G[{l_st}]:{l_c} D[{r_st}]:{r_c}{cal_tag}", flush=True)
+            print(f"[LEAP] G[{l_st}] C:{l_c} W:{l_w} | D[{r_st}] C:{r_c} W:{r_w}{cal_tag}", flush=True)
 
         return wrist_overrides, finger_targets
 
