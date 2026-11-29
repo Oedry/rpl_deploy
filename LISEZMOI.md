@@ -5,17 +5,23 @@ Arborescence à conserver telle quelle (le dossier `unitree_rl_gym/` est utilis�
 via `PYTHONPATH=../..` pour résoudre `LEGGED_GYM_ROOT_DIR` dans les configs).
 
 ```
-unitree_rl_gym/
 ├── legged_gym/__init__.py          # fournit LEGGED_GYM_ROOT_DIR (rien d'autre requis)
-└── deploy/deploy_mujoco/
-    ├── deploy_mujoco_pad.py        # script principal (téléop manette)
-    ├── rpl_lane.py                 # contrat lane RPL
-    ├── configs/rpl_lane.yaml       # config lane RPL (format: rpl)
-    ├── policies/rpl_holosoma_model_19999.onnx   # policy RPL (5,6 Mo)
-    ├── policies/rpl_original_model_19999.onnx    # variante (8,6 Mo)
-    ├── scene/g1_29dof_freebase_local.xml         # scène terrain + caméras depth
-    ├── scene/assets/g1_meshes/                   # meshes STL du G1 (72 Mo, copiés)
-    └── scene/rico_scene_g1_static.xml            # scène métro « rico » (optionnel)
+├── LISEZMOI.md, requirements.txt, LICENSE, README.md
+└── deploy/
+    ├── deploy_mujoco/              # SIMULATION MuJoCo (le cœur du projet)
+    │   ├── run_sim.py              # POINT D'ENTRÉE UNIQUE (--only locomotion|hands|all)
+    │   ├── arbiter.py              # JointArbiter : fusion locomotion / verrou bras / mains
+    │   ├── controllers/            # locomotion.py (manette+policy), hands_leap.py (Leap/ROS2)
+    │   ├── utils/math_tools.py
+    │   ├── leap_ros_publisher.py   # publisher ROS 2 /leap_motion/*
+    │   ├── rpl_lane.py             # contrat lane RPL (RplLane.step: base_height/waist/stand)
+    │   ├── dev/                    # scripts perso de test (pad, headless, zqsd, démo…)
+    │   ├── configs/rpl_lane.yaml / rpl_lane_43dof.yaml
+    │   ├── policies/*.onnx         # rpl_holosoma_model_19999.onnx (+ variantes)
+    │   ├── scene/                  # scènes terrain RPL + métro rico + assets (meshes G1 72 Mo)
+    │   └── docs/                   # 01 installation, 02 commandes, 03 architecture
+    ├── deploy_real/                # déploiement robot réel (plus tard)
+    └── pre_train/                  # policies d'entraînement (motion.pt pour deploy_real)
 ```
 
 ## 1. Installation (Python 3.10 recommandé)
@@ -29,31 +35,55 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 
 ## 2. Lancer la lane RPL (scène terrain)
 
+**Avant toute commande, activez un environnement Python** (sinon `python` n'existe
+pas dans un shell nu) — au choix :
 ```bash
-cd unitree_rl_gym/deploy/deploy_mujoco
-PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  python deploy_mujoco_pad.py
+source ~/unitree_env/bin/activate        # env conda existant (mujoco 3.17, onnxruntime, torch cpu)
+# ou, après le §1 : source venv/bin/activate
+```
+Puis :
+```bash
+cd deploy/deploy_mujoco
+PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  python run_sim.py configs/rpl_lane.yaml --only locomotion     # 29 dof
+PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion  # 43 dof (mains)
 ```
 
 - Une **manette** (Xbox conseillée) doit être branchée : le script quitte sinon.
   Mapping Xbox vérifié : stick gauche = avancer/strafe, stick droit = yaw,
-  L2 ou A = arrêt doux, X = frein anti-dérive, Start = quitter.
+  L2 ou A = arrêt doux, X = frein anti-dérive, RB = outrepasse gardien, Start = quitter.
+- **Mode manipulation** (bras verrouillés, touche `B`, ON par défaut avec le module
+  mains) : locomotion verrouillée — le robot reste en stance sur place, seul
+  l'accroupissement est actif (flèches `↑`/`↓`). Voir `deploy/deploy_mujoco/docs/02_COMMANDES.md`.
 - Si les axes restent à 0 : ajouter `SDL_VIDEODRIVER=x11` (ou `PAD_NO_SDL_DUMMY=1`).
-- Si la manette n'est pas `Joystick(0)` : lancer `python joystick_discover.py`.
+- Si la manette n'est pas `Joystick(0)` : lancer `python dev/joystick_discover.py`.
+- Variante historique téléop seule : `python dev/deploy_mujoco_pad.py` (PAD_CONFIG=...).
 
 ## 3. Variante scène métro « rico »
 
+En 43 dof, `run_sim.py` prend la scène métro par défaut. En 29 dof ou surcharge explicite :
 ```bash
-PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml \
-  PAD_SCENE=scene/rico_scene_g1_static.xml PAD_SPAWN_XY="32,0" \
-  OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 python deploy_mujoco_pad.py
+PYTHONPATH=../.. PAD_SCENE=scene/rico_scene_g1_static.xml PAD_SPAWN_XY="32,0" \
+  OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 python run_sim.py configs/rpl_lane.yaml --only locomotion
 ```
 
-## 4. Sans manette (test auto)
+## 4. Sans manette
 
-`PAD_STAIR_TEST=1` pilote en auto (`PAD_TEST_VX=0.6` par défaut) mais une manette
-reste nécessaire au démarrage. Sans aucune manette, utiliser `deploy_mujoco.py`
-(script officiel, lane `motion`, policy TorchScript — non fournie ici).
+- **Rester debout à l'équilibre sans manette** (le script ne quitte plus) :
+```bash
+PAD_ALLOW_NO_PAD=1 PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
+```
+  → pad factice (cmd=0) : le robot spawn et reste en **stance**, frein de station
+  actif (ancrage anti-dérive). En mode `all` (défaut), le verrou manip est en plus
+  actif : stance pure, aucun déplacement possible.
+- **Test auto headless** (sans écran, EGL) :
+```bash
+cd deploy/deploy_mujoco
+MUJOCO_GL=egl PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  python dev/test_crouch_and_locomotion_headless.py --mode both --config configs/rpl_lane_43dof.yaml
+```
 
 ## Contrat lane RPL (pour info)
 
@@ -64,19 +94,20 @@ Voir `README.md` et `PORT_CONTRACT.md` dans `deploy_mujoco/` pour le détail.
 
 ## 5. Variante 43 DDL (G1 29 dof + 2 mains 7 dof)
 
-Si le robot est un G1 à **43 DDL** (avec mains) :
-
 ```bash
-PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane_43dof.yaml OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  python deploy_mujoco_pad.py
+PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
 ```
 
-- Scène : `scene/g1_43dof_freebase_local.xml` (robot 43 dof, 49 moteurs, mêmes
-  caméras depth `cam_front_depth`/`cam_back_depth` + `head_camera`).
+- Scène par défaut : `scene/rico_scene_g1_43dof_static.xml` (métro, spawn 32,0) ;
+  terrain RPL via `PAD_SCENE=scene/rpl_terrain_43dof.xml PAD_SPAWN_XY="0,0"`.
 - **La policy RPL ne pilote que les 29 DDL du corps** : remapping par nom des 29
-  joints du contrat (`BODY_JOINT_NAMES` dans `rpl_lane.py`, patch du PD/ctrl dans
-  `deploy_mujoco_pad.py`). Les 14 moteurs des mains restent à `ctrl=0` (mains immobiles).
-- Le zip contient les meshes des mains (`scene/assets/g1_meshes/*hand*.STL`).
+  joints du contrat (`BODY_JOINT_NAMES` dans `rpl_lane.py`, `rpl_act` dans `run_sim.py`).
+  Les 14 moteurs des mains Dex3-1 restent pilotés à part (`arbiter.hand_targets`,
+  `ctrl=0` sans Leap = mains immobiles).
+- Mode manipulation complet (mains Leap Motion) : `python run_sim.py configs/rpl_lane_43dof.yaml`
+  + `python leap_ros_publisher.py` dans un autre terminal (ROS 2 Humble + SDK Ultraleap requis,
+  voir `deploy/deploy_mujoco/docs/01_INSTALLATION.md` §5).
 
 ## 6. Correction : scène terrain AVEC sol (obligatoire)
 

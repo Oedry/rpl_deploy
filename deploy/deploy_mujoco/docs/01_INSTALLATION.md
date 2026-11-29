@@ -37,19 +37,32 @@ python -c "import pygame; pygame.init(); pygame.joystick.init(); print(pygame.jo
 ```
 
 ## 4. Premier lancement (test, scène terrain, robot 43 dof)
+Activez d'abord l'environnement Python (`source venv/bin/activate` après le §2,
+ou `source ~/unitree_env/bin/activate` si vous utilisez l'env conda) — sinon
+`python` n'existe pas dans un shell nu :
 ```bash
-cd ~/rpl_deploy/unitree_rl_gym/deploy/deploy_mujoco
-PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane_43dof.yaml OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  ~/rpl_deploy/venv/bin/python deploy_mujoco_pad.py
+cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
+PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
+# (lancé depuis deploy_mujoco ; PYTHONPATH=../.. résout legged_gym à la racine du dépôt)
 ```
+`run_sim.py` est le **point d'entrée unique** : `--only locomotion` (manette seule),
+`--only hands` (mains seules, racine figée), `all` (défaut : locomotion + mains).
 Signes que ça marche au démarrage :
 ```
-[SCRIPT] Config utilisée : configs/rpl_lane_43dof.yaml
-[SCRIPT] format d'obs : rpl
+[SCRIPT] Mode   : locomotion
+[SCRIPT] Config : .../configs/rpl_lane_43dof.yaml
+[SCRIPT] Scène  : .../scene/rpl_terrain_43dof.xml
+[SCRIPT] Modèle 43 DDL > 29 : remapping par nom des 29 joints corps.
 [PAD] Xbox Series X Controller — 6 axes, 12 boutons
-[SCRIPT] modèle 43 dof > 29 : remapping par nom des 29 joints du contrat RPL
-[CAM] Calibration OK : cam_calib.png (..., caméra head_camera)
-[GARDIEN] d_flat = {...} — mode NORMAL
-[RPL] t=... z≈0.74 stand=1 ...
 ```
 Voir `02_COMMANDES.md` pour toutes les variantes, `03_CONTEXTE_ARCHITECTURE.md` pour le pourquoi.
+
+## 5. Mode manipulation des mains (Leap Motion + ROS 2) — optionnel
+Pour le mode `all` / `--only hands` (`controllers/hands_leap.py`, `leap_ros_publisher.py`) :
+- **ROS 2 Humble** installé dans `/opt/ros/humble` (`source /opt/ros/humble/setup.bash` avant de lancer).
+- **SDK Ultraleap** (Gemini v5.x) : service `leapd` démarré (`sudo systemctl start <service-leap>`, vérifier avec `leapctl devices`), bibliothèque `libLeapC.so.6` présente.
+- **Binding Python** `leapc-python-bindings` compilé dans le venv (cloner le dépôt officiel Ultraleap, `pip install .` dans le venv ; correctif GCC récent pour `bool` déjà défini dans `LeapC.h` si besoin).
+- Terminal 1 : `python leap_ros_publisher.py` (publie `/leap_motion/{left,right}/{fingers,wrist_pose}`).
+- Terminal 2 : `python run_sim.py configs/rpl_lane_43dof.yaml` (mode `all`).
+Sans capteur Leap ni ROS 2, lancer avec `--only locomotion` : aucune dépendance ROS.

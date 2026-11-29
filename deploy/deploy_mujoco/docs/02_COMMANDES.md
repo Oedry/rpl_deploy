@@ -1,11 +1,49 @@
 # 02 — Commandes de lancement et options
 
-Toujours se lancer depuis le dossier du script (les chemins `configs/`, `scene/`,
-`policies/` sont relatifs à ce dossier, ou résolus via `LEGGED_GYM_ROOT_DIR`) :
+Toujours se lancer depuis `deploy/deploy_mujoco` (les chemins `configs/`, `scene/`,
+`policies/` sont relatifs à ce dossier, ou résolus via `LEGGED_GYM_ROOT_DIR`), avec
+un environnement Python actif (`source venv/bin/activate` ou `source ~/unitree_env/bin/activate`) :
 
 ```bash
-cd ~/rpl_deploy/unitree_rl_gym/deploy/deploy_mujoco
+cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
 ```
+
+## Point d'entrée principal : `run_sim.py`
+
+```bash
+# locomotion manette seule (équivalent de l'ancien deploy_mujoco_pad.py)
+PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
+# mode complet : locomotion + mains Leap Motion (ROS 2 requis)
+PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml            # = --only all
+# scène métro rico 43 dof (spawn auto 32,0) : défaut quand la config est 43dof
+PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml --only all
+# variante explicite :
+PAD_SCENE=scene/rico_scene_g1_43dof_static.xml PAD_SPAWN_XY="32,0" \
+  PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml
+```
+
+### Clavier (fenêtre 3D MuJoCo active)
+
+| Touche | Action |
+|---|---|
+| **`B`** | Verrouille/libère les **bras** (épaules+coudes, posture `ARM_MANIP_POSE`). Quand verrouillés → **mode manipulation** : locomotion verrouillée (voir ci-dessous) |
+| **Flèche `↑` / `↓`** | Hauteur cible du bassin (accroupissement), ±0,02 m par appui, bornes `min_cmd_height`/`max_cmd_height` (0,40–0,80 m) |
+| **`W`** | Active/coupe le pilotage Leap des **poignets** (3 doigts restent actifs) |
+| **`O` / `F` / `N`** | Calibration Leap : mains ouvertes / poings fermés / poignets neutres |
+
+### Mode manipulation stabilisé (verrou locomotion)
+
+Quand les bras sont verrouillés (`B`, ON par défaut quand le module mains est actif) :
+`LocomotionController.manip_lock=True` → `target_cmd` forcé à 0 (la manette est
+ignorée) et la policy appelée avec `stand=0` (`RplLane.step`) : le robot reste en
+**stance** sur place, aucune bascule arrière pendant la manipulation fine. Seul
+l'**accroupissement** reste commandable (flèches `↑`/`↓`). Le verrou crouch≠walk de
+`RplLane.step` s'applique aussi : sous 0,70 m, stand forcé à 0 et `vx/wz` annulés.
+`B` à nouveau libère bras **et** locomotion.
+
+## Variante historique : téléop manette seule (`dev/deploy_mujoco_pad.py`)
+Les scripts de test/démo personnels vivent dans `dev/` :
 
 ## Choisir le robot (mains) et l'environnement
 
@@ -14,14 +52,14 @@ cd ~/rpl_deploy/unitree_rl_gym/deploy/deploy_mujoco
 | G1 **29 dof** (gant, masse contrat) | `configs/rpl_lane.yaml` | `scene/rpl_terrain_29dof.xml` | `PAD_SCENE=scene/rico_scene_g1_static.xml` |
 | G1 **43 dof** (2 mains **3 doigts**, 7 dof/main) | `configs/rpl_lane_43dof.yaml` | `scene/rpl_terrain_43dof.xml` | `PAD_SCENE=scene/rico_scene_g1_43dof_static.xml` |
 
-### Terrain RPL (défaut, sol + obstacles : escaliers, pierres, pente)
+### Terrain RPL (défaut, sol + obstacles : escaliers, pierres, pente) — via `dev/deploy_mujoco_pad.py`
 ```bash
 # 43 dof (mains 3 doigts)
 PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane_43dof.yaml OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  python deploy_mujoco_pad.py
+  python dev/deploy_mujoco_pad.py
 # 29 dof
 PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  python deploy_mujoco_pad.py
+  python dev/deploy_mujoco_pad.py
 ```
 
 ### Métro « rico » (spawn au centre du hall : PAD_SPAWN_XY="32,0")
@@ -29,11 +67,11 @@ PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml OMP_NUM_THREADS=1 ORT_NUM_THRE
 # 43 dof + métro
 PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane_43dof.yaml \
   PAD_SCENE=scene/rico_scene_g1_43dof_static.xml PAD_SPAWN_XY="32,0" \
-  OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 python deploy_mujoco_pad.py
+  OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 python dev/deploy_mujoco_pad.py
 # 29 dof + métro
 PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml \
   PAD_SCENE=scene/rico_scene_g1_static.xml PAD_SPAWN_XY="32,0" \
-  OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 python deploy_mujoco_pad.py
+  OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 python dev/deploy_mujoco_pad.py
 ```
 > Toujours utiliser la variante `*_static` (RTF≈0,35). La scène complète
 > `rico_scene_g1.xml` est ~40× trop lente (RTF≈0,025).
@@ -48,6 +86,7 @@ PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml \
 | `PAD_CAM_VIEW=0` | désactive la fenêtre stream caméra tête |
 | `PAD_STAIR_TEST=1` + `PAD_TEST_VX=0.6` | pilotage auto constant (test sans toucher la manette) |
 | `SDL_VIDEODRIVER=x11` / `PAD_NO_SDL_DUMMY=1` | si les axes restent figés à 0 (piège SDL « dummy ») |
+| `PAD_ALLOW_NO_PAD=1` | aucune manette requise : pad factice (cmd=0), le robot reste en **stance debout** (frein de station actif) |
 | `OMP_NUM_THREADS=1`, `ORT_NUM_THREADS=1` | 1 thread CPU : boucle policy 50 Hz stable |
 
 ## Mapping manette (Xbox Series X vérifié)
@@ -71,12 +110,12 @@ Bornes dans `configs/rpl_lane_43dof.yaml` : `default_cmd_height: 0.75`,
 `RplLane.step` : tant que `h < 0.70 m` ou `|waist_yaw| > 0.10 rad`, `stand=0`
 forcé et `vx/wz` annulés.
 
-### Test automatisé headless (sans écran, EGL) — `test_crouch_and_locomotion_headless.py`
+### Test automatisé headless (sans écran, EGL) — `dev/test_crouch_and_locomotion_headless.py`
 ```bash
-cd ~/unitree/unitree_rl_gym
+cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
 MUJOCO_GL=egl OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  ~/unitree_env/bin/python deploy/deploy_mujoco/test_crouch_and_locomotion_headless.py \
-  --mode both --crouch-min 0.45 --log /tmp/log_crouch045.csv
+  ~/unitree_env/bin/python dev/test_crouch_and_locomotion_headless.py \
+  --mode both --config configs/rpl_lane_43dof.yaml --crouch-min 0.45 --log /tmp/log_crouch045.csv
 # --mode dry-run (tenseurs/sensibilité ONNX seul) | --mode sim | --crouch-min 0.40/0.35/0.30
 ```
 Séquence : P1 stance → P2 walk fwd/back/yaw → P3 crouch par paliers + SCAN
@@ -84,11 +123,11 @@ Séquence : P1 stance → P2 walk fwd/back/yaw → P3 crouch par paliers + SCAN
 Log CSV : consigne, actions (min/max/sat/NaN), x/y/z, roll/pitch/yaw, contacts
 pieds, auto-collisions mains, `waist_yaw_q`.
 
-### Démo visuelle interactive (viewer MuJoCo, sans manette) — `demo_crouch_scan_viewer.py`
+### Démo visuelle interactive (viewer MuJoCo, sans manette) — `dev/demo_crouch_scan_viewer.py`
 ```bash
-cd ~/unitree/unitree_rl_gym
-DISPLAY=:1 PYTHONPATH=deploy/deploy_mujoco OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  ~/unitree_env/bin/python deploy/deploy_mujoco/demo_crouch_scan_viewer.py \
+cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
+DISPLAY=:1 OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
+  ~/unitree_env/bin/python dev/demo_crouch_scan_viewer.py \
   --config configs/rpl_lane_43dof.yaml --auto
 # options : --crouch-min 0.45 | --loop | --headless (sans écran) | --log /tmp/demo.csv
 # touches (sans --auto) : 1=stance 2=walk 3=crouch 4=SCAN 5=remontée 6=test verrou
