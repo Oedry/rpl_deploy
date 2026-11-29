@@ -210,6 +210,20 @@ def main() -> None:
             hands.on_key(keycode)
 
     counter = 0
+    # --- M3 : pont ROS 2 optionnel (PAD_ROS2_BRIDGE=1), désactivé par défaut.
+    # Le pont ne lit que des COPIES de l'état (jamais MjData en concurrent) :
+    # la boucle physique reste propriétaire. Aucune dépendance ROS si OFF.
+    ros_bridge = None
+    if os.environ.get("PAD_ROS2_BRIDGE", "0") == "1":
+        try:
+            sys.path.insert(0, os.path.join(REPO_ROOT, "integration", "ros2"))
+            from m3_bridge import M3RosBridge
+
+            ros_bridge = M3RosBridge(m, d, xml_path)
+            print("[SCRIPT] Pont ROS 2 M3 activé (PAD_ROS2_BRIDGE=1).", flush=True)
+        except Exception as exc:
+            ros_bridge = None
+            print(f"[SCRIPT] Pont ROS 2 M3 NON activé : {exc!r}", flush=True)
     try:
         with mujoco.viewer.launch_passive(m, d, key_callback=on_key) as viewer:
             viewer.cam.lookat[:] = [float(d.qpos[0]), float(d.qpos[1]), float(d.qpos[2]) + 0.10]
@@ -254,6 +268,9 @@ def main() -> None:
                 prev_x, prev_y = float(d.qpos[0]), float(d.qpos[1])
                 mujoco.mj_step(m, d)
 
+                if ros_bridge is not None:
+                    ros_bridge.tick(m, d)
+
                 viewer.cam.lookat[0] += float(d.qpos[0]) - prev_x
                 viewer.cam.lookat[1] += float(d.qpos[1]) - prev_y
 
@@ -277,6 +294,8 @@ def main() -> None:
                     time.sleep(time_until_next_step)
     finally:
         print("\n[SCRIPT] Arrêt propre de la simulation...", flush=True)
+        if ros_bridge is not None:
+            ros_bridge.close()
         if loco is not None:
             loco.close()
         if hands is not None:

@@ -9,9 +9,8 @@
 #    valider (jamais une calibration inventée) ;
 #  - toute valeur inconnue reste `null` : NE PAS RENSEIGNER une
 #    calibration ou un extrinsèque sans mesure.
-#  - les topics déclarés ici sont la CIBLE M3 : ils n'existent pas
-#    encore dans le sim de rpl_deploy tant que l'éditeur d'état n'est
-#    pas implémenté (cf. §3 du doc d'architecture).
+#  - les topics caméra/imu ci-dessous sont publiés par le pont M3
+#    (PAD_ROS2_BRIDGE=1) depuis l'état MuJoCo réel du simulateur RPL.
 # ============================================================
 
 session:
@@ -21,13 +20,28 @@ session:
 scene:
   # XML MuJoCo chargé par run_sim.py (rpl_deploy). null = scène de
   # config rpl_deploy par défaut.
-  xml: null
+  xml: integration/mujoco/generated/rpl_terrain_29dof_m3.xml
   # Variante du G1 : 29dof | 43dof (rpl_deploy) — la variante
   # physique du hackathon reste à confirmer.
   g1_variant: 29dof
-  # Surcouche XML (include robot rpl + body capteurs tête) : M3.
-  overlay_xml: null          # provisional: true (fichier à créer en M3)
+  # Surcouche XML : générée par integration/mujoco/make_m3_scene.py
+  # à chaque démarrage (upstream jamais modifié, generated/ non versionné).
+  overlay_xml: integration/mujoco/generated/rpl_terrain_29dof_m3.xml
   start_pose: null           # lu du sim (jamais supposée)
+
+# Pont ROS 2 M3 (m3_bridge.py, PAD_ROS2_BRIDGE=1) — paramètres de
+# publication. Les résolutions d'images viennent du MJCF (source de
+# vérité) ; ce bloc ne définit que les cadences et le LiDAR.
+m3_bridge:
+  state_pub_rate: 50.0       # Hz : /clock, /joint_states, /tf, /imu/data
+  camera:
+    fps: 15.0                # provisional: true (cible, à ajuster selon RTF)
+    depth_max_m: 10.0
+  lidar:
+    enabled: false           # optionnel, OFF par défaut
+    n_rays: 360
+    rate: 5.0                # Hz (diagnostique)
+
 
 simulation:
   physics_dt_s: 0.002        # [confirmé] configs/rpl_lane_43dof.yaml:18
