@@ -1,0 +1,111 @@
+# ============================================================
+# Configuration d'intégration commune — rpl_deploy × G1 Scanner
+# Référence : docs/INTEGRATION_ARCHITECTURE.md (révision 3),
+# branche dev/3d_reconstruction.
+#
+# RÈGLES :
+#  - une valeur [confirmé] est tracée vers son fichier source ;
+#  - une valeur `provisional: true` est une hypothèse de travail, à
+#    valider (jamais une calibration inventée) ;
+#  - toute valeur inconnue reste `null` : NE PAS RENSEIGNER une
+#    calibration ou un extrinsèque sans mesure.
+#  - les topics déclarés ici sont la CIBLE M3 : ils n'existent pas
+#    encore dans le sim de rpl_deploy tant que l'éditeur d'état n'est
+#    pas implémenté (cf. §3 du doc d'architecture).
+# ============================================================
+
+session:
+  mission_mode_topic: /g1_pipeline/mission_mode   # manual | scan (M4)
+  default_mode: manual
+
+scene:
+  # XML MuJoCo chargé par run_sim.py (rpl_deploy). null = scène de
+  # config rpl_deploy par défaut.
+  xml: null
+  # Variante du G1 : 29dof | 43dof (rpl_deploy) — la variante
+  # physique du hackathon reste à confirmer.
+  g1_variant: 29dof
+  # Surcouche XML (include robot rpl + body capteurs tête) : M3.
+  overlay_xml: null          # provisional: true (fichier à créer en M3)
+  start_pose: null           # lu du sim (jamais supposée)
+
+simulation:
+  physics_dt_s: 0.002        # [confirmé] configs/rpl_lane_43dof.yaml:18
+  policy_decimation: 10      # [confirmé] policy 50 Hz
+  rtf_note: "RTF ~0.35 sur scène métro (docs/03:120-122)"
+
+camera:
+  # Noms de topics alignés sur le pipeline G1 Scanner existant
+  # [confirmé] pipeline_backend.py:94-114 ; publication M3.
+  rgb_topic: /camera/color/image_raw
+  depth_topic: /camera/depth/image_rect_raw
+  color_camera_info_topic: /camera/color/camera_info
+  depth_camera_info_topic: /camera/depth/camera_info
+  frames:
+    rgb_optical: camera_color_optical_frame
+    depth_optical: camera_depth_optical_frame   # DISTINCT du repère RGB
+    # Référence URDF officielle : d435_link (torso_link) —
+    # [urdf] g1_description.
+    robot_link: d435_link
+  intrinsics:
+    rgb: null        # calibration à mesurer — null interdit d'inventer
+    depth: null      # calibration à mesurer
+  rgb_depth_extrinsic: null   # baseline usine ~50 mm : à prendre de la
+                              # calibration réelle, pas inventée
+  resolution:
+    depth: [848, 480]        # provisional: true (proposition M3)
+    rgb: [1280, 720]         # provisional: true (proposition M3)
+  rate_hz: 15                # provisional: true (proposition M3)
+
+lidar:
+  enabled: false             # optionnel, jamais obligatoire au démarrage
+  topic: /livox/lidar        # provisional: true (nom du driver réel à
+                             # confirmer sur l'exemplaire)
+  frame: mid360_link         # [urdf] g1_description — orientation
+                             # DÉPENDANTE DE LA VARIANTE (pré-rev droit,
+                             # rev_1_0/mode_* inversé roll=pi)
+  mode: diagnostic           # jamais source opérationnelle unique
+
+imu:
+  topic: /imu/data           # provisional: true
+  frame: imu_link            # provisional: true (conventions driver réel
+                             # à comparer au site imu MJCF)
+
+tf:
+  publisher: sim             # unicité de l'éditeur (règle §3.4 doc archi)
+  root_frame: map
+  urdf_source: null          # g1_description de la variante réelle (M3)
+
+locomotion:
+  interface_topic: /cmd_vel
+  components: [vx, wz]       # vy ≡ 0 [confirmé] rpl_lane.py:202
+  limits:
+    # max_cmd [1.0, 0.0, 1.0] = échelle du contrôleur MANUEL
+    # [confirmé] locomotion.py:271-273 — PAS une limite physique.
+    vx_max_m_s: null         # à mesurer (M5a, caractérisation)
+    wz_max_rad_s: null       # à mesurer (M5a)
+    turn_radius_min_m: null  # à mesurer (M5a) — rotation sur place non
+                             # présumée réalisable
+  stand_certification:       # cf. §2.3 / §2.3.1 du doc d'architecture
+    window_s: null           # T_conf à calibrer par essai
+    attitude_tol: null
+    gyro_threshold: null
+    foot_force_crosscheck: mjData.contact + efc_force
+
+devices:
+  gamepad: optional          # SDL ; absence tolérée (PAD_ALLOW_NO_PAD)
+  leap_motion: optional      # branche dev/manipulation
+  webcam: optional           # dev/manipulation
+  xr: optional               # dev/manipulation uniquement
+
+storage:
+  bags: data/bags
+  reconstructions: data/reconstructions
+  reports: data/reports
+  ui_exports: data/reconstructions   # exports V2 g1_recon
+
+reconstruction:
+  # Le pipeline TSDF reste propriété du G1 Scanner (config/recon.yaml
+  # du dépôt scanner) : PAS de duplication des valeurs ici — une seule
+  # source de vérité.
+  config_ref: /workspace/config/recon.yaml
