@@ -1,27 +1,36 @@
 # INTEGRATION_ARCHITECTURE — Intégration de G1 Scanner dans rpl_deploy
 
-> **RÉVISION 2** (mission corrective) — remplace la version initiale.
-> Trois décisions structurantes ont changé :
-> 1. **Planification native de la locomotion** : interdiction de planifier
->    une trajectoire holonome puis de la traduire ; le planificateur doit
->    produire directement une trajectoire réalisable par la politique
->    locomotrice du G1 (§2.1, §4.1).
-> 2. **Vérification des capteurs physiques du G1** : la configuration de
->    référence documentée = caméra Intel RealSense **D435i** + LiDAR
->    Livox **MID-360** sur la tête. `head_camera` du simulateur RPL n'est
->    PAS supposée reproduire la D435i (§3).
-> 3. **Séparation stricte de la manipulation** : bras/mains → branche
->    `dev/manipulation` ; `dev/3d_reconstruction` sans aucune dépendance
->    obligatoire à Leap Motion, webcam, casque XR ou téléopération (§5.4).
+> **RÉVISION 3** (mission corrective 2, verrouillage technique avant M2) —
+> remplace la révision 2. Corrections principales :
+> 1. **Planification locomotrice** : rotation sur place non présumée ;
+>    distinction limites configurées / capacités mesurées ; `max_cmd`
+>    requalifié (échelle du contrôleur manuel, pas une limite physique
+>    de la policy) ; essais de caractérisation obligatoires (§2) ;
+>    posture STAND certifiée par indicateurs, pas par cmd_vel=0 (§2.3).
+> 2. **Capteurs** : recherche approfondie sur l'URDF officiel
+>    `unitree_ros/robots/g1_description` — `d435_link` et `mid360_link`
+>    extraits de TOUTES les variantes ; **le montage inversé du MID-360
+>    n'est pas universel** (§3.2) ; D435i : FOV depth 87°×58°, FOV RGB
+>    69°×42°, intrinsics/repères distincts, extrinsèque RGB-depth
+>    (§3.3) ; extrinsèques de l'exemplaire hackathon non inventées (§3.5).
+> 3. **Dépendances** : conflit Open3D 0.17.0 / NumPy 2.x corrigé —
+>    M2 par défaut en NumPy < 2 ; toute montée d'Open3D est une décision
+>    séparée validée par les tests géométrie/couleur/reconstruction (§4).
+> 4. **Enveloppe de sécurité** : plus aucun « 0,77 m » fixe — formule
+>    `r_obs + r_robot(mesuré) + 0,42` et volume balayé incluant
+>    rotations et déplacements (§5).
+> 5. **Git** : `dev/3d_reconstruction` créée immédiatement depuis main
+>    @f7d1217 ; toutes les missions d'intégration s'y déroulent ;
+>    manipulation reste sur `dev/manipulation` (§7).
 >
-> Mission d'analyse uniquement : aucun code fonctionnel modifié, aucune
-> branche créée, aucun push.
+> Analyse uniquement : aucun code fonctionnel, aucun push, aucune fusion.
 >
 > Niveaux de preuve : **[confirmé]** lu dans le code (fichier:ligne) ;
-> **[doc-publique]** vérifié sur documentation officielle Unitree/driver
-> (URL citée) ; **[supposé]** déduction à valider ; **[inconnu]** à
-> déterminer ; **[physique à confirmer]** nécessite l'exemplaire réel du
-> hackathon.
+> **[urdf]** lu dans le dépôt officiel unitree_ros (fichier) ;
+> **[doc-publique]** documentation officielle constructeur/driver ;
+> **[supposé]** déduction à valider ; **[inconnu]** à déterminer ;
+> **[mesuré]** obtenue par essai de caractérisation (à produire) ;
+> **[physique à confirmer]** nécessite l'exemplaire hackathon.
 
 ---
 
@@ -29,342 +38,359 @@
 
 | | rpl_deploy | G1 Scanner |
 |---|---|---|
-| Rôle | Robot : modèle, physique, locomotion RPL, (mains → dev/manipulation) | Scanner : perception, carto, planification de scan, reconstruction |
-| Modèle G1 | 29/43 dof, meshes Holosoma, base libre `pelvis` [confirmé] | 23 dof Unitree (`unitree_mujoco/g1_23dof.xml`) [confirmé] |
-| Pilote | policy ONNX → positions articulaires → PD couple → `d.ctrl` [confirmé] | `SimulatedWalker` cinématique → écriture directe qpos [confirmé] |
-| ROS | Aucun package ; rclpy uniquement mains Leap (→ dev/manipulation) [confirmé] | ROS 2 Humble complet [confirmé] |
-| Capteurs sim | `head_camera` fovy 58, `cam_front/back_depth`, IMU site, forces de pied ; **pas de D435i ni MID-360 modélisés** [confirmé] | `d435i_rgb_camera` torso, publiée `/camera/*` @10 Hz [confirmé] |
-| Capteurs physiques (référence) | — | D435i + Livox MID-360 sur la tête, driver ROS 2 officiel Unitree [doc-publique] |
+| Rôle | Robot : modèle, physique, locomotion RPL | Scanner : perception, carto, planification de scan, reconstruction |
+| Modèle G1 | 29/43 dof Holosoma, base libre `pelvis` [confirmé] | 23 dof Unitree (`unitree_mujoco/g1_23dof.xml`) [confirmé] |
+| Pilote | policy ONNX → positions → PD couple → `d.ctrl` [confirmé] | `SimulatedWalker` cinématique → écriture qpos [confirmé] |
+| ROS | aucun package ; rclpy mains Leap (→ dev/manipulation) [confirmé] | ROS 2 Humble complet [confirmé] |
+| Capteurs sim | `head_camera` fovy 58, IMU site, forces de pied ; pas de D435/MID-360 [confirmé] | `d435i_rgb_camera` torso (origine = `d435_link` URDF rev_1_0, orientation à revalider) [confirmé+urdf] |
+| Capteurs physiques | D435i + MID-360 tête, extrinsèques variant URDF **et exemplaire** [urdf + physique à confirmer] | — |
 
 **Conflit central inchangé** : le scanner écrit `qpos[base]`
-(pipeline_backend.py:384,519) — interdit par le contrat rpl
-(deploy_mujoco/docs/03_CONTEXTE_ARCHITECTURE.md:117-119). La couture
-reste : éditeur d'état optionnel dans le sim + injection /cmd_vel, mais
-**le planificateur devient natif non-holonomique** (§2.1) et **la
-référence capteur devient le matériel documenté du G1** (§3), pas les
-caméras historiques d'aucun des deux projets.
+(pipeline_backend.py:384,519) vs contrat rpl (docs/03:117-119). Coutures
+conservées : éditeur d'état dans le sim + injection /cmd_vel ; le
+planificateur devient natif dans l'espace réalisable **mesuré** de la
+policy (§2), et la référence capteur devient l'URDF officiel + matériel
+documenté (§3).
 
 ---
 
-## 1. Architectures initiales (inchangé, synthèse)
+## 1. Architectures initiales (synthèse inchangée) [confirmé]
 
-### 1.1 rpl_deploy [confirmé]
-- `run_sim.py` : processus unique ; physique 500 Hz, policy 50 Hz
-  (configs/rpl_lane_43dof.yaml:18-19) ; `JointArbiter` fusionne
-  locomotion + bras + mains (arbiter.py:64-87).
-- Locomotion : manette pygame (`target_cmd`, locomotion.py:112,413-418),
-  slew rates [3, 1.5, 4] (locomotion.py:23), frein P, gardien escaliers.
+- `run_sim.py` : physique 500 Hz, policy 50 Hz (configs/rpl_lane_43dof.yaml:18-19) ;
+  `JointArbiter` fusionne locomotion/bras/mains (arbiter.py:64-87).
+- Locomotion manuelle : manette pygame → `target_cmd` (locomotion.py:112,
+  413-418) ; **`max_cmd` (rpl_lane.yaml:39) ne sert qu'à l'échelle des
+  axes manette** (locomotion.py:271-273) — voir §2.1.
 - Policy RPL : obs [1,5761] (5×115 + depth 48×27), actions [1,29],
-  `q_target = STAND + 0.25×action` (rpl_lane.py:228-232) ;
-  **vy forcé à 0** (rpl_lane.py:202, max_cmd [1.0, 0.0, 1.0]
-  rpl_lane.yaml:39) ; **verrou crouch** : hauteur < 0,70 m ou
-  |waist_yaw| > 0,10 rad annule la marche (rpl_lane.py:177-183) ;
-  auto-walk one-way (`stand` 0→1).
-- Scènes : `rpl_terrain_29/43dof.xml`, `rico_scene_*` (métro statique
-  recommandée) ; jamais les `g1_*_freebase_local.xml` seuls
-  (LISEZMOI.md:110-116).
-- Capteurs MJCF : site `imu` sur `torso_link` (framequat/gyro/
-  accelerometer/framepos/framelinvel, g1_29dof_freebase_local.xml:577-582),
-  forces de contact pied (:585-588) ; caméras `head_camera` (torso,
-  pos 0.06 0 0.45, euler 0 -0.8 -1.57, fovy 58, :242) et
-  `cam_front/back_depth` fovy 69 ; **aucun** Livox/D435 nommé, **aucun
-  URDF** dans le dépôt [confirmé par grep exhaustif].
-- Mains Leap : `leap_ros_publisher.py` → `/leap_motion/{left,right}/
-  {wrist_pose,fingers}` (rclpy, 100 Hz) → `controllers/hands_leap.py`
-  (spin thread daemon) — **passe en branche dev/manipulation** (§5.4).
-
-### 1.2 G1 Scanner [confirmé]
-- `pipeline_backend` propriétaire de la sim : publie /clock,
-  `/camera/{color,depth}/*`, `/tf` @10 Hz (pipeline_backend.py:93-114),
-  depth raycast mj_multiRay (:310-347) ; **écrit qpos** (:384,519).
-- Planification zone : allées + transitions, marge 0,42 m +
-  rayon robot 0,35 m (zone_route.py:15,19) — **hypothèse holonomique à
-  remplacer** (§2.1).
-- Reconstruction TSDF Open3D (context 10 mm + détail 3 mm POI),
-  statuts qualité GT-free (recon_quality.py), exports PLY/OBJ/ZIP.
-- UI HTTP :8090, workflow Environment → Target → Review → Results.
+  `q_target = STAND + 0.25×action` (rpl_lane.py:228-232) ; **vy forcé 0**
+  (rpl_lane.py:202) ; verrou crouch (< 0,70 m ou |waist_yaw| > 0,10 rad
+  annule la marche, rpl_lane.py:177-183) ; `stand` one-way.
+- Scènes : `rpl_terrain_29/43dof.xml`, `rico_scene_*` ; jamais les
+  `g1_*_freebase_local.xml` seuls (LISEZMOI.md:110-116).
+- Capteurs MJCF : site `imu` torso (framequat/gyro/accelerometer/
+  framepos/framelinvel, xml:577-582), forces de pied (:585-588) ;
+  caméras `head_camera` (fovy 58, :242) / `cam_front_depth` / `cam_back_depth`.
+- Mains Leap → **branche dev/manipulation** (§7).
+- G1 Scanner : backend propriétaire de la sim (topics /clock, /camera/*,
+  /tf @10 Hz, pipeline_backend.py:93-114 ; depth raycast :310-347 ;
+  écriture qpos :384,519) ; planification zone avec marge 0,42 m +
+  rayon 0,35 m (zone_route.py:15,19) ; TSDF Open3D + statuts qualité
+  GT-free (recon_quality.py) ; UI HTTP :8090.
 
 ---
 
-## 2. DÉCISION 1 — Planification native de la locomotion
+## 2. Planification locomotrice native (décision 1, corrigée)
 
-### 2.1 Ce qui change
-L'approche précédente (planifier un chemin en (x, y) avec vitesses
-latérales possibles puis « adapter » à vy=0) est **rejetée**. Le
-planificateur de scan doit opérer directement dans l'espace de commande
-réalisable de la politique RPL :
+### 2.1 Limites configurées ≠ capacités mesurées
 
-**Modèle de commande réalisable [confirmé dans le code]** :
-- commande = (vx, vy, wz) avec **vy ≡ 0** (rpl_lane.py:202) → modèle
-  effectif **non-holonomique type unicycle** (vx, wz) ;
-- bornes : |vx| ≤ 1,0 m/s, |wz| ≤ 1,0 rad/s (max_cmd, rpl_lane.yaml:39) ;
-  rampes ~ (3 m/s², 4 rad/s²) (locomotion.py:23) ;
-- transitions marche↔arrêt avec un état `stand` one-way (retard
-  au redémarrage à modéliser) ;
-- interdits pendant le scan : commande de hauteur < 0,70 m,
-  |waist_yaw| > 0,10 rad (verrou silencieux, rpl_lane.py:177-183) ;
-- temps réel dégradé : RTF ≈ 0,35 sur la scène métro
-  (docs/03:120-122) → la géométrie du parcours est inchangée mais les
-  durées doivent être estimées en temps sim.
+**Ce que le code garantit réellement [confirmé]** :
+- la commande de la policy est un vecteur 3D `(vx, vy, wz)` transmis tel
+  quel à l'obs (`command_lin_vel`, `cmd_ang_vel`, rpl_lane.py:184-227) ;
+  **aucun clamp de commande n'existe dans rpl_lane.py** (seuls la
+  hauteur et le waist sont clampés, :175,180) ;
+- `max_cmd [1.0, 0.0, 1.0]` (rpl_lane.yaml:39) n'est utilisé **que**
+  pour mettre à l'échelle les axes de la manette (locomotion.py:271-273)
+  : c'est l'échelle du contrôleur **manuel**, pas une limite physique
+  garantie de la policy ;
+- **vy ≡ 0** est forcé par la lane (rpl_lane.py:202) : c'est une
+  décision d'entraînement, fiable, mais les capacités restantes (vx max
+  réel, wz max réel, accélérations réellement suivies, débattement en
+  virage serré) sont **inconnues tant qu'elles n'ont pas été mesurées**.
 
-**Familles de planification à étudier (choix en M5, comparées)** :
-1. **Réseau de routes de Dubins/arcs** : chemins minimaux à virage borné
-   dans SE(2) entre postes d'acquisition, primitives (droite, arc au
-   rayon minimal réalisable) — nativement compatible (vx, wz) ;
-2. **State lattice** (grille (x, y, θ) + primitives de mouvement
-   pré-calculées réalisables, coût = distance + rotations + marge) ;
-3. **Allées orientées selon la direction de traversal** : le
-   générateur multi-angles existant du scanner produit déjà des allées
-   selon plusieurs θ candidats [confirmé, zone_adaptive.py] — extension :
-   imposer que chaque allée soit parcourue en marche avant continue
-   (demi-tour = rotation sur place wz pur, réalisable car vx=0, wz≠0 est
-   une commande valide), regrouper/ordonnancer pour minimiser les
-   demi-tours et transitions ;
-4. **Recherche de graphe** sur les postes d'acquisition avec
-   « connecteur » = planificateur local Dubins/lattice vérifié contre la
-   carte d'obstacles (cercles de dégagement r_obs + 0,77) et le
-   **volume balayé** du robot (capsule rayon à re-mesurer sur le 29 dof).
+**Conséquence de méthode** : aucune primitive de planification n'est
+admise au catalogue tant qu'elle n'a pas passé les essais de
+caractérisation (§2.2). Les valeurs 1,0 m/s / 1,0 rad/s sont des
+**bornes de configuration de l'interface manuelle**, utilisées comme
+hypothèse de dimensionnement maximale, jamais comme capacités établies.
 
-**Volume balayé** : le rayon 0,35 m du scanner a été calé sur le G1 23
-dof [confirmé zone_route.py:19] ; le 29 dof rpl a une géométrie
-différente → **re-mesurer** l'enveloppe (capsule) sur
-`g1_29dof_freebase_local.xml` en pose STAND, puis en pose en mouvement.
-La distinction rayon physique / marge de sécurité 0,42 m reste
-intangible.
+**Rotation sur place** : la commande `(vx=0, wz≠0)` est transmissible,
+mais **rien ne prouve que la policy l'exécute fidèlement** (entraînée
+avec auto-walk one-way, transitions stand/walk, dérive de yaw) : elle
+est **exclue du catalogue de primitives** tant que la caractérisation
+n'a pas démontré le rayon de giration effectif et la dérive de cap.
+Les demi-tours des plans seront construits sur la primitive mesurée
+(fréquent : virage en arc plutôt qu'un demi-tour sur place).
 
-**Exécution avec retour d'état** : le plan est une suite de postes
-(pose cible) + primitives ; l'exécuteur suit chaque segment par un
-suiveur de cap (P sur l'écart de cap + vitesse consigne), lit la pose
-réelle (éditeur d'état, §3), et :
-- replanifie le connecteur local si l'écart dépasse un seuil
-  (dérapage de la policy, glissement) ;
-- **s'arrête en sécurité** (cmd nulle + freeze) si l'écart est trop
-  grand ou si la carte a changé (obstacle observé sur le segment) ;
-- journalise chaque décision (trace V4.9 déjà en place côté scanner).
+### 2.2 Essais de caractérisation (prérequis M5, scènes rpl, sim)
 
-**Non-négociable** : aucun contournement de sécurité pour rendre un
-chemin possible ; si la politique ne peut pas réaliser un déplacement
-sûr (ex. déplacement latéral exigé par un couloir étroit), le
-planificateur doit **abandonner ce segment** et le signaler, jamais
-simuler une capacité latérale.
+Protocol hors ligne (bag + éditeur d'état), chaque essai répété n≥5
+fois, métriques = consigne vs réalisée (odométrie TF), dérive, temps de
+stabilisation :
 
-### 2.2 Composants concernés
-- G1 Scanner : `zone_traj_opt.py`, `zone_adaptive.py`, `zone_route.py`
-  (générateur allées + ordonnancement), `zone_runner.py` (exécuteur →
-  remplace l'hypothèse cinématique), nouveau module « connecteur
-  non-holonomique » ;
-- rpl_deploy : rien à modifier côté policy — l'injection /cmd_vel
-  (§4, M4) expose exactement (vx, wz) ;
-- tests : lattice/Dubins vérifiés contre les cercles de dégagement ;
-  execution-in-the-loop sur les scènes rpl.
+| Essai | Ce qui est mesuré |
+|---|---|
+| Avant (paliers de vx) | vx max soutenable, erreur de suivi, oscillation, dérive latérale |
+| Arrière | réalisabilité et vitesse max arrière (non garanti) |
+| Rotation (paliers de wz, vx=0) | **rayon de giration effectif** (le pelvis n'est pas le centre), wz max soutenable, dérive de cap/translation parasite |
+| Virages (vx + wz combinés) | rayon de virage minimal réalisable, écart de trajectoire |
+| Arrêt (cmd→0 en marche) | distance d'arrêt, temps, overshoot |
+| Stabilisation | convergence du base height/attitude vers STAND, résidus (§2.3) |
+| Redémarrage après arrêt | latence stand→walk (one-way flag), premier pas (transitoire) |
+| Endurance d'un segment long | dérive cumulée, stabilité (chute/oscillation) |
+
+Sortie : un **catalogue de primitives mesurées** [mesuré] avec marges
+de suivi (enveloppes d'erreur), qui remplace toute hypothèse de
+capacité. Les comparaisons Dubins / state lattice / allées orientées ne
+sont faites **que sur ce catalogue** (même scène, même conditions).
+
+### 2.3 Posture STAND certifiée pour les acquisitions
+
+Un `cmd_vel = 0` ne certifie **pas** la stabilisation (la policy peut
+être en transitoire, la dérive de yaw continue, le `stand` one-way
+retarde). Le passage en posture d'acquisition est un **état explicite
+de l'exécuteur**, certifié par des indicateurs mesurables :
+- cmd = 0 maintenue pendant T_conf (à calibrer par l'essai
+  « stabilisation ») ;
+- attitude/hauteur du base dans une tolérance autour de STAND sur
+  toute la fenêtre (état joints + TF) ;
+- **forces de contact pied** stables (les 8 sites de force existent,
+  xml:585-588) : support statique confirmé ;
+- vitesse angulaire (gyro) sous seuil.
+Tant que la certification échoue : pas d'acquisition, statut publié à
+l'UI (« en stabilisation » / « stabilisation échouée »). Les
+acquisitions pendant la marche restent interdites en V1
+[choix conservateur ; réévalué après caractérisation].
+
+### 2.4 Intégration des erreurs de suivi et des limites dynamiques
+
+Le planificateur intègre :
+- **enveloppe de suivi** : autour de chaque primitive, l'erreur mesurée
+  (moy + k·σ, k documenté) élargit le volume balayé effectif — jamais
+  absorbé dans la marge de sécurité 0,42 (distinction rayon physique /
+  marge / erreur de suivi conservée : trois notions séparées) ;
+- **dérive** : budget de dérive de cap par segment (mesuré) + seuil de
+  replanification ;
+- **dynamique** : rampes et transitions stand↔walk modélisées dans le
+  coût et la faisabilité des connecteurs (pas de connexion qui exige un
+  arrêt-redémarrage non modélisé) ;
+- **retour d'état** : suiveur de cap + replanification locale si l'écart
+  dépasse le seuil (calibré sur les essais) ; arrêt sûr + signal UI si
+  l'écart ou un obstacle observé invalide le segment ;
+- **honnêteté** : un segment que le catalogue [mesuré] ne couvre pas est
+  déclaré non réalisable (jamais planifié « pour voir »).
+
+### 2.5 Comparaison des méthodes (M5, sur le catalogue mesuré)
+Dubins/arcs vs state lattice vs allées orientées étendues : comparées
+uniquement sur les primitives [mesurées], mêmes scènes, mêmes
+conditions ; critères lexicographiques inchangés (sécurité > couverture
+> distance > rotations). Le choix est une **décision M5 documentée**,
+pas un choix a priori.
 
 ---
 
-## 3. DÉCISION 2 — Vérification des capteurs physiques du G1
+## 3. Capteurs physiques et URDF (décision 2, corrigée)
 
-### 3.1 Référence matérielle documentée
+### 3.1 Source de référence
+Dépôt officiel : `github.com/unitreerobotics/unitree_ros`,
+`robots/g1_description` (URDF + meshes + `motor_info.md`). Les liens
+`d435_link` et `mid360_link` existent dans les URDF officiels
+[urdf]. Driver ROS 2 réel (docs.quadruped.de) : `realsense_d435i.launch.py`
+(par défaut au bringup), `livox_mid360.launch.py`, `g1_description`
+pour la TF, ROS_DOMAIN_ID=10, namespace `g1_unit_001` [doc-publique].
 
-| Source | Ce qu'elle établit | Niveau |
-|---|---|---|
-| docs.quadruped.de g1_overview | G1 équipé de la **LiDAR LIVOX MID-360 intégrée à la tête** (FOV horizontal 360°) + **D435i depth camera** ; FOV combiné documenté ; bras 5 dof (version de base) ; G1 version de base = 23 dof | **[doc-publique]** |
-| docs.quadruped.de g1_ros2_driver | Driver ROS 2 : `g1_depth_camera realsense_d435i.launch.py` (**lancé par défaut au bringup**), `g1_lidar livox_mid360.launch.py`, package `g1_description` (URDF + meshes), `state_publisher.launch.py` (TF), `domain_bridge.launch.py` (DDS Unitree `rt/lowstate` ↔ ROS), `ROS_DOMAIN_ID=10`, namespace `g1_unit_001`, exemple depth `1280x720x30` + pointcloud | **[doc-publique]** |
-| Community/FAST-LIO (mcmrobotics) | MID-360 monté **inversé** sur le G1 (extrinsèque roll 180°) | [supposé] à recouper |
-| Unitree support G1 developer | doc développeur officielle (non chargée : page JS) | [inconnu] à consulter |
-| Hackathon Agorize (page matériel) | page non scrapable (JS) — contenu non vérifié | [inconnu] à lire manuellement par l'opérateur |
+### 3.2 Extrinsèques officielles par variante [urdf, mesuré sur les fichiers]
 
-Specs intrinsèques connues des fiches constructeurs (à reprendre telles
-quelles, pas à réinventer) :
-- **D435i** [doc-publique Intel] : RGB 1920×1080 @30 ; depth 1280×720
-  (jusqu'à 90 fps) ; FOV depth ~87°×58° ; portée utile ~0,3–3 m
-  (plus courte que le far_plane 2,0 m du scanner — compatible) ;
-  IMU intégré (BMI055).
-- **Livox MID-360** [doc-publique Livox] : FOV 360°×59° (−52°…+7°) ;
-  portée 0,1–40 m ; ~200 000 pts/s.
-
-### 3.2 État des modèles de simulation vs référence
-
-| Capteur | Référence physique | G1 Scanner (sim) | rpl_deploy (sim) | Écart / action |
+| Variante URDF | d435 (xyz, torso) | d435 rpy | mid360 (xyz, torso) | mid360 rpy |
 |---|---|---|---|---|
-| Caméra RGB-D | D435i **sur la tête**, FOV 87°×58°, depth 1280×720 | `d435i_rgb_camera` montée **sur `torso_link`** (body `d435i_mount`, config/g1_scan.xml:5-16), fovy 43 (scènes f*) / 69 (défaut), 640×480 | `head_camera` torso, fovy 58, regard ~45° avant-bas (g1_29dof...xml:242) ; `cam_front_depth` fovy 69 | **Ni l'une ni l'autre ne reproduit la D435i** : position (tête vs torse), FOV, résolution, extrinsèques. Action M3 : body `d435i` sur la tête (surcouche XML incluant le robot rpl), intrinsics D435i, conventions repère optique ROS ; TF depuis le `g1_description` URDF [physique à confirmer] |
-| LiDAR | MID-360 tête, 360°×59°, monté inversé [supposé] | absent | absent | M3 : simuler un anneau de rayons tête (mj_multiRay déjà disponible côté scanner) OU publier un nuage synthétique capteur ; usage scan : complément de carto, jamais un remplacement du RGB-D sans validation |
-| IMU | tête/pelvis (unitree) | absent du backend | site `imu` torso + framequat/gyro/accelerometer (xml:577-582) | publier `sensor_msgs/Imu` + TF `imu_link` depuis le sim ; convention d'axes à comparer à l'URDF réel |
-| TF robot | `g1_description` URDF (driver officiel) | publiée à la main map→camera (pipeline_backend.py:556-571) | aucune | unicité éditeur TF = sim intégré ; les extrinsèques tête/capteurs viennent de l'URDF officiel, pas réinventées |
+| `g1_23dof.urdf` | 0.0576235, 0.01753, **0.41987** | 0, **0.8308**, 0 | 0.0002835, 0.00003, 0.40618 | 0, 0.0401, 0 (**non inversé**) |
+| `g1_29dof.urdf` | idem 0.41987 | idem | idem 0.40618 | **non inversé** |
+| `g1_29dof_lock_waist.urdf` | idem 0.41987 | idem | idem 0.40618 | **non inversé** |
+| `g1_dual_arm.urdf` | idem 0.41987 | idem | idem 0.40618 | **non inversé** |
+| `g1_23dof_rev_1_0.urdf` | idem, **0.42987** | idem 0.8308 | idem, 0.428434 | **π, 0.0511, 0 (inversé)** |
+| `g1_29dof_rev_1_0.urdf` | idem 0.42987 | idem | idem 0.428434 | **inversé** |
+| `g1_29dof_lock_waist_rev_1_0.urdf` | idem 0.42987 | idem | idem 0.428434 | **inversé** |
+| `g1_29dof_mode_10…18.urdf` (+ `_with_dex1_1`) | idem 0.42987 | idem | idem 0.428434 | **inversé** |
+| `g1_comp.urdf` | idem 0.42987 | idem | idem 0.428434 | **inversé** |
+| `g1_pl.urdf` | — absent — | — | — absent — | — |
 
-### 3.3 Publication ROS 2 cible (éditeur d'état du sim, M3)
-- `/camera/color/image_raw` + `/camera/color/camera_info` (intrinsics
-  D435i simulés, repère `camera_color_optical_frame`) ;
-- `/camera/depth/image_rect_raw` (+ info) — **métrique z-depth**, même
-  convention que le pipeline scanner actuel ;
-- `/livox/lidar` (`sensor_msgs/PointCloud2`) si le profil LiDAR est
-  retenu ;
-- `/imu/data` (`sensor_msgs/Imu`) ;
-- `/tf` : map→`pelvis`/`base_link` + arbre capteurs issu de l'URDF ;
-  `/clock` (le sim est l'unique horloge).
-- Compatible avec le driver réel [doc-publique : mêmes noms de
-  launch/frames quand possible] — objectif : le scanner consomme la
-  même interface en sim et (plus tard) sur le robot réel.
+Conclusions :
+1. **Deux générations** : pré-rev (mid360 droit, z 0.406) vs rev_1_0 /
+   mode_* (mid360 **inversé roll=π**, z 0.428). Le montage inversé
+   n'est **pas universel** — la révision 2 est corrigée.
+2. La D435 garde la même orientation (pitch 0.8308 rad ≈ 47,6° vers le
+   bas) et le même xy partout ; seule la hauteur change (0.41987 →
+   0.42987 en rev_1_0).
+3. La caméra des scènes f* du scanner est posée exactement à
+   l'origine `d435_link` **rev_1_0** (0.0576235, 0.01753, 0.42987
+   [confirmé f9 vs urdf]) — l'ORIGINE est alignée, l'orientation
+   (quaternion MuJoCo vs rpy URDF, conventions caméra) reste **à
+   revalider pixel/pixel en M3**.
+4. L'orientation du MID-360 de l'exemplaire hackathon dépend de la
+   variante réellement embarquée : **à identifier sur place, jamais
+   supposée** (§3.5).
 
-### 3.4 Ce qui reste à confirmer sur l'exemplaire physique [physique à confirmer]
-- variante exacte (EDU ? 23/29/43 dof ? bras 5 ou 7 dof ? mains
-  optionnelles ?) ;
-- pose réelle (extrinsèques) D435i et MID-360 sur la tête (mesure ou
-  URDF embarqué du robot) ;
-- montée inversée du MID-360 (roll 180°) ;
-- version du driver ROS 2 embarquée, profils réels (848×480 ?
-  1280×720 ?), fréquences effectives ;
-- disponibilité/autorisation du LiDAR pendant le hackathon ;
-- qualité/latence réelles du depth (le scanner devra re-calibrer ses
-  seuils de validité — jamais de valeurs inventées).
+### 3.3 D435i — caractéristiques à modéliser [doc-publique Intel]
+
+- **Depth** : FOV **87° × 58°** (H×V), portée utile ~0,3–3 m ;
+- **RGB** : FOV **69° × 42°** (H×V) — **champ plus étroit que la depth**
+  (recadrage ~74 %) ;
+- **intrinsics et repères optiques DISTINCTS** : `camera_depth_optical_
+  frame` vs `camera_color_optical_frame` ; le scanner actuel publie un
+  seul repère (pipeline_backend.py:556-571) — à séparer ;
+- **extrinsèque RGB↔depth** (baseline ~50 mm, calibration usine) :
+  indispensable au calage couleur sur profondeur — le pipeline
+  couleur/TSDF actuel suppose un repère partagé [confirmé ; adaptation
+  M3 requise] ;
+- **résolution/fréquence choisies explicitement** (proposition M3, à
+  valider : depth 848×480 @15 Hz pour le scan (RAM/perf), RGB 1280×720
+  @15 Hz ; toute autre combinaison doit être justifiée et documentée).
+  Le flux 1280×720×30 du driver réel reste la référence fonctionnelle
+  [doc-publique driver].
+
+### 3.4 Publication ROS 2 cible (éditeur d'état M3)
+- `/camera/depth/image_rect_raw` + `camera_info` (repère depth optique) ;
+- `/camera/color/image_raw` + `camera_info` (repère couleur optique,
+  intrinsics RGB distincts) ;
+- extrinsèque RGB↔depth publiée via l'arbre TF issu de l'URDF ;
+- `/livox/lidar` (PointCloud2, option flag — prototype anneau rayons
+  tête ; diagnostic seulement, jamais vérité opérationnelle unique) ;
+- `/imu/data` + TF `mid360_link`/`d435_link`/`torso_link` depuis l'URDF ;
+- `/clock` (le sim = horloge unique). Noms de frames alignés sur le
+  driver réel pour consommer indifféremment sim ou robot.
+
+### 3.5 Exemplaire physique hackathon [physique à confirmer]
+- variante embarquée (pré-rev ? rev_1_0 ? quel mode_*) → détermine
+  l'extrinsèque MID-360 réelle ;
+- calibration réelle de la D435i (les intrinsics usine divergent de la
+  spec générique) ;
+- profils réels (848×480 vs 1280×720, fréquences effectives), latence
+  et bruit depth (seuils de validité du scanner re-calibrés **sur
+  mesure**, jamais inventés) ;
+- availability du LiDAR et de l'IMU pendant le hackathon.
 
 ---
 
-## 4. Matrices de compatibilité (mises à jour)
+## 4. Dépendances Python (décision 3, corrigée)
 
-### A. ROS (différences vs révision 1 en gras)
+**Conflit confirmé** : Open3D 0.17.0 (scanner, validé) n'est compatible
+**que NumPy < 2** ; la doc officielle Open3D exige > 0.18.0 pour
+NumPy 2.x. Le conteneur actuel est en numpy 1.21.5 + Open3D 0.17.0
+[confirmé], tandis que rpl_deploy épingle `numpy==2.2.6`
+(requirements.txt:2) → **conflit direct**.
 
-| Fonction | rpl_deploy | G1 Scanner | Adaptation nécessaire |
+Décisions M2 :
+1. **Par défaut : NumPy < 2 dans l'image fusionnée** — la reconstruction
+   existante (Open3D 0.17.0, TSDF, couleurs, métriques) est préservée ;
+   `mujoco 3.17` et `onnxruntime` fonctionnent avec NumPy 1.x (à
+   re-confirmer par import au build [supposé]) ;
+2. requirements rpl_deploy ajustés par pin (`numpy<2`) sur la branche
+   d'intégration — code rpl non modifié (l'import numpy est agnostique) ;
+3. **Toute mise à niveau Open3D ≥ 0.19 (pour NumPy 2) est une décision
+   séparée**, jamais un effet de bord de M2 : elle devra être validée
+   par les tests de géométrie (chamfer/complétude), de couleur et de
+   reconstruction bout en bout (baseline 345 tests + tests qualité
+   détail), avec comparaison avant/après sur un bag réel.
+
+---
+
+## 5. Enveloppe de sécurité (décision 4, corrigée)
+
+**Plus aucune valeur 0,77 m fixe.** Formule unique :
+
+```
+dégagement(point, direction) = r_obs + r_robot + 0,42   (marge intangible)
+```
+
+- `r_robot` = rayon **physique réellement mesuré** du G1 utilisé :
+  0,35 m = valeur historique du 23 dof scanner [confirmé zone_route.py:19],
+  **à re-mesurer sur le 29 dof rpl** (pose STAND, M5) ;
+- la marge de sécurité supplémentaire reste **0,42 m**, inchangée ;
+- les trois notions restent séparées : rayon physique / marge de
+  sécurité / erreur de suivi (§2.4) — jamais fusionnées dans un
+  seul nombre.
+
+**Volume balayé** (ce que le planificateur doit vérifier, pas seulement
+un cercle au point de passage) :
+- **rotation** : disque de rayon maximal (le pelvis tourne, les
+  épaules/bras balayent au-delà du rayon nominal — mesuré sur le MJCF
+  en pose STAND puis en pose de marche) ;
+- **translation + virage** : capsule/anneau entre pose départ et arrivée,
+  élargie par l'enveloppe de suivi (§2.4) ;
+- vérification : **aucun cercle de dégagement ni volume balayé
+  intersecté** sur tout le segment, pas seulement aux waypoints
+  (règle déjà en place côté scanner pour les segments ; étendue aux
+  rotations).
+
+Conservation : jamais de réduction silencieuse ; jamais de rayon
+réduit pour rendre un parcours faisable ; toute révision de `r_robot`
+passée au benchmark de marges avant activation.
+
+---
+
+## 6. Matrices de compatibilité (synthèse révisée)
+
+### A. ROS
+| Fonction | rpl_deploy | G1 Scanner | Adaptation |
 |---|---|---|---|
-| Package ROS | aucun | `g1_recon` (ament_python) | inchangé : intégration par éditeur d'état importé par run_sim.py |
-| Capteurs | caméras internes non publiées ; IMU MJCF non publiée | `/camera/*`, `/tf` | **éditeur d'état conforme à la référence D435i/MID-360/IMU (§3.3), pas aux caméras historiques** |
-| TF | aucune | map→camera par le backend | unicité éditeur = sim ; arbre capteurs = URDF officiel |
-| /cmd_vel | absente | souscrite | injection `target_cmd` ; **commandes limitées à (vx, wz)** |
-| Planification | — | allées holonomiques | **réécriture native non-holonomique (§2.1)** |
-| Mains Leap | `/leap_motion/*` | — | **déplacé en branche dev/manipulation ; optionnel, jamais requis** |
-| Robot réel | DDS Unitree (rt/lowcmd) | — | hors périmètre ; l'éditeur d'état prépare la transition via le driver ROS 2 officiel |
+| Package | aucun | `g1_recon` | intégration par éditeur d'état dans run_sim.py |
+| Caméra | interne non publiée | `/camera/*` 1 repère | **deux repères optiques + extrinsèque RGB↔depth (§3.3)** |
+| TF | aucune | map→camera | unicité éditeur = sim ; arbre = URDF officiel |
+| /cmd_vel | absente | souscrite | injection ; **(vx, wz) uniquement, capacités mesurées** |
+| Planification | — | allées holonomiques | **native, catalogue [mesuré] (§2)** |
+| STAND acquisitions | — | absent | **état certifié §2.3** |
+| Mains Leap | `/leap_motion/*` | — | **dev/manipulation, optionnel** |
 
 ### B. Robot et simulation
-
-| Élément | Ancien scanner | rpl_deploy / référence physique | Décision |
+| Élément | Ancien scanner | rpl_deploy / référence | Décision |
 |---|---|---|---|
-| Modèle | 23 dof | 29/43 dof rpl ; **variante réelle à confirmer** | rpl_deploy gagne (29 dof scan) ; variante [physique à confirmer] avant M6 |
-| Caméra | torso fovy 43/69 | `head_camera` fovy 58 ; **référence = D435i tête** | surcouche XML : body tête `d435i` + intrinsics réels ; ni `head_camera` ni l'ancienne `d435i_rgb_camera` ne font foi |
-| LiDAR | absent | absent | prototype anneau rayons tête (M3, optionnel, feature flag) |
-| Locomotion | cinématique qpos | policy RPL (vx, wz), vy=0 | **planificateur natif non-holonomique** ; walker scanner bypassé |
-| Enveloppe | rayon 0,35 m | géométrie 29 dof différente | re-mesure capsule en pose STAND + en marche (M5) ; marge 0,42 intangible |
-| Scènes | 14 scènes objets (GT dispo) | rpl_terrain + métro (GT absente) | registre étendu ; statuts qualité GT-free sur scènes rpl |
-| IMU | absente | site `imu` MJCF | publier sensor_msgs/Imu (M3) |
-| MuJoCo | 3.3.6 | 3.17.0 | aligner 3.17 ; retest raycast (M2) |
+| Modèle | 23 dof | 29/43 dof ; variante réelle [physique à confirmer] | 29 dof scan ; extrinsèques selon variante URDF réelle |
+| Caméra | torso origine d435 rev_1_0, orientation à revalider | URDF : 2 générations (§3.2) | surcouche XML tête ; orientation validée pixel/pixel M3 |
+| MID-360 | absent | absent ; orientation **dépend de la variante** | prototype optionnel flag ; non inversé présumé **interdit** |
+| Locomotion | cinématique qpos | policy (vx, wz) | plan natif [mesuré] ; walker bypassé |
+| Enveloppe | 0,35 fixe | à mesurer 29 dof | formule §5 ; marge 0,42 intangible |
+| MuJoCo | 3.3.6 | 3.17.0 | aligner 3.17 (M2) |
+| NumPy/Open3D | 1.21.5 / 0.17.0 OK | numpy==2.2.6 exigé | **numpy<2 par défaut (M2)** ; Open3D upgrade = décision séparée |
 
-### C. Dépendances (inchangées sauf manipulation)
-
-| Dépendance | Version | Projet | Compatibilité |
-|---|---|---|---|
-| Python 3.10 / ROS 2 Humble / Ubuntu 22.04 | — | les deux | OK [confirmé] |
-| MuJoCo | 3.17.0 | les deux | retest scanner (M2) |
-| Open3D | 0.17.0 | scanner | OK, RAM à surveiller avec torch |
-| torch ≥ 2.0 (import inconditionnel locomotion.py:6) | — | rpl | CPU-only ; **nécessaire même sans manipulation** (locomotion) — pas déplaçable en dev/manipulation |
-| onnxruntime 1.23.2 / pygame 2.6.1 / opencv | — | rpl | OK ; pièges SDL + cv_bridge apt/pip |
-| rclpy (mains Leap) + SDK Ultraleap | — | rpl | **dev/manipulation uniquement** ; absence = démarrage normal |
-| unitree_sdk2py | — | rpl deploy_real | hors périmètre |
-
-### D. Contrôleurs (état cible)
-
-| Fonction | Implémentation | Interface | Dépendances | Branche |
-|---|---|---|---|---|
-| Locomotion | policy RPL ONNX + PD 500 Hz | /cmd_vel (vx, wz) → target_cmd ; manette en manual | torch, onnxruntime | dev/3d_reconstruction |
-| Hauteur/accroupi | clavier viewer (nudge) | GLFW | — | dev/3d_reconstruction |
-| Plan de scan | G1 Scanner natif non-holonomique (§2.1) | publie /cmd_vel + trace | ROS 2 | dev/3d_reconstruction |
-| Mains Leap / teleop | hands_leap + leap_ros_publisher | /leap_motion/* | Ultraleap, ROS 2 | **dev/manipulation** |
-| Manipulation XR | xr_teleoperate / televuer / unitree_IL_lerobot (références futures) | à étudier en dev/manipulation | à étudier | **dev/manipulation** |
-
-### E. Risques (ajouts et modifications par rapport à la révision 1)
-
-| # | Risque | Effet | Mitigation |
-|---|---|---|---|
-| R1-R2, R5-R13 | (inchangés : qpos interdit, double commande, caméra absente, TF doubles, depth non métrique, enveloppe, MuJoCo 3.17, Docker/RAM, SDL, RTF, GT absente) | cf. révision 1 | cf. révision 1 |
-| **R14** | Planificateur holonomique déguisé : chemins latéraux impossibles détectés trop tard (à l'exécution) | robot bloqué, scan partiel non prévu | génération **nativement non-holonomique** (§2.1) + validation de réalisabilité au moment du plan (connecteur = primitives réalisables), pas après coup |
-| **R15** | Dynamique de la policy ignorée (rampes, stand one-way, demi-tours) | dérapage hors allée, approche obstacle trop proche | modèle de commande (bornes + rampes) intégré au coût du lattice ; marges géométriques inchangées ; execution-in-the-loop obligatoire avant validation |
-| **R16** | Sim capteurs ≠ matériel réel (position/FOV/extrinsèques) | cartes et reconstructions non transposables au robot | référence = URDF `g1_description` + specs D435i/MID-360 [doc-publique] ; toute divergence simul/réel listée et chiffrée ; **aucune calibration inventée** |
-| **R17** | Fuite des dépendances manipulation dans dev/3d_reconstruction | branche scanner non démariable | imports hands/Leap derrière flag optionnel + test « démarre sans » (M8) ; CI simple : import rpl sans Ultraleap |
-| **R18** | LiDAR simulé optimiste (parfait) vs réel bruité | fausse confiance carto | LiDAR sim = diagnostic, jamais source unique de vérité opérationnelle ; RGB-D reste le capteur de référence du scan |
-
----
-
-## 5. Architecture cible (mise à jour)
-
-### 5.1 Répartition des responsabilités
-
-| Sous-système | Propriétaire | Branche |
+### C. Risques (delta révision 3)
+| # | Risque | Mitigation |
 |---|---|---|
-| Robot et modèle physique | rpl_deploy | dev/3d_reconstruction |
-| Environnements MuJoCo | rpl_deploy | dev/3d_reconstruction |
-| Déplacement clavier/manette | rpl_deploy | dev/3d_reconstruction |
-| Contrôle des mains / manipulation | rpl_deploy | **dev/manipulation (séparé)** |
-| Reconstruction 3D | G1 Scanner | dev/3d_reconstruction |
-| Cartographie RGB-D | G1 Scanner | dev/3d_reconstruction |
-| Planification de scan (native non-holonomique) | G1 Scanner | dev/3d_reconstruction |
-| Interface opérateur principale | G1 Scanner | dev/3d_reconstruction |
-
-### 5.2 Topologie
-
-```
-conteneur unique g1_scan (Ubuntu 22.04 + ROS 2 Humble)
- ├─ run_sim.py (rpl_deploy, --ros-state-publisher --cmd-vel)
- │    publie : /clock, /tf (URDF g1_description), /imu/data,
- │             /camera/* (D435i tête, métrique), /livox/lidar (option)
- │    accepte : /cmd_vel (vx, wz) en mode scan
- ├─ pipeline_backend (G1 Scanner, G1_INTEGRATED=1)
- ├─ scan_manager / zone_runner (plan natif non-holonomique)
- └─ operator_ui :8090
-```
-
-### 5.3 Arbitrage de commande (inchangé)
-`manual` / `scan` exclusifs sur `/g1_pipeline/mission_mode` ; un seul
-éditeur de `target_cmd` actif ; arrêt d'urgence manette toujours actif.
-
-### 5.4 Séparation manipulation (décision 3)
-- `controllers/hands_leap.py`, `leap_ros_publisher.py`, le verrou bras
-  `ARM_MANIP_POSE` (arbiter.py:6-15) et tout futur XR/teleop →
-  **branche `dev/manipulation`** (existante sur origin [confirmé]) ;
-- `dev/3d_reconstruction` : `run_sim.py --only locomotion` doit
-  fonctionner sans rclpy mains, sans Ultraleap, sans webcam, sans XR
-  [confirmé déjà possible : imports optionnels run_sim.py:35-39,168-172] ;
-- l'interface entre branches = le contrat d'arbiter existant
-  (overrides poignets/doigts) — la manipulation s'intégrera plus tard
-  sans bloquer scanner ni locomotion ;
-- références futures dev/manipulation : github.com/unitreerobotics/
-  xr_teleoperate, televuer, unitree_IL_lerobot.
+| R14-R18 | (révision 2) holonomie déguisée ; dynamique ignorée ; sim≠matériel ; fuite manipulation ; LiDAR optimiste | cf. révision 2 |
+| **R19** | Primitives cataloguées sur hypothèses de config (max_cmd) non physiques | catalogue uniquement [mesuré] ; bornes config = dimensionnement max |
+| **R20** | Rotation sur place présumée réalisable → plans à demi-tours sur place irréalisables | rayon de giration mesuré ; demi-tours construits sur la primitive mesurée |
+| **R21** | STAND non certifié → acquisitions floues/blancs | état STAND certifié (forces + attitude + fenêtre) avant toute acquisition |
+| **R22** | numpy 2 imposé par rpl casse Open3D 0.17 | numpy<2 par défaut ; upgrade Open3D = décision séparée validée |
+| **R23** | Extrinsèque MID-360 copiée de la mauvaise génération URDF | tableau §3.2 ; variante réelle identifiée avant M6 |
 
 ---
 
-## 6. Docker (inchangé sur le fond)
-Une seule image Ubuntu 22.04 + Humble ; ajout mujoco 3.17, onnxruntime,
-torch CPU, pygame, opencv (piège cv_bridge) ; `/dev/input` et
-`/dev/bus/usb` **optionnels** (manette, Leap) ; mem_limit 6g, objectif
-travail ≤ 5 Go mesuré ; network host + X11 + /dev/dri.
+## 7. Organisation Git (décision 5, corrigée)
 
----
+- **`dev/3d_reconstruction` créée immédiatement depuis main @f7d1217**
+  [fait : branche locale créée, ce document y est committé] ;
+- toutes les missions d'intégration (M2…M8) se déroulent sur cette
+  branche — plus de report de la création à M9 ;
+- `dev/manipulation` : hands/Leap/ARM_MANIP et futurs XR/teleop
+  (xr_teleoperate, televuer, unitree_IL_lerobot) — aucun changement
+  apporté à cette branche dans cette mission ;
+- pas de fusion entre branches ; pas de push (à la décision de
+  l'opérateur) ;
+- M9 devient : E2E navigateur + docs + revue finale (la branche existe
+  déjà).
 
-## 7. Ordre de réalisation et dépendances entre missions (révisé)
+## 8. Ordre des missions (révisé)
 
-| Étape | Contenu | Dépend de | Critères de validation |
+| Étape | Contenu | Dépend de | Critères |
 |---|---|---|---|
-| M2 | Image fusionnée ; scanner sous MuJoCo 3.17/numpy 2.x | — | suite g1_recon verte ; test_depth_raycast pixel-exact 3.17 ; RAM < 5 Go |
-| M3 | Éditeur d'état : /clock, /tf (URDF), /imu, RGB-D **D435i tête**, LiDAR option flag | M2 | topics conformes §3.3 ; TF unique ; comparaison intrinsics vs spec D435i [doc-publique] ; d'écart extrinsèque documenté |
-| M4 | Injection /cmd_vel (vx, wz) + arbitre manual/scan | M3 | mode exclusif testé ; arrêt manette toujours actif ; aucune commande latérale possible |
-| M5 | **Planificateur natif non-holonomique** + enveloppe 29 dof + marges | M4 | chemins = primitives (vx, wz) réalisables vérifiées au plan ; volume balayé re-mesuré ; benchmark marges inchangé ; execution-in-the-loop sur 2 scènes rpl avec correction de trajectoire démontrée |
-| M6 | Scènes rpl + registre + preview | M5 | changement de scène UI ; preview cohérente exécution ; scan partiel auto sur métro |
-| M7 | Reconstruction E2E + statuts qualité sur scènes rpl | M6 | recon success + quality explicite ; bag conservé si échec ; RAM < 5 Go |
-| M8 | Vérification « démarie sans manipulation » | M2 | `--only locomotion` + scanner sans Leap/webcam/XR : import et boot OK, test CI |
-| M9 | E2E navigateur, docs, création `dev/3d_reconstruction` | M5-M8 | critères UI ; capture ; rapport |
-| — | **dev/manipulation** (hors périmètre) : hands, XR, IL | indépendant | arbitre d'arbiter respecté ; aucune dépendance inverse vers le scanner |
+| M2 | Image fusionnée **numpy<2** ; scanner sous MuJoCo 3.17 | — | suite 345 verte ; raycast pixel-exact ; imports mujoco/onnxruntime sous numpy 1.x ; RAM < 5 Go |
+| M3 | Éditeur d'état : /clock, /tf (URDF variante retenue), /imu, **D435i deux repères + extrinsèque RGB↔depth**, LiDAR option | M2 | conformité §3.3-3.4 ; orientation caméra validée pixel/pixel ; résolutions/fréquences documentées |
+| M4 | Injection /cmd_vel + arbitre manual/scan | M3 | exclusivité testée ; arrêt manette actif ; (vx, wz) seul |
+| **M5a** | **Caractérisation locomotrice (§2.2)** + posture STAND certifiée (§2.3) | M4 | catalogue [mesuré] avec n≥5 répétitions/essai ; dérive/arrêt/stabilisation chiffrés |
+| **M5b** | Planificateur natif (comparaison Dubins/lattice/allées **sur le catalogue**) + enveloppe mesurée (§5) | M5a | plans = primitives mesurées ; volume balayé vérifié par segment ; benchmark marges inchangé |
+| M6 | Scènes rpl + registre + preview | M5b | changement de scène UI ; preview cohérente ; scan partiel auto métro ; **variante robot identifiée avant** |
+| M7 | Reconstruction E2E + statuts qualité | M6 | recon success + quality explicite ; bag conservé ; RAM < 5 Go |
+| M8 | Vérification « démarre sans manipulation » | M2 | boot sans Leap/webcam/XR ; test CI |
+| M9 | E2E navigateur, docs, revue finale | M5b-M8 | critères UI ; captures ; rapport |
 
-Confirmation matérielle ([physique à confirmer], §3.4) à faire **avant
-M6** : variante du robot, extrinsèques capteurs, driver embarqué.
-
----
-
-## 8. Questions matérielles restant ouvertes
-
-1. Variante exacte du G1 du hackathon (EDU ? dof ? mains ?) — page
-   Agorize non scrapable, à lire manuellement ;
-2. Extrinsèques réels D435i / MID-360 sur la tête (URDF embarqué ou
-   mesure) ; montée inversée du MID-360 [supposé] ;
-3. Profils réels du driver embarqué (1280×720×30 ? 848×480 ?), TF publiées ;
-4. LiDAR : autorisé/disponible ? profil PointCloud2 réel et bruit ;
-5. Latence et qualité du depth réel (seuils de validité du scanner à
-   re-calibrer sur mesure, jamais inventés) ;
-6. IMU : frame et conventions du driver réel vs site `imu` MJCF ;
-7. Comportement de la policy RPL sur les sols/scènes du hackathon
-   (entraînée sur rpl_terrain : généralisation métro/objets ?) —
-   à tester en sim d'abord (M5), jamais supposé.
+## 9. Points restant à valider (cumulés)
+1. Comportement mj_multiRay/rendu scanner sous MuJoCo 3.17 [M2] ;
+2. Imports rpl (mujoco, onnxruntime, torch) sous NumPy < 2 [M2] ;
+3. Capacités réelles de la policy (§2.2) — vx/wz max, rayon de giration,
+   arrêt, stabilisation, redémarrage [M5a, sim puis physique] ;
+4. Orientation caméra MuJoCo ↔ URDF d435 (conventions) [M3] ;
+5. Variante du G1 hackathon et extrinsèques réels D435i/MID-360
+   (calibration sur mesure) [physique à confirmer, avant M6] ;
+6. Profils réels du driver embarqué (848×480/1280×720, fréquences) ;
+7. Généralisation de la policy aux scènes de scan (métro/objets) [M5b/M6] ;
+8. RAM de la policy (torch+onnxruntime) dans le conteneur fusionné [M2] ;
+9. Choix de la méthode de planification (M5b, comparaison mesurée) ;
+10. Choix d'une éventuelle montée Open3D (décision séparée).
