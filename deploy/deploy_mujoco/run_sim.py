@@ -116,29 +116,33 @@ def main() -> None:
 
     qpos_adr = np.arange(7, 7 + ndof, dtype=int)
     dof_adr = np.arange(6, 6 + ndof, dtype=int)
-    rpl_act = None
+    rpl_mapping = None
     body_joint_names = []
 
-    if obs_format == "rpl" and m.njnt > 1 + ndof:
+    if obs_format == "rpl":
+        # M4.0 : mapping PAR NOM pour tout format rpl (29 comme 43 dof). L'ancien
+        # code ne construisait rpl_act que si m.njnt > 1 + ndof (43 dof) et tombait
+        # sinon sur l'écriture positionnelle ctrl[:29] — qui vise les six
+        # actionneurs de base libre fx..tz (indices 0-5, forces non bornées) :
+        # cause n°1 des chutes (REPORT_STABILITY_INVESTIGATION.md §1).
+        from rpl_actuators import RplMappingError, build_rpl_actuator_mapping
         from rpl_lane import BODY_JOINT_NAMES, STAND
         body_joint_names = list(BODY_JOINT_NAMES)
         if np.allclose(default_angles, 0.0):
             default_angles = STAND.copy()
-        jids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n) for n in BODY_JOINT_NAMES]
-        if any(j < 0 for j in jids):
-            raise ValueError(
-                "[RPL] Joints du contrat absents du modèle : "
-                + str([n for n, j in zip(BODY_JOINT_NAMES, jids) if j < 0])
-            )
-        qpos_adr = np.array([m.jnt_qposadr[j] for j in jids], dtype=int)
-        dof_adr = np.array([m.jnt_dofadr[j] for j in jids], dtype=int)
-        rpl_act = np.full(ndof, -1, dtype=int)
-        for i, j in enumerate(jids):
-            for a in range(m.nu):
-                if int(m.actuator_trnid[a, 0]) == j:
-                    rpl_act[i] = a
-                    break
-        print(f"[SCRIPT] Modèle {m.njnt - 1} DDL > {ndof} : remapping par nom des {ndof} joints corps.", flush=True)
+        try:
+            rpl_mapping = build_rpl_actuator_mapping(m, BODY_JOINT_NAMES)
+        except RplMappingError as exc:
+            raise SystemExit(str(exc)) from exc
+        qpos_adr = rpl_mapping.qpos_adr
+        dof_adr = rpl_mapping.dof_adr
+        print(
+            f"[RPL-ACT] Mapping par nom : {len(BODY_JOINT_NAMES)} joints corps -> ctrl "
+            f"{sorted(rpl_mapping.ctrl_idx.tolist())[:3]}..{sorted(rpl_mapping.ctrl_idx.tolist())[-3:]} ; "
+            f"{len(rpl_mapping.base_actuator_ids)} actionneurs de base libre protégés "
+            f"{rpl_mapping.base_actuator_ids} (nu={m.nu}).",
+            flush=True,
+        )
     else:
         body_joint_names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, i + 1) or "" for i in range(ndof)]
 
@@ -245,9 +249,9 @@ def main() -> None:
                     tau = np.clip(tau, m.actuator_ctrlrange[:, 0], m.actuator_ctrlrange[:, 1])
 
                 d.ctrl[:] = 0.0
-                if obs_format == "rpl" and rpl_act is not None:
-                    ok = rpl_act >= 0
-                    d.ctrl[rpl_act[ok]] = tau[ok]
+                if rpl_mapping is not None:
+                    # Écriture aux indices ctrl validés uniquement (base libre protégée).
+                    rpl_mapping.apply(d, tau)
                 elif m.nu > tau.shape[0]:
                     d.ctrl[: tau.shape[0]] = tau
                 else:
