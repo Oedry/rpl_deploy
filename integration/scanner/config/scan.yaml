@@ -1,0 +1,21 @@
+scan:
+  default_view_count: 8
+  pose_noise_position_m: 0.0
+  pose_noise_yaw_deg: 0.0
+  settling_images: 5
+  stable_window_ns: 500000000
+
+camera:
+  width: 640
+  height: 480
+  vfov_deg: 43.0
+  hfov_deg: 55.41816498596493
+  min_depth_m: 0.28
+  base_to_camera_xyz_m: [0.05366, 0.01753, 0.47387]
+  camera_yaw_offset_rad: 0.0
+  pitch_down_rad: 0.8307767239493009
+  standing_base_height_m: 0.793
+
+motion:
+  motion_backend: walker
+  transit_waypoint_timeout_s: 15.0  # suivi mesuré M5a (ratio 0.74-0.85) : timeout élargi

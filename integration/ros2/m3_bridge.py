@@ -295,7 +295,12 @@ class M3RosBridge:
         from rclpy.node import Node
         from tf2_ros import TransformBroadcaster
 
-        rclpy.init(args=None)
+        # idempotent : le pont M4 peut avoir initialisé le contexte dans le
+        # même process run_sim — même pattern que m4_cmd_bridge ; on ne
+        # ferme que ce qu'on a ouvert (close()).
+        self._we_initialized_rclpy = not rclpy.ok()
+        if self._we_initialized_rclpy:
+            rclpy.init(args=None)
         self._node = Node("m3_state_publisher")
         n = self._node
         from rosgraph_msgs.msg import Clock
@@ -740,8 +745,9 @@ class M3RosBridge:
         "stand_forced": loco._stand_forced, ...}."""
         self._loco_provider = provider
 
-    def _make_loco_state(self) -> "str | None":
+    def _make_loco_state(self) -> "String | None":
         import json as _json
+        from std_msgs.msg import String
         if self._loco_provider is None:
             return None
         try:
@@ -750,13 +756,13 @@ class M3RosBridge:
             return None
         if not state:
             return None
-        return _json.dumps({
+        return String(data=_json.dumps({
             "stand_command": float(state.get("stand_command", 0.0)),
             "stand_forced": bool(state.get("stand_forced", False)),
             "cmd": [float(v) for v in state.get("cmd", (0.0, 0.0, 0.0))],
             "auto_mode": str(state.get("auto_mode", "-")),
             "watchdog": str(state.get("watchdog", "-")),
-        })
+        }))
 
     def stats(self) -> dict:
         s = dict(self._stats)
@@ -776,8 +782,9 @@ class M3RosBridge:
             pass  # contexte rclpy déjà fermé (ex. pont de commande M4 arrêté avant)
         import rclpy
 
-        try:
-            rclpy.shutdown()
-        except Exception:
-            pass
+        if getattr(self, "_we_initialized_rclpy", False):
+            try:
+                rclpy.shutdown()
+            except Exception:
+                pass
         print("[M3] pont ROS 2 arrêté.", flush=True)

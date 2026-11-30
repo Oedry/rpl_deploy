@@ -104,8 +104,8 @@ class MissionNode(Node):
         self._last_result = None
         self.create_timer(0.5, self._publish_state)
         self.get_logger().info(
-            "[M5] orchestrateur de mission prêt (FSM %s) ; mode M4=manual",
-            self._fsm.state)
+            f"[M5] orchestrateur de mission prêt (FSM {self._fsm.state}) ; "
+            "mode M4=manual")
 
     # ------------------------------------------------------------ callbacks
     def _on_loco(self, msg: String) -> None:
@@ -158,9 +158,7 @@ class MissionNode(Node):
         # MAPPING : état d'environnement figé avant planification
         self._fsm.transition(MAPPING, reason="capteurs valides, environnement figé")
         goal = ScanObject.Goal()
-        pose = goal.object_pose.pose.pose if hasattr(
-            goal.object_pose, "pose") else goal.object_pose.pose
-        # PoseStamped : header + pose ; frame map = repère de planification
+        # object_pose est déjà un PoseStamped (ScanObject.action)
         goal.object_pose.header.frame_id = "map"
         p = goal.object_pose.pose.position
         p.x = float(req.get("x", 0.0))
@@ -184,7 +182,7 @@ class MissionNode(Node):
             if not gh.accepted:
                 self._fsm.transition(ERROR, reason="goal rejeté par scan_manager")
                 return
-            self._result_future = gh.get_result()
+            self._result_future = gh.get_result_async()
 
         self._active_goal.add_done_callback(_goal_done)
 
@@ -302,7 +300,7 @@ class MissionNode(Node):
         self._recon_proc = subprocess.Popen(
             cmd, stdout=self._recon_log, stderr=subprocess.STDOUT,
             cwd=env_root)
-        self.get_logger().info("[M5] reconstruction lancée: %s", " ".join(cmd))
+        self.get_logger().info("[M5] reconstruction lancée: " + " ".join(cmd))
 
     def _poll_reconstruction(self) -> None:
         proc = self._recon_proc
