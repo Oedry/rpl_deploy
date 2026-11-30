@@ -62,6 +62,18 @@ class ScanManager(Node):
         )
         if self.transit_timeout_s <= 0.0:
             raise ValueError("transit waypoint timeout must be positive")
+        # Obstacles statiques du simulateur RPL (make_m3_scene.py exporte
+        # rpl_obstacles.json) : la vérité terrain du scanner ne décrit pas
+        # la scène RPL active (escalier/piliers/plateaux) — mission E2E
+        # n°10 : transit à travers l'escalier, chute mesurée t_sim≈372 s.
+        # Le simulateur est source de vérité : ces obstacles sont passés à
+        # nav_obstacles en plus de la vérité terrain du registry.
+        self._rpl_obstacles = self._load_rpl_obstacles()
+        if self._rpl_obstacles:
+            self.get_logger().info(
+                f"[M5] {len(self._rpl_obstacles)} obstacles statiques RPL "
+                "chargés (rpl_obstacles.json)"
+            )
         self._condition = threading.Condition()
         self._pose_by_stamp = {}
         self._camera_xy_by_stamp = {}
@@ -242,6 +254,22 @@ class ScanManager(Node):
                     raise TimeoutError("backend did not publish pose and /clock")
                 self._condition.wait(min(remaining, 0.1))
             return self._pose, self._clock_s
+
+    @staticmethod
+    def _load_rpl_obstacles():
+        """Liste [(x, y, r)] des obstacles statiques RPL, [] si absente."""
+        path = os.environ.get("RPL_OBSTACLES_JSON")
+        if not path or not Path(path).is_file():
+            return []
+        try:
+            data = json.loads(Path(path).read_text())
+            out = [(float(x), float(y), float(r))
+                   for x, y, r in data.get("obstacles_xywhr", [])]
+            return out
+        except (ValueError, TypeError) as exc:
+            raise RuntimeError(
+                f"rpl_obstacles.json invalide ({path}) : {exc}"
+            ) from exc
 
     @staticmethod
     def _nearest_stamp(table, stamp, tol_ns):
@@ -550,7 +578,8 @@ class ScanManager(Node):
         # sectors (measured on n1_socle: a radial avoid_point push threw a
         # viewpoint through the object center, aborting every scan with
         # "a viewpoint is inside the object keep-out radius").
-        nav_obs = nav_obstacles(center, bounding_radius)
+        nav_obs = nav_obstacles(center, bounding_radius,
+                                obstacles=self._rpl_obstacles or None)
         base_poses, _, orbit = generate_viewpoints(
             center_xyz=center,
             bounding_radius_m=bounding_radius,

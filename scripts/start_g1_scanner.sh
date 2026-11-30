@@ -47,6 +47,7 @@ ENV_ARGS=(
     -e PAD_ALLOW_NO_PAD=1 -e PAD_ROS2_BRIDGE=1 -e PAD_CMD_BRIDGE=1
     -e PAD_WATCHDOG_TIMEOUT_S=5.0 -e PAD_WZ_MAX_RAD_S=0.4
     -e PAD_SCENE=/rpl/integration/mujoco/generated/rpl_terrain_29dof_m3.xml
+    -e RPL_OBSTACLES_JSON=/rpl/integration/mujoco/generated/rpl_obstacles.json
     -e G1_SCANNER_ROOT=/rpl/integration/scanner
     -e G1_SCAN_ACTION=scan_object_exec
     -e PYTHONDONTWRITEBYTECODE=1

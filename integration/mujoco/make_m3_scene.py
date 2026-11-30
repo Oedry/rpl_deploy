@@ -14,6 +14,8 @@ Idempotent : chaque exécution régénère les fichiers depuis l'upstream.
 """
 from __future__ import annotations
 
+import json
+import math
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -78,8 +80,65 @@ def build() -> None:
     scene_out = OUT_DIR / "rpl_terrain_29dof_m3.xml"
     scene_tree.write(scene_out, encoding="unicode")
 
+    obstacles_out = export_obstacles(scene_root, OUT_DIR / "rpl_obstacles.json")
+    print(f"[m3_scene] généré : {obstacles_out}")
     print(f"[m3_scene] généré : {robot_out}")
     print(f"[m3_scene] généré : {scene_out}")
+
+
+def export_obstacles(scene_root, out_path: Path) -> Path:
+    """Exporte les obstacles statiques de la scène RPL vers le planner.
+
+    La vérité terrain du scanner (scene_registry) ne décrit que ses propres
+    scènes de test ; la scène RPL active (rpl_terrain_29dof) contient des
+    obstacles physiques inconnus du planificateur (escalier, piliers,
+    plateaux) — traversés en transit lors de la mission E2E n°10 (chute
+    mesurée t_sim≈372 s sur l'escalier). Le simulateur est la source de
+    vérité : chaque géométrie de collision d'environnement (group 2,
+    boîte, hors sol) est couverte par des cercles (x, y, r) que
+    scan_manager fusionne dans nav_obstacles (env RPL_OBSTACLES_JSON).
+
+    Couverture : cercles de rayon max(demi-petit-côté, 0.2 m) espacés
+    d'au plus 1.5×ce rayon le long du grand axe (rotation yaw du quat
+    prise en compte). Approximation conservatrice, documentée.
+    """
+    circles = []
+    for geom in scene_root.iter("geom"):
+        if (geom.get("group") or "0") != "2":
+            continue
+        if geom.get("type", "sphere") == "plane":
+            continue  # sol
+        size = [float(v) for v in (geom.get("size") or "0 0 0").split()]
+        if geom.get("type") == "box":
+            hx, hy = size[0], size[1]
+        else:  # cylindre/sphère/autre : disque de rayon size[0]
+            hx = hy = size[0]
+        if hx <= 0 and hy <= 0:
+            continue
+        pos = [float(v) for v in (geom.get("pos") or "0 0 0").split()]
+        quat = [float(v) for v in (geom.get("quat") or "1 0 0 0").split()]
+        # yaw seul : la scène n'utilise que des rotations autour de z.
+        _w, _x, y, _z = quat
+        yaw = math.atan2(2.0 * (y * _z + _w * _x), 1.0 - 2.0 * (_x * _x + y * y))
+        cos, sin = math.cos(yaw), math.sin(yaw)
+        # demi-extents dans le repère monde (rotation z de hx/hy)
+        wx = abs(hx * cos) + abs(hy * sin)
+        wy = abs(hx * sin) + abs(hy * cos)
+        long_half, short_half = max(wx, wy), min(wx, wy)
+        if long_half < 0.01:
+            continue
+        r_c = max(short_half, 0.2)
+        n = max(1, math.ceil(2.0 * long_half / (1.5 * r_c)))
+        # axe long en repère monde
+        ax, ay = (1.0, 0.0) if wx >= wy else (0.0, 1.0)
+        for k in range(n):
+            t = (-long_half + (2 * long_half) * (k + 0.5) / n) if n > 1 else 0.0
+            circles.append([
+                round(pos[0] + ax * t, 4), round(pos[1] + ay * t, 4),
+                round(r_c, 4),
+            ])
+    out_path.write_text(json.dumps({"obstacles_xywhr": circles}, indent=1))
+    return out_path
 
 
 if __name__ == "__main__":
