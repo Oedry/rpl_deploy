@@ -756,13 +756,26 @@ class M3RosBridge:
             return None
         if not state:
             return None
-        return String(data=_json.dumps({
+        # P6.A : champs corps (contacts des deux pieds, attitude, hauteur,
+        # gyro, gardien) copiés à 50 Hz par _snapshot_body_state ; absents
+        # si le snapshot n'a pas encore tourné -> omis (fail-safe côté gate).
+        body_keys = (
+            "body_z", "roll", "pitch", "wx", "wy", "wz",
+            "ncon_L", "fz_L", "ncon_R", "fz_R", "guardian_active",
+        )
+        payload = {
             "stand_command": float(state.get("stand_command", 0.0)),
             "stand_forced": bool(state.get("stand_forced", False)),
             "cmd": [float(v) for v in state.get("cmd", (0.0, 0.0, 0.0))],
             "auto_mode": str(state.get("auto_mode", "-")),
             "watchdog": str(state.get("watchdog", "-")),
-        }))
+        }
+        for key in body_keys:
+            if key in state:
+                payload[key] = state[key]
+        with self._lock:
+            payload["sim_t"] = float(self._snap["t"])
+        return String(data=_json.dumps(payload))
 
     def stats(self) -> dict:
         s = dict(self._stats)

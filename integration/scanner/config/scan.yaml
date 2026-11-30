@@ -19,3 +19,36 @@ camera:
 motion:
   motion_backend: walker
   transit_waypoint_timeout_s: 90.0  # budget TEMPS MURAL à RTF~0.3 (30 s wall = 9 s sim : timeouts systématiques, cf. m5_scanmgr7.log)
+
+# P6.A — porte d'autorisation d'acquisition RGB-D : la capture n'est permise
+# que si /g1_pipeline/loco_state confirme STAND + attitude/hauteur/gyro dans
+# des tolérances MESURÉES + appuis des deux pieds (contacts + forces normales).
+# Provenance des seuils : batterie M5a (integration/results/m5a/char_rep1-3.csv),
+# segments de stance stabilisée >= 1 s (5078 lignes), repère pelvis. Toute
+# valeur null signifie "non caractérisé" -> REFUS de capture (fail-safe).
+capture_gating:
+  enabled: true
+  loco_topic: /g1_pipeline/loco_state
+  max_loco_age_s: 1.0          # PROVISOIRE : fraîcheur opérationnelle, pas une limite physique
+  require_stand: true          # stand_command == 0.0 confirmé par le contrôleur (pas cmd_vel=0)
+  attitude_rad:
+    max_abs_roll: 0.02         # mesuré M5a : p99 0.0047, max 0.0074
+    max_abs_pitch: 0.035       # mesuré M5a : p99 0.0273 (max 0.1003 = transient post-arrêt exclu)
+  pelvis_z_m:
+    min: 0.70                  # mesuré M5a : min 0.7113 (stance, sol plat)
+    max: 0.79                  # mesuré M5a : max 0.7804
+  gyro_rad_s:
+    max_abs_wx: 0.25           # mesuré M5a : p99 0.0198
+    max_abs_wy: 0.25           # mesuré M5a : p99 0.2105
+    max_abs_wz: 0.15           # mesuré M5a : p99 0.0400
+  require_both_feet_contact: true  # existence d'appui : contact + force normale > 0 (mj_contactForce), aucun seuil numérique inventé
+  history_s: 10.0
+
+# P6.B — sécurité locomotion autonome. La protection escaliers native
+# (gardien head-cam) a été rétablie dans le chemin autonome (plafonnement
+# vx partagé) mais sa validation complète en simulation avec escaliers
+# n'est pas faite : tant que c'est le cas, toute mission autonome est
+# refusée si le gardien n'est pas confirmé opérationnel (PAD_HEAD_CAM=1,
+# calibration "normal", non outrepassé).
+safety:
+  block_autonomous_without_stair_guardian: true

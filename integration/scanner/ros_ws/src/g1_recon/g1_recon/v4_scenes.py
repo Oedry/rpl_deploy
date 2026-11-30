@@ -13,9 +13,10 @@ truth written under data/v4_scenes/<name>/; roles target/support/obstacle;
 
 Seeds are fixed: the composition is deterministic (no randomness).
 """
-from g1_recon.g1_paths import G1_SCANNER_ROOT  # intégration rpl_deploy (M5b)
 
 from __future__ import annotations
+
+from g1_recon.g1_paths import G1_SCANNER_ROOT  # intégration rpl_deploy (M5b)
 
 import xml.etree.ElementTree as ET
 from pathlib import Path

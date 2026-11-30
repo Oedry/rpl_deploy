@@ -38,6 +38,47 @@ from utils.math_tools import pd_control
 # (--only hands/all). En --only locomotion, aucune dépendance ROS n'est chargée.
 HandsLeapController = None
 
+# P6.C : scène canonique attendue pour la fraîcheur du XML généré
+CANONICAL_SCENE = os.path.join(DEPLOY_DIR, "scene", "rpl_terrain_29dof.xml")
+CANONICAL_ROBOT = os.path.join(DEPLOY_DIR, "scene", "g1_29dof_freebase_local.xml")
+
+
+def _verify_scene_selection(xml_path: str, config: dict, m) -> None:
+    """P6.C : garantit qu'au lancement intégré la scène est bien celle
+    attendue (29 DOF) et qu'un XML généré est frais (régénéré après la
+    dernière modification des fichiers canoniques).
+
+    - cohérence config/scène via `expected_scene_substring` (clé additive YAML) ;
+    - fraîcheur : tout XML sous integration/mujoco/generated/ doit être plus
+      récent que la scène canonique ET le robot canonique dont il dérive ;
+    - journalisation de l'identité du modèle chargé (njnt, nu, nq).
+    """
+    expected = config.get("expected_scene_substring")
+    if expected and expected not in os.path.basename(xml_path):
+        raise SystemExit(
+            f"[P6C] REFUS : scène '{xml_path}' incompatible avec la configuration "
+            f"(attendu : '{expected}'). Vérifier PAD_SCENE / la configuration."
+        )
+    if f"{os.sep}integration{os.sep}mujoco{os.sep}generated{os.sep}" in xml_path or \
+            "/integration/mujoco/generated/" in xml_path:
+        if not os.path.exists(xml_path):
+            raise SystemExit(
+                f"[P6C] REFUS : scène générée introuvable ({xml_path}) — "
+                "relancer make_m3_scene.py."
+            )
+        for canonical in (CANONICAL_SCENE, CANONICAL_ROBOT):
+            if os.path.exists(canonical) and \
+                    os.path.getmtime(xml_path) < os.path.getmtime(canonical):
+                raise SystemExit(
+                    f"[P6C] REFUS : scène générée périmée ({xml_path}) — plus ancienne "
+                    f"que la source canonique {canonical}. Relancer make_m3_scene.py."
+                )
+    print(
+        f"[P6C] Modèle chargé : njnt={m.njnt} nu={m.nu} nq={m.nq} "
+        f"(scène : {os.path.basename(xml_path)})",
+        flush=True,
+    )
+
 
 def resolve_paths(config_arg: str) -> tuple[str, str, dict]:
     config_file = os.environ.get("PAD_CONFIG", config_arg)
@@ -71,11 +112,16 @@ def resolve_paths(config_arg: str) -> tuple[str, str, dict]:
 
 
 def main() -> None:
-    default_cfg = (
-        "configs/rpl_lane_43dof.yaml"
-        if os.path.exists(os.path.join(DEPLOY_DIR, "configs/rpl_lane_43dof.yaml"))
-        else "g1_terrain.yaml"
-    )
+    # P6.C : choix explicite de la configuration — la variante 29 DOF
+    # (rpl_lane.yaml) est préférée ; le repli 43 DOF n'est jamais silencieux.
+    if os.path.exists(os.path.join(DEPLOY_DIR, "configs/rpl_lane.yaml")):
+        default_cfg = "configs/rpl_lane.yaml"
+    elif os.path.exists(os.path.join(DEPLOY_DIR, "configs/rpl_lane_43dof.yaml")):
+        default_cfg = "configs/rpl_lane_43dof.yaml"
+        print("[SCRIPT] AVERTISSEMENT : repli implicite sur la config 43 DOF — "
+              "préciser la configuration ou PAD_SCENE explicitement.", flush=True)
+    else:
+        default_cfg = "g1_terrain.yaml"
     parser = argparse.ArgumentParser(description="Simulateur modulaire Unitree G1 43 DDL (Métro Rico)")
     parser.add_argument("config_file", type=str, nargs="?", default=default_cfg, help="Fichier YAML de configuration")
     parser.add_argument(
@@ -113,6 +159,7 @@ def main() -> None:
     m = mujoco.MjModel.from_xml_path(xml_path)
     d = mujoco.MjData(m)
     m.opt.timestep = simulation_dt
+    _verify_scene_selection(xml_path, config, m)
 
     qpos_adr = np.arange(7, 7 + ndof, dtype=int)
     dof_adr = np.arange(6, 6 + ndof, dtype=int)
@@ -246,13 +293,20 @@ def main() -> None:
             if loco is not None:
                 def _loco_state(cb=cmd_bridge, lc=loco):
                     auto = cb.debug_state() if cb is not None else {}
-                    return {
+                    # P6.A : body_state = scalaires copiés à 50 Hz par
+                    # _snapshot_body_state (contacts des deux pieds, attitude,
+                    # hauteur, gyro, gardien) — jamais MjData lu ici.
+                    state = {
                         "stand_command": float(lc.rpl_lane.stand_command),
                         "stand_forced": bool(lc._stand_forced),
                         "cmd": [float(v) for v in lc.cmd],
                         "auto_mode": auto.get("mode", "manual"),
                         "watchdog": auto.get("watchdog", "-"),
                     }
+                    body = getattr(lc, "body_state", None)
+                    if isinstance(body, dict):
+                        state.update(body)
+                    return state
                 ros_bridge.set_loco_provider(_loco_state)
             print("[SCRIPT] Pont ROS 2 M3 activé (PAD_ROS2_BRIDGE=1).", flush=True)
         except Exception as exc:

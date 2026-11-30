@@ -10,7 +10,8 @@ Partie A (unitaire, sans simulation) : sémantique mailbox / clamp / rejet vy /
 watchdog / vidage au changement de mode.
 Partie B (intégration, session réelle headless en temps réel) : scénario
 complet — manuel, passage autonome, marche avant, arrêt, rotation, clamp,
-rejet latéral, expiration watchdog + stance forcée, reprise, retour manuel.
+rejet latéral, expiration watchdog + stance forcée, reprise, retour manuel,
+estop en marche (P6.D : stand->0 malgré commandes continues, arrêt, pas de chute).
 """
 from __future__ import annotations
 
@@ -128,7 +129,7 @@ def integration_tests() -> None:
     def _sim():
         try:
             rows.update(run_sim(
-                28.0, os.environ.get("M4_TEST_CSV", ""), realtime=True, live=rows))
+                40.0, os.environ.get("M4_TEST_CSV", ""), realtime=True, live=rows))
         except Exception as exc:   # surface l'erreur, ne pas laisser un fil muet
             import traceback
             rows["error"] = repr(exc)
@@ -287,6 +288,53 @@ def integration_tests() -> None:
     n_after = (statuses[-1]["counters"]["rejected_out_of_mode"] if statuses else 0)
     check("B9 commandes ignorées après retour manuel", n_after > n_before,
           f"{n_before} -> {n_after}")
+
+    # B12 (P6.D) : arrêt d'urgence EN MARCHE — /estop True pendant que des
+    # commandes de marche continuent d'arriver. L'estop doit primer : cible 0,
+    # stance explicite (stand_command -> 0 via stand_forced), aucune commande
+    # acceptée tant que l'estop est actif.
+    from std_msgs.msg import Bool as _Bool
+    pub_estop = node.create_publisher(_Bool, "/estop", 10)
+
+    def send_estop(active: bool) -> None:
+        m = _Bool()
+        m.data = active
+        pub_estop.publish(m)
+        time.sleep(0.2)
+
+    set_mode("autonomous")
+    anchor2 = (rows.get("rows", [(0.0,)]))[-1][0] - t_base
+    send_estop(True)
+    stopped_at = None
+    t_deadline = time.monotonic() + 8.0
+    while time.monotonic() < t_deadline:
+        m = Twist()                       # commandes de marche CONTINUENT d'arriver
+        m.linear.x = 0.2
+        pub.publish(m)
+        time.sleep(0.1)
+        rs = [r for r in rows.get("rows", [])
+              if r[0] > anchor2 + 0.3 and r[COL["stand"]] == 0.0]
+        if rs:
+            stopped_at = rs[0][0]
+            break
+    check("B12 estop en marche : stand_command -> 0 malgré commandes continues",
+          stopped_at is not None, f"stopped_at={stopped_at}")
+    # attente des lignes futures (temps sim < temps mural : mesurer trop tôt
+    # donnerait une fenêtre vide, cf. B7c)
+    t_deadline = time.monotonic() + 15.0
+    while time.monotonic() < t_deadline:
+        rs = rows.get("rows", [])
+        if rs and rs[-1][0] >= stopped_at + 1.2:
+            break
+        time.sleep(0.05)
+    win = [r for r in rows.get("rows", [])
+           if stopped_at is not None and stopped_at <= r[0] <= stopped_at + 1.0]
+    v = hspeed([r for r in win if r[0] >= stopped_at + 0.6])
+    check("B12b vitesse résiduelle après estop < 0.10", v < 0.10, f"v={v:.3f}")
+    zmin_e = min((r[COL["z"]] for r in win), default=0.0)
+    check("B12c aucune chute pendant l'estop", zmin_e > 0.5, f"z_min={zmin_e:.3f}")
+    send_estop(False)
+    set_mode("manual")
 
     # fin : aucune chute sur toute la session
     all_rows = rows.get("rows", [])

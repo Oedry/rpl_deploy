@@ -13,6 +13,9 @@ camera_name: head_camera
 # Modèle ONNX RPL (student holosoma) + scène G1 freebase avec caméras depth
 policy_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/policies/rpl_holosoma_model_19999.onnx"
 xml_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/scene/rpl_terrain_29dof.xml"
+# P6.C : scène attendue par cette configuration — run_sim refuse toute
+# scène dont le nom ne contient pas cette sous-chaîne (29 DOF).
+expected_scene_substring: "29dof"
 
 # 500 Hz physique x décimation 10 = boucle policy 50 Hz
 simulation_dt: 0.002

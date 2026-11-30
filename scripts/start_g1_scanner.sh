@@ -96,6 +96,7 @@ log "démarrage du simulateur RPL (scène rpl_terrain_29dof_m3, ponts M3+M4)..."
 docker exec -d "$NAME" bash -c \
     'source /opt/ros/humble/setup.bash && cd /rpl && \
      python3 integration/mujoco/make_m3_scene.py && \
+     python3 integration/mujoco/verify_generated_scene.py && \
      python3 deploy/deploy_mujoco/run_sim.py configs/rpl_lane.yaml --only locomotion \
      > /tmp/g1_sim.log 2>&1'
 wait_for "scène MuJoCo chargée et pont M3 actif" 120 \

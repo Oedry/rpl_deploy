@@ -215,6 +215,15 @@ class LocomotionController:
         self.cam_view_ok = True
         self.cam_win_created = False
 
+        # P6.A : snapshot d'état corps (scalaires purs) pour /g1_pipeline/loco_state.
+        # Calculé à 50 Hz dans step(), jamais MjData lu côté thread ROS.
+        self.body_state: dict = {}
+        # P6.A : geoms de collision des pieds — sous-arbres left/right_ankle_roll_link
+        # (couvre les sphères dummy_lf_*/dummy_rf_* ET les geoms directs ; le
+        # harnais M5a ne voyait que les geoms directs du pied droit).
+        self._lfoot_gids = self._collect_foot_geoms("left_ankle_roll_link")
+        self._rfoot_gids = self._collect_foot_geoms("right_ankle_roll_link")
+
         if STAIR_TEST:
             print("[TEST-MARCHES] Mode test escalier : gardien OUTREPASSÉ", flush=True)
 
@@ -414,6 +423,88 @@ class LocomotionController:
         self.cmd_height = float(np.clip(self.cmd_height + delta, self.min_cmd_height, self.max_cmd_height))
         print(f"[MANIP] hauteur cible = {self.cmd_height:.2f} m", flush=True)
 
+    def _collect_foot_geoms(self, root_name: str) -> list:
+        """P6.A : geoms de collision du pied = sous-arbre du body `root_name`
+        (dummy_lf_*/dummy_rf_* inclus). Retourne une liste d'indices de geoms."""
+        m = self.model
+        root = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, root_name)
+        if root < 0:
+            print(f"[P6A] AVERTISSEMENT : body '{root_name}' absent — appuis non mesurables.", flush=True)
+            return []
+        members = {root}
+        changed = True
+        while changed:
+            changed = False
+            for b in range(m.nbody):
+                if b not in members and m.body_parentid[b] in members:
+                    members.add(b)
+                    changed = True
+        return [g for g in range(m.ngeom) if m.geom_bodyid[g] in members]
+
+    def _foot_contact_state(self, gids: list) -> tuple[int, float]:
+        """P6.A : contacts pied-sol physiques — mjData.contact filtré sur les
+        geoms du pied + force normale mj_contactForce (PAS le capteur <force>
+        MJCF, qui n'est pas une mesure isolée pied-sol)."""
+        if not gids:
+            return 0, 0.0
+        d = self.data
+        n, fsum = 0, 0.0
+        frc = np.zeros(6)
+        for i in range(d.ncon):
+            c = d.contact[i]
+            if c.geom1 in gids or c.geom2 in gids:
+                mujoco.mj_contactForce(self.model, d, i, frc)
+                n += 1
+                fsum += float(frc[0])
+        return n, fsum
+
+    def _snapshot_body_state(self) -> None:
+        """P6.A : copie de scalaires (50 Hz) — dict remplacé en bloc, lu par le
+        thread ROS via le callable loco_state du pont M3."""
+        d = self.data
+        qw, qx, qy, qz = d.qpos[3], d.qpos[4], d.qpos[5], d.qpos[6]
+        roll = float(np.arctan2(2.0 * (qw * qx + qy * qz), 1.0 - 2.0 * (qx * qx + qy * qy)))
+        sin_p = max(-1.0, min(1.0, 2.0 * (qw * qy - qz * qx)))
+        pitch = float(np.arcsin(sin_p))
+        nl, fl = self._foot_contact_state(self._lfoot_gids)
+        nr, fr = self._foot_contact_state(self._rfoot_gids)
+        self.body_state = {
+            "body_z": float(d.qpos[2]),
+            "roll": roll,
+            "pitch": pitch,
+            "wx": float(d.qvel[3]),
+            "wy": float(d.qvel[4]),
+            "wz": float(d.qvel[5]),
+            "ncon_L": int(nl),
+            "fz_L": float(fl),
+            "ncon_R": int(nr),
+            "fz_R": float(fr),
+            # P6.B : le gardien est-il réellement opérationnel (calibré, non
+            # outrepassé) ? Utilisé pour bloquer les missions autonomes tant
+            # que la protection n'est pas confirmée.
+            "guardian_active": bool(
+                self.cam_renderer is not None
+                and self.gardien_mode == "normal"
+                and not self.gardien_outrepasse
+            ),
+        }
+
+    def _apply_guardian_cap(self) -> None:
+        """P6.B : plafonnement gardien escaliers — partagé par le chemin manuel
+        ET le chemin autonome (auparavant l'action du gardien n'était appliquée
+        que dans le chemin manuel : détection active en autonome mais jamais
+        appliquée, cf. audit de conformité §2)."""
+        if (
+            self.escalier_actif
+            and self.gardien_mode == "normal"
+            and not self.gardien_outrepasse
+            and self.target_cmd[0] > self.cap_vx
+        ):
+            self.target_cmd[0] = self.cap_vx
+            if not self.episode_cap_printed:
+                print(f"[GARDIEN] vx plafonné à {self.cap_vx:.2f} m/s (RB pour outrepasser)", flush=True)
+                self.episode_cap_printed = True
+
     def set_autonomous_source(self, source) -> None:
         """M4.1 : attache la source autonome (pont ROS 2). Le contrôleur RPL reste
         l'unique exécutant ; la source ne fournit que des consignes vx/wz via une
@@ -494,12 +585,37 @@ class LocomotionController:
         # Intégration M5 : tick autonome -> le frein sera ré-évalué (et
         # ré-ancré à la pose courante) au prochain retour en manuel.
         self.frein_actif_prev = False
+        # P6.B : la protection escaliers native (détection head-cam déjà
+        # active dans step() dans les deux modes) s'applique désormais aussi
+        # en autonome — l'action (plafonnement vx) était auparavant limitée
+        # au chemin manuel.
+        self._apply_guardian_cap()
         return True
 
     def _manual_input_step(self) -> None:
         """Chemin manuel natif (inchangé) : manette, frein de station, gardien escaliers,
         verrou manipulation. Écrit self.target_cmd ; le slew est fait par step()."""
         d = self.data
+
+        # P6.D : estop prioritaire sur TOUTE entrée manuelle. Le pont M4
+        # repasse en mode manual sur /estop -> la branche estop du chemin
+        # autonome n'est jamais atteinte ; sans ce bloc, l'estop en marche
+        # laissait le latch WALK actif (cmd 0 + frein PD, jamais stance).
+        # Comportement : cible 0 + stance explicite tant que l'estop est
+        # actif ; à la relâche, retour aux entrées manuelles avec
+        # ré-ancrage du frein (le frein n'a pas été évalué pendant l'estop).
+        src = self.autonomous_source
+        estop_now = bool(src.snapshot().get("estop")) if src is not None else False
+        estop_prev = getattr(self, "_estop_prev", False)
+        self._estop_prev = estop_now
+        if estop_now:
+            self.target_cmd[:] = 0.0
+            self._stand_forced = True
+            return
+        if estop_prev and not estop_now:
+            self._stand_forced = False
+            self.frein_actif_prev = False
+            print("[ESTOP] Relâché — retour aux entrées manuelles (frein ré-ancré).", flush=True)
 
         stop_pressed = (self.pad.get_numbuttons() > BTN_STOP and self.pad.get_button(BTN_STOP)) \
             or self.pad.get_axis(AX_L2) > 0.5
@@ -553,16 +669,9 @@ class LocomotionController:
                 np.clip(-0.5 * e_y - 0.35 * vy_b, -0.15, 0.15),
                 np.clip(-0.8 * e_yaw - 0.25 * d.qvel[5], -0.20, 0.20),
             ]
-        elif (
-            self.escalier_actif
-            and self.gardien_mode == "normal"
-            and not self.gardien_outrepasse
-            and self.target_cmd[0] > self.cap_vx
-        ):
-            self.target_cmd[0] = self.cap_vx
-            if not self.episode_cap_printed:
-                print(f"[GARDIEN] vx plafonné à {self.cap_vx:.2f} m/s (RB pour outrepasser)", flush=True)
-                self.episode_cap_printed = True
+        else:
+            # P6.B : même plafonnement gardien que le chemin autonome (logique partagée).
+            self._apply_guardian_cap()
 
         if frein_actif and time.time() - self.last_frein_status > 5.0:
             ecart = float(np.hypot(self.a_x - d.qpos[0], self.a_y - d.qpos[1]))
@@ -593,6 +702,10 @@ class LocomotionController:
         # manuel natif (manette + frein + gardien), inchangé.
         if not self._autonomous_tick():
             self._manual_input_step()
+
+        # P6.A : snapshot d'état corps (scalaires) à 50 Hz pour le gating de
+        # capture — contacts des deux pieds, attitude, hauteur, gyro.
+        self._snapshot_body_state()
 
         self.cmd[:] = slew_toward(self.cmd, self.target_cmd, RATE, self.control_dt)
 

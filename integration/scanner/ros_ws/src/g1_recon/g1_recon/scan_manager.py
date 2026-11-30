@@ -24,6 +24,7 @@ from std_msgs.msg import Bool, String
 from tf2_msgs.msg import TFMessage
 
 from g1_recon.cmd_vel_adapter import CmdVelMotionAdapter
+from g1_recon.loco_gate import LocoGate  # P6.A : porte d'autorisation de capture
 from g1_recon.scan_coverage import (
     coverage_fraction,
     covered_sectors,
@@ -120,6 +121,17 @@ class ScanManager(Node):
             10,
         )
         self.create_subscription(Bool, "/estop", self._estop_callback, 10)
+        # P6.A : état locomotion RPL (STAND confirmé, appuis, attitude, gyro)
+        # — porte d'autorisation de capture.
+        gating_cfg = self.scan_cfg.get("capture_gating", {})
+        self.loco_gate = LocoGate(gating_cfg)
+        self._last_loco_gate_log = -10.0
+        self.create_subscription(
+            String,
+            gating_cfg.get("loco_topic", "/g1_pipeline/loco_state"),
+            self._loco_state_callback,
+            10,
+        )
 
     @staticmethod
     def _stamp_ns(stamp):
@@ -287,6 +299,15 @@ class ScanManager(Node):
                 best, bestd = s, d
         return best
 
+    def _loco_state_callback(self, message):
+        """P6.A : état locomotion publié par le pont M3 — alimente la porte
+        de capture (horodatage MURAL monotone pour la fraîcheur)."""
+        try:
+            state = json.loads(message.data)
+        except (ValueError, TypeError):
+            return
+        self.loco_gate.feed(state, time.monotonic_ns())
+
     def _wait_for_stable_frames(
         self,
         after_stamp_ns,
@@ -347,9 +368,29 @@ class ScanManager(Node):
                             for sample in selected
                         )
                         if stable_position and stable_yaw:
-                            return selected
+                            # P6.A : la stabilité de pose caméra ne suffit pas —
+                            # la capture exige en plus l'état locomotion confirmé
+                            # (STAND contrôleur, appuis des deux pieds, attitude/
+                            # hauteur/gyro dans les tolérances mesurées M5a) sur
+                            # une fenêtre murale équivalente. Sinon on attend
+                            # (refus de capture, raison journalisée à 1 Hz).
+                            loco_ok, loco_reasons = self.loco_gate.evaluate_recent(
+                                stable_window_ns / 1e9
+                            )
+                            if loco_ok:
+                                return selected
+                            now = time.monotonic()
+                            if now - self._last_loco_gate_log >= 1.0:
+                                self._last_loco_gate_log = now
+                                self.get_logger().info(
+                                    f"capture gated by loco_state: {loco_reasons[:4]}"
+                                )
                 self._condition.wait(0.05)
-        raise TimeoutError("stable image window not available within 20 s")
+        reasons = getattr(self.loco_gate, "last_reasons", [])
+        detail = f" ; gating: {reasons[:4]}" if reasons else ""
+        raise TimeoutError(
+            "stable image window not available within 20 s" + detail
+        )
 
     def _capture_view(
         self,
@@ -541,6 +582,28 @@ class ScanManager(Node):
                     bag_path="",
                     message="another scan is already active",
                 )
+            # P6.B : la protection escaliers (gardien head-cam) est rétablie
+            # dans le chemin autonome mais pas encore validée en simulation
+            # avec escaliers. Tant que ce n'est pas confirmé, toute mission
+            # autonome est refusée si le gardien n'est pas confirmé
+            # opérationnel dans loco_state (fail-safe).
+            safety_cfg = self.scan_cfg.get("safety", {})
+            if safety_cfg.get("block_autonomous_without_stair_guardian", True):
+                gate_ok, reasons = self.loco_gate.evaluate_recent(1.0)
+                guardian = self.loco_gate.latest_field("guardian_active")
+                if guardian is not True:
+                    goal_handle.abort()
+                    return ScanObject.Result(
+                        success=False,
+                        bag_path="",
+                        message=(
+                            "autonomous mission blocked: stair guardian not "
+                            "confirmed (guardian_active missing/false in "
+                            "/g1_pipeline/loco_state ; run the simulator with "
+                            "PAD_HEAD_CAM=1 and a calibrated guardian). "
+                            f"details: {reasons[:3]}"
+                        ),
+                    )
             cancel_event = threading.Event()
             self._active_cancel = cancel_event
         try:

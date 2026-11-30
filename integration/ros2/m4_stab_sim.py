@@ -48,13 +48,35 @@ def resolve_config() -> tuple[str, dict]:
 
 
 def foot_geom_ids(m) -> tuple[list, list]:
-    left, right = [], []
-    for gid in range(m.ngeom):
-        bid = m.geom_bodyid[gid]
-        name = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, bid) or ""
-        if "ankle_roll" in name:
-            (left if name.startswith("left") else right).append(gid)
-    return left, right
+    # P6 : les sphères de contact du pied gauche vivent dans des sous-corps
+    # dummy_lf_1..4 (le pied droit a les siennes en geoms directs) — collecter
+    # le sous-arbre complet de left/right_ankle_roll_link, sinon le pied
+    # gauche n'est jamais mesuré (bug du harnais M5a : ncon_L=0 sur toutes
+    # les lignes des CSV char_rep*).
+    body_names = {
+        b: (mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b) or "")
+        for b in range(m.nbody)
+    }
+    roots = {}
+    for side in ("left", "right"):
+        roots[side] = next(
+            (b for b, n in body_names.items() if n == f"{side}_ankle_roll_link"),
+            None,
+        )
+    out = {}
+    for side, root in roots.items():
+        members = set()
+        if root is not None:
+            members.add(root)
+            changed = True
+            while changed:
+                changed = False
+                for b in range(m.nbody):
+                    if b not in members and m.body_parentid[b] in members:
+                        members.add(b)
+                        changed = True
+        out[side] = [g for g in range(m.ngeom) if m.geom_bodyid[g] in members]
+    return out["left"], out["right"]
 
 
 def contact_forces(m, d, gids) -> tuple[int, float]:

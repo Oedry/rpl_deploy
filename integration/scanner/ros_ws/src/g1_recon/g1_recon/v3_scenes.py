@@ -16,9 +16,10 @@ Ground truth objects carry a "role":
 
 The scan center and bounding radius for trials are in the "target" block.
 """
-from g1_recon.g1_paths import G1_SCANNER_ROOT  # intégration rpl_deploy (M5b)
 
 from __future__ import annotations
+
+from g1_recon.g1_paths import G1_SCANNER_ROOT  # intégration rpl_deploy (M5b)
 
 import xml.etree.ElementTree as ET
 from pathlib import Path

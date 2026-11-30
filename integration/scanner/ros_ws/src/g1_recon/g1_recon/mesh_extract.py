@@ -23,8 +23,9 @@ selection by that distance in the XY plane before the test.
 Determinism: the same source (same sha256) + the same selection parameters
 produce byte-identical extractions; ``selection_id`` carries a params hash.
 """
-from g1_recon.g1_paths import G1_SCANNER_ROOT  # intégration rpl_deploy (M5b)
 from __future__ import annotations
+
+from g1_recon.g1_paths import G1_SCANNER_ROOT  # intégration rpl_deploy (M5b)
 
 import argparse
 import hashlib

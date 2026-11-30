@@ -9,9 +9,10 @@ used ONLY for evaluation.
 MuJoCo has no cone primitive: the ogive is an ellipsoid. This deviation is
 recorded in the ground truth (ogive_semi_axes_m) and in docs/DECISIONS.md.
 """
-from g1_recon.g1_paths import G1_SCANNER_ROOT  # intégration rpl_deploy (M5b)
 
 from __future__ import annotations
+
+from g1_recon.g1_paths import G1_SCANNER_ROOT  # intégration rpl_deploy (M5b)
 
 import copy
 import xml.etree.ElementTree as ET
