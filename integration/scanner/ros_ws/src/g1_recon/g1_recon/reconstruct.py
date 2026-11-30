@@ -885,6 +885,17 @@ def main():
     # the verification truth (recon.yaml's box is the legacy scene only).
     bag_gt = yaml.safe_load(ground_truth_path.read_text())
     verification_gt_path = ground_truth_path
+    # Intégration RPL (M5c) : scan_manager marque scale_verification=
+    # "skip_*" quand la scène active n'a pas de cible GT enregistrée
+    # (terrain RPL, zone cliquée sans objet) — la vérification d'échelle
+    # contre la boîte legacy serait un échec faux. Skip explicite et
+    # journalisé, jamais silencieux.
+    skip_scale = str(bag_gt.get("scale_verification", "")).startswith("skip")
+    if skip_scale:
+        print(
+            "scale_verification=skipped "
+            f"({bag_gt['scale_verification']})"
+        )
     scene_target = None
     if bag_gt.get("scene"):
         scene_target = next(
@@ -906,7 +917,8 @@ def main():
         verification_gt_path = ground_truth_path.with_suffix(".verify.yaml")
         verification_gt_path.write_text(yaml.safe_dump(bag_gt, sort_keys=False))
         print("scale_truth=scene_target")
-    if not verify_scale(mesh, verification_gt_path, threshold_mm):
+    if not skip_scale and not verify_scale(mesh, verification_gt_path,
+                                           threshold_mm):
         raise SystemExit(1)
 
 

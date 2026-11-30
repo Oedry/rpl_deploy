@@ -829,6 +829,19 @@ class ScanManager(Node):
         }
         if scene_gt:
             ground_truth["scene"] = scene_gt
+        # Intégration RPL (M5c) : sans cible enregistrée dans la scène
+        # active (terrain RPL : l'opérateur clique une zone, aucun objet
+        # GT), la vérification d'échelle comparerait le maillage à la
+        # boîte legacy de recon.yaml — échec systématique et faux
+        # (mesuré mission E2E n°13 : 51 mm mesuré vs 200 mm attendu sur
+        # du sol). On marque explicitement la vérification comme
+        # indisponible ; reconstruct.py l'honore et sort en succès.
+        if not scene_gt or not any(
+            o.get("role") == "target" for o in scene_gt.get("objects", {}).values()
+        ):
+            ground_truth["scale_verification"] = (
+                "skip_no_registered_target_in_scene"
+            )
         (bag / "ground_truth.yaml").write_text(
             yaml.safe_dump(ground_truth, sort_keys=False)
         )

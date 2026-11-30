@@ -61,10 +61,17 @@ _TRANSITIONS: dict[str, tuple[str, ...]] = {
     MAPPING: (PLANNING, ERROR, SAFE_STOP, CANCELING),
     PLANNING: (NAVIGATING, COMPLETED, ERROR, SAFE_STOP, CANCELING),
     # PLANNING -> COMPLETED : route vide (déjà en couverture) validée direct.
-    NAVIGATING: (STOPPING, STABILIZING, PLANNING, ERROR, SAFE_STOP, CANCELING),
-    STOPPING: (STABILIZING, NAVIGATING, ERROR, SAFE_STOP, CANCELING),
-    STABILIZING: (CAPTURING, NAVIGATING, ERROR, SAFE_STOP, CANCELING),
-    # STABILIZING -> NAVIGATING : vue sautée (timeout stabilisation).
+    NAVIGATING: (STOPPING, STABILIZING, PLANNING, INTEGRATING, ERROR,
+                 SAFE_STOP, CANCELING),
+    STOPPING: (STABILIZING, NAVIGATING, INTEGRATING, ERROR, SAFE_STOP,
+               CANCELING),
+    STABILIZING: (CAPTURING, INTEGRATING, NAVIGATING, ERROR, SAFE_STOP,
+                  CANCELING),
+    # -> INTEGRATING depuis NAVIGATING/STOPPING/STABILIZING : le résultat
+    # de l'action scan peut arriver pendant ces phases quand le critère
+    # de complétion (11/12 secteurs) est atteint entre deux événements de
+    # feedback (course mesurée mission E2E n°12 : STABILIZING ->
+    # INTEGRATING à 11/12). Le résultat d'action fait autorité.
     CAPTURING: (PLANNING, INTEGRATING, ERROR, SAFE_STOP, CANCELING),
     # CAPTURING -> PLANNING : vue suivante ; -> INTEGRATING : dernière vue.
     INTEGRATING: (QUALITY_CHECK, ERROR, SAFE_STOP, CANCELING),
