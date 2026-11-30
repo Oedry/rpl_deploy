@@ -64,7 +64,8 @@ def main() -> int:
     node = Node("m3_verify")
 
     got = {"clock": [], "js": [], "tf": [], "imu": [],
-           "rgb": [], "depth": [], "ci_c": [], "ci_d": []}
+           "rgb": [], "depth": [], "ci_c": [], "ci_d": [],
+           "depth_native": [], "ci_d_native": []}
     node.create_subscription(Clock, "/clock",
                              lambda m: got["clock"].append(m.clock.sec + m.clock.nanosec * 1e-9), 50)
     node.create_subscription(JointState, "/joint_states",
@@ -77,10 +78,14 @@ def main() -> int:
                              lambda m: got["rgb"].append(m), 5)
     node.create_subscription(Image, "/camera/depth/image_rect_raw",
                              lambda m: got["depth"].append(m), 5)
+    node.create_subscription(Image, "/camera/depth/image_rect_raw_native",
+                             lambda m: got["depth_native"].append(m), 5)
     node.create_subscription(CameraInfo, "/camera/color/camera_info",
                              lambda m: got["ci_c"].append(m), 5)
     node.create_subscription(CameraInfo, "/camera/depth/camera_info",
                              lambda m: got["ci_d"].append(m), 5)
+    node.create_subscription(CameraInfo, "/camera/depth/camera_info_native",
+                             lambda m: got["ci_d_native"].append(m), 5)
 
     import time as t
 
@@ -127,8 +132,8 @@ def main() -> int:
     pairs = {(t.header.frame_id, t.child_frame_id) for t in tf_all}
     expected = {("map", "pelvis"), ("pelvis", "torso_link"),
                 ("pelvis", "d435_link"), ("torso_link", "imu_link"),
-                ("d435_link", "camera_color_optical_frame"),
-                ("d435_link", "camera_depth_optical_frame")}
+                ("map", "camera_color_optical_frame"),
+                ("map", "camera_depth_optical_frame")}
     missing = expected - pairs
     check("tf: chaîne complète", not missing, f"manquants={missing or 'aucun'}")
     pelvis = [t for t in tf_all if t.header.frame_id == "map"
@@ -190,6 +195,9 @@ def main() -> int:
         check("rgb: encoding rgb8", img.encoding == "rgb8", img.encoding)
 
     # 6. Depth + reprojection géométrique
+    # M5b : /camera/depth/image_rect_raw est la depth ALIGNÉE au repère
+    # couleur (720x1280, intrinsics couleur). La depth native 848x480 reste
+    # disponible sur /camera/depth/image_rect_raw_native (diagnostic).
     dep = got["depth"]
     check("depth: messages reçus", len(dep) >= 2, f"{len(dep)} msg")
     if dep:
@@ -197,44 +205,63 @@ def main() -> int:
         z = np.frombuffer(bytes(img.data), dtype=np.float32).reshape(
             img.height, img.width)
         valid = z > 0
-        check("depth: taille 848x480", (img.height, img.width) == (480, 848),
+        check("depth: taille alignée 1280x720", (img.height, img.width) == (720, 1280),
               f"{img.width}x{img.height}")
         check("depth: encoding 32FC1", img.encoding == "32FC1", img.encoding)
         check("depth: retours valides", valid.mean() > 0.5,
               f"{valid.mean()*100:.0f}% pixels valides")
-        # reprojection dans map : pixels bas de l'image = sol proche
-        # chaîne TF : utiliser la dernière TF reçue (banc statique)
-        T = {t.child_frame_id: t for t in tf_all
-             if t.header.frame_id == "map"} or {}
-        # recompute chain from mujoco directement (banc cloué)
-        fy = (img.height / 2.0) / math.tan(math.radians(m.cam_fovy[cam_depth]) / 2.0)
-        fx = fy
-        cx, cy = img.width / 2.0, img.height / 2.0
-        Rwc = d.cam_xmat[cam_depth].reshape(3, 3)
-        pc = d.cam_xpos[cam_depth]
-        # pixels centraux-bas (sol devant)
-        vs, us = np.mgrid[int(img.height*0.7):img.height:20,
-                          int(img.width*0.4):int(img.width*0.6):20]
-        zz = z[vs, us]
-        ok = zz > 0
-        if ok.sum() >= 5:
-            # reprojeter avec la MÊME convention que le raycast : dirs
-            # caméra MJCF (dx, dy, -1) unitaires, point = zz·dir (zz = z-depth)
-            dx = (us[ok] - cx) / fx
-            dy = -(vs[ok] - cy) / fy
-            pts_cam = zz[ok][:, None] * np.stack(
-                [dx, dy, -np.ones_like(dx)], axis=-1)
-            pts_map = pts_cam @ Rwc.T + pc
-            check("depth: reprojection sol → z_map ≈ 0 (±3 cm)",
-                  np.abs(pts_map[:, 2]).mean() < 0.03,
-                  f"z_map moyen={np.abs(pts_map[:, 2]).mean()*100:.1f} cm, "
-                  f"max={np.abs(pts_map[:, 2]).max()*100:.1f} cm")
+        check("depth: frame optique couleur (alignée)",
+              img.header.frame_id == "camera_color_optical_frame",
+              img.header.frame_id)
+        # depth native : taille d'origine du rig
+        nat = got.get("depth_native", [])
+        check("depth native: reçue (848x480)", len(nat) >= 1 and
+              (nat[-1].height, nat[-1].width) == (480, 848),
+              f"{len(nat)} msg, {nat[-1].width}x{nat[-1].height}" if nat else "0 msg")
+        # reprojection END-TO-END via la TF PUBLIÉE map->camera_color_optical_
+        # frame (valide la convention optique complète) : pixels bas de
+        # l'image alignée = sol proche -> z_map ≈ 0
+        tfc = [t for t in tf_all if t.header.frame_id == "map"
+               and t.child_frame_id == "camera_color_optical_frame"]
+        if tfc:
+            tr = tfc[-1].transform
+            q = tr.rotation
+            from m3_bridge import relative_transform as _rt  # noqa: F401
+            R = np.array([
+                [1 - 2 * (q.y**2 + q.z**2), 2 * (q.x * q.y - q.z * q.w),
+                 2 * (q.x * q.z + q.y * q.w)],
+                [2 * (q.x * q.y + q.z * q.w), 1 - 2 * (q.x**2 + q.z**2),
+                 2 * (q.y * q.z - q.x * q.w)],
+                [2 * (q.x * q.z - q.y * q.w), 2 * (q.y * q.z + q.x * q.w),
+                 1 - 2 * (q.x**2 + q.y**2)],
+            ])
+            tvec = np.array([tr.translation.x, tr.translation.y, tr.translation.z])
+            fy = (img.height / 2.0) / math.tan(math.radians(m.cam_fovy[cam_color]) / 2.0)
+            fx = fy
+            cx, cy = img.width / 2.0, img.height / 2.0
+            vs, us = np.mgrid[int(img.height*0.7):img.height:20,
+                              int(img.width*0.4):int(img.width*0.6):20]
+            zz = z[vs, us]
+            ok = zz > 0
+            if ok.sum() >= 5:
+                # convention optique ROS : x droite, y bas, z avant
+                pts_opt = zz[ok][:, None] * np.stack(
+                    [(us[ok] - cx) / fx, (vs[ok] - cy) / fy,
+                     np.ones_like(zz[ok])], axis=-1)
+                pts_map = pts_opt @ R.T + tvec
+                check("depth: reprojection sol via TF publiée → z_map ≈ 0 (±3 cm)",
+                      np.abs(pts_map[:, 2]).mean() < 0.03,
+                      f"z_map moyen={np.abs(pts_map[:, 2]).mean()*100:.1f} cm, "
+                      f"max={np.abs(pts_map[:, 2]).max()*100:.1f} cm")
+            else:
+                check("depth: reprojection", False, f"pixel sol valides={int(ok.sum())}")
         else:
-            check("depth: reprojection", False, f"pixel sol valides={int(ok.sum())}")
+            check("depth: reprojection (TF map->cam absente)", False, "aucune TF")
 
-    # 7. CameraInfo
+    # 7. CameraInfo — depth alignée = intrinsics couleur ; native = depth
     for label, infos, cam_id in (("color", got["ci_c"], cam_color),
-                                 ("depth", got["ci_d"], cam_depth)):
+                                 ("depth alignée", got["ci_d"], cam_color),
+                                 ("depth native", got["ci_d_native"], cam_depth)):
         check(f"caminfo {label}: reçus", len(infos) >= 1, f"{len(infos)}")
         if infos:
             ci = infos[-1]

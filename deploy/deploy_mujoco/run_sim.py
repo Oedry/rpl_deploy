@@ -240,6 +240,20 @@ def main() -> None:
             from m3_bridge import M3RosBridge
 
             ros_bridge = M3RosBridge(m, d, xml_path)
+            # M5b : état locomotion publié sur /g1_pipeline/loco_state.
+            # Callable lu par le thread ROS du pont (copies de scalaires,
+            # jamais MjData ; aucun coût dans la boucle 500 Hz).
+            if loco is not None:
+                def _loco_state(cb=cmd_bridge, lc=loco):
+                    auto = cb.debug_state() if cb is not None else {}
+                    return {
+                        "stand_command": float(lc.rpl_lane.stand_command),
+                        "stand_forced": bool(lc._stand_forced),
+                        "cmd": [float(v) for v in lc.cmd],
+                        "auto_mode": auto.get("mode", "manual"),
+                        "watchdog": auto.get("watchdog", "-"),
+                    }
+                ros_bridge.set_loco_provider(_loco_state)
             print("[SCRIPT] Pont ROS 2 M3 activé (PAD_ROS2_BRIDGE=1).", flush=True)
         except Exception as exc:
             ros_bridge = None

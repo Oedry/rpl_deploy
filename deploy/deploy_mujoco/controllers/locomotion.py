@@ -127,6 +127,13 @@ class LocomotionController:
         self._auto_stand_pending_since = None
         self._auto_stand_forced_logged = False
         self._stand_forced = False
+        # M5a : transition WALK->STAND explicite et réversible (chemin autonome
+        # uniquement). cmd nulle soutenue auto_stand_ticks ticks (50 Hz) -> stance ;
+        # toute cmd non nulle -> WALK immédiat. Hystérésis temporelle, configurable ;
+        # le chemin watchdog reste le filet de sécurité (temps mural).
+        self.auto_stand_eps = 1e-3
+        self.auto_stand_ticks = 40         # provisional : 0.8 s à 50 Hz, à caractériser
+        self._auto_zero_ticks = 0
 
         # Initialisation Manette
         pygame.init()
@@ -413,6 +420,7 @@ class LocomotionController:
         mailbox thread-safe, consommées par ce thread (jamais d'écriture ROS directe)."""
         self.autonomous_source = source
         self.auto_stand_settle_s = float(getattr(source, "stand_settle_s", 1.0))
+        self.auto_stand_ticks = int(getattr(source, "auto_stand_ticks", self.auto_stand_ticks))
 
     def _autonomous_tick(self) -> bool:
         """Arbitrage manuel/autonome, évalué à chaque tick 50 Hz.
@@ -453,6 +461,20 @@ class LocomotionController:
             self._stand_forced = False
             # vy non supporté par rpl_lane.step (forcé 0) : déjà rejeté par le pont.
             self.target_cmd[:] = [snap["vx"], 0.0, snap["wz"]]
+            # M5a : transition WALK->STAND explicite et réversible — consigne
+            # nulle soutenue -> stance (rpl_lane stand=0) après hystérésis
+            # temporelle ; cmd non nulle -> WALK immédiat (latch one-way
+            # historique contourné sur ce chemin, cf. §3.3 mission M5a).
+            if float(np.max(np.abs(self.target_cmd))) < self.auto_stand_eps:
+                self._auto_zero_ticks += 1
+                if self._auto_zero_ticks >= self.auto_stand_ticks:
+                    self._stand_forced = True
+                    if not self._auto_stand_forced_logged:
+                        print("[ARBITRE] Consigne nulle soutenue -> STAND explicite.", flush=True)
+                        self._auto_stand_forced_logged = True
+            else:
+                self._auto_zero_ticks = 0
+                self._stand_forced = False
         return True
 
     def _manual_input_step(self) -> None:

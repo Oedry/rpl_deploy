@@ -1,0 +1,27 @@
+{
+  "config": "/workspace/deploy/deploy_mujoco/configs/rpl_lane.yaml",
+  "scene": "rpl_terrain_29dof.xml",
+  "duration_s": 16.0,
+  "t_fall_s": "none",
+  "z_min": 0.711,
+  "x_end": 1.0932,
+  "y_end": 0.3808,
+  "wall_s": 4.9,
+  "rtf": 3.249,
+  "cmd_bridge": {
+    "mode": "autonomous",
+    "watchdog": "ok",
+    "last_cmd": {
+      "vx": 0.2,
+      "wz": 0.0
+    },
+    "counters": {
+      "received": 600,
+      "accepted": 600,
+      "rejected_lateral": 0,
+      "watchdog_segments": 0,
+      "mode_changes": 0
+    },
+    "source": "m5a_scripted"
+  }
+}

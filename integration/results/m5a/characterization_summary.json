@@ -1,0 +1,211 @@
+{
+  "n_reps": 5,
+  "any_fall": false,
+  "z_min_all": 0.711,
+  "per_experiment": {
+    "E1a fwd0.15": {
+      "ratio_vx": {
+        "mean": 0.737,
+        "std": 0.0,
+        "min": 0.737,
+        "max": 0.737
+      },
+      "ramp_s": {
+        "mean": 1.5,
+        "std": 0.0,
+        "min": 1.5,
+        "max": 1.5
+      }
+    },
+    "E2a stop-latch": {
+      "drift_m": {
+        "mean": 0.0966,
+        "std": 0.0,
+        "min": 0.0966,
+        "max": 0.0966
+      },
+      "settle_s": {
+        "mean": 0.3,
+        "std": 0.0,
+        "min": 0.3,
+        "max": 0.3
+      }
+    },
+    "E1b fwd0.3": {
+      "ratio_vx": {
+        "mean": 0.828,
+        "std": 0.0,
+        "min": 0.828,
+        "max": 0.828
+      },
+      "ramp_s": {
+        "mean": 1.1,
+        "std": 0.0,
+        "min": 1.1,
+        "max": 1.1
+      }
+    },
+    "E2b stop-latch": {
+      "drift_m": {
+        "mean": 0.1658,
+        "std": 0.0,
+        "min": 0.1658,
+        "max": 0.1658
+      },
+      "settle_s": {
+        "mean": 1.088,
+        "std": 0.011,
+        "min": 1.08,
+        "max": 1.1
+      }
+    },
+    "E1c fwd0.5": {
+      "ratio_vx": {
+        "mean": 0.851,
+        "std": 0.0,
+        "min": 0.851,
+        "max": 0.851
+      }
+    },
+    "E2c stop-latch": {
+      "drift_m": {
+        "mean": 0.2313,
+        "std": 0.0001,
+        "min": 0.2313,
+        "max": 0.2314
+      },
+      "settle_s": {
+        "mean": 0.94,
+        "std": 0.0,
+        "min": 0.94,
+        "max": 0.94
+      }
+    },
+    "E3 back0.15": {
+      "ratio_vx": {
+        "mean": 0.917,
+        "std": 0.0,
+        "min": 0.917,
+        "max": 0.917
+      }
+    },
+    "E2d stop-latch": {
+      "drift_m": {
+        "mean": 0.0844,
+        "std": 0.0,
+        "min": 0.0843,
+        "max": 0.0844
+      },
+      "settle_s": {
+        "mean": 0.76,
+        "std": 0.0,
+        "min": 0.76,
+        "max": 0.76
+      }
+    },
+    "E4a rot+0.4": {
+      "ratio_wz": {
+        "mean": 1.002,
+        "std": 0.0,
+        "min": 1.002,
+        "max": 1.002
+      }
+    },
+    "E4b rot-0.4": {
+      "ratio_wz": {
+        "mean": 0.984,
+        "std": 0.0,
+        "min": 0.984,
+        "max": 0.984
+      }
+    },
+    "E5 arc": {
+      "ratio_vx": {
+        "mean": 0.698,
+        "std": 0.0,
+        "min": 0.698,
+        "max": 0.698
+      },
+      "ratio_wz": {
+        "mean": 0.981,
+        "std": 0.0,
+        "min": 0.981,
+        "max": 0.981
+      }
+    },
+    "E2e stop-latch": {
+      "drift_m": {
+        "mean": 0.1102,
+        "std": 0.0,
+        "min": 0.1102,
+        "max": 0.1102
+      },
+      "settle_s": {
+        "mean": 0.36,
+        "std": 0.0,
+        "min": 0.36,
+        "max": 0.36
+      }
+    },
+    "E6 watchdog-stand": {
+      "drift_m": {
+        "mean": 0.0009,
+        "std": 0.0,
+        "min": 0.0009,
+        "max": 0.0009
+      },
+      "settle_s": {
+        "mean": 0.0,
+        "std": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "stand_forced_ok": "5/5"
+    },
+    "E6b resume": {
+      "ratio_vx": {
+        "mean": 0.738,
+        "std": 0.0,
+        "min": 0.738,
+        "max": 0.738
+      }
+    },
+    "E6c watchdog-stand2": {
+      "drift_m": {
+        "mean": 0.0842,
+        "std": 0.0079,
+        "min": 0.0791,
+        "max": 0.0973
+      },
+      "settle_s": {
+        "mean": 0.6,
+        "std": 0.0,
+        "min": 0.6,
+        "max": 0.6
+      },
+      "stand_forced_ok": "5/5"
+    },
+    "E7 endurance0.2": {
+      "ratio_vx": {
+        "mean": 0.735,
+        "std": 0.0,
+        "min": 0.735,
+        "max": 0.735
+      }
+    },
+    "E7 stop-latch": {
+      "drift_m": {
+        "mean": 0.1146,
+        "std": 0.0,
+        "min": 0.1146,
+        "max": 0.1146
+      },
+      "settle_s": {
+        "mean": 0.44,
+        "std": 0.0,
+        "min": 0.44,
+        "max": 0.44
+      }
+    }
+  }
+}

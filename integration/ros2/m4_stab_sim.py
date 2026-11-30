@@ -69,6 +69,32 @@ def contact_forces(m, d, gids) -> tuple[int, float]:
     return n, fsum
 
 
+def parse_push(spec: str) -> dict:
+    """M4_PUSH="t:dur:fx:fy:fz" (N, temps sim)."""
+    t, dur, fx, fy, fz = (float(v) for v in spec.split(":"))
+    return {"t": t, "dur": dur, "f": (fx, fy, fz)}
+
+
+def load_model_with_obstacle(xml_path: str, box_spec: str):
+    """M4_OBSTACLE_BOX="x,y,z,hx,hy,hz" (m) : insère une boîte statique et
+    charge le modèle (fichier temporaire à côté du XML d'origine, assets OK)."""
+    import tempfile
+    x, y, z, hx, hy, hz = (float(v) for v in box_spec.split(","))
+    xml = open(xml_path).read()
+    box = (f'<body name="m5a_obstacle_box" pos="{x} {y} {z}">'
+           f'<geom type="box" size="{hx} {hy} {hz}" '
+           f'rgba="0.8 0.3 0.2 0.5" friction="1 0.005 0.0001"/></body>')
+    xml = xml.replace("</worldbody>", box + "\n</worldbody>", 1)
+    tmp = os.path.join(os.path.dirname(xml_path),
+                       f"_m5a_obstacle_{os.getpid()}.xml")
+    with open(tmp, "w") as f:
+        f.write(xml)
+    try:
+        return mujoco.MjModel.from_xml_path(tmp)
+    finally:
+        os.unlink(tmp)
+
+
 def run_sim(duration: float = 30.0, csv_path: str = "", realtime: bool = False,
             live: dict | None = None) -> dict:
     """Boucle M4 complète. Retourne un summary (avec rows si csv_path="").
@@ -87,9 +113,14 @@ def run_sim(duration: float = 30.0, csv_path: str = "", realtime: bool = False,
     clip_torque = bool(config.get("clip_torque_to_cmd_range", False))
     assert config.get("format") == "rpl", "harnais M4 : format rpl uniquement"
 
-    m = mujoco.MjModel.from_xml_path(xml_path)
+    m = (load_model_with_obstacle(xml_path, os.environ["M4_OBSTACLE_BOX"])
+         if os.environ.get("M4_OBSTACLE_BOX") else
+         mujoco.MjModel.from_xml_path(xml_path))
     d = mujoco.MjData(m)
     m.opt.timestep = simulation_dt
+
+    push = parse_push(os.environ["M4_PUSH"]) if os.environ.get("M4_PUSH") else None
+    push_body = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "pelvis")
 
     from rpl_lane import BODY_JOINT_NAMES, STAND
     if np.allclose(default_angles, 0.0):
@@ -97,8 +128,18 @@ def run_sim(duration: float = 30.0, csv_path: str = "", realtime: bool = False,
     mapping = build_rpl_actuator_mapping(m, BODY_JOINT_NAMES)
 
     # M4.1 : source autonome optionnelle, attachée comme en production.
+    # M5a : M4_SCHEDULE=<fichier.json> remplace le pont ROS par une source
+    # scriptée (mêmes protocole et chemin contrôleur, temps simulé).
     cmd_bridge = None
-    if os.environ.get("PAD_CMD_BRIDGE", "0") == "1":
+    schedule_path = os.environ.get("M4_SCHEDULE", "")
+    if schedule_path:
+        from m5a_scripted_source import ScriptedSource
+        with open(schedule_path) as f:
+            import json as _json
+            cmd_bridge = ScriptedSource(_json.load(f),
+                                        control_dt=simulation_dt * decim)
+        print(f"[M5a] source scriptée : {schedule_path}", flush=True)
+    elif os.environ.get("PAD_CMD_BRIDGE", "0") == "1":
         from m4_cmd_bridge import M4CmdBridge
         cmd_bridge = M4CmdBridge(config_path=os.environ.get("M4_CMD_CFG", ""))
 
@@ -127,6 +168,11 @@ def run_sim(duration: float = 30.0, csv_path: str = "", realtime: bool = False,
         return roll, pitch, yaw
 
     for step_i in range(nsteps):
+        # M5a : poussée externe (perturbation) sur le bassin
+        if push is not None:
+            tsim = (step_i + 1) * simulation_dt
+            active = push["t"] <= tsim < push["t"] + push["dur"]
+            d.xfrc_applied[push_body, :3] = push["f"] if active else 0.0
         tau = pd_control(arbiter.body_target, d.qpos[mapping.qpos_adr], kps,
                          np.zeros_like(kds), d.qvel[mapping.dof_adr], kds)
         if clip_torque:

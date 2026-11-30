@@ -313,6 +313,20 @@ class M3RosBridge:
             CameraInfo, "/camera/color/camera_info", 5)
         self._pub_depth_info = n.create_publisher(
             CameraInfo, "/camera/depth/camera_info", 5)
+        # M5b : depth NATIVE (repère depth, intrinsics depth) pour diagnostic —
+        # /camera/depth/image_rect_raw est la depth ALIGNÉE au repère couleur
+        # (équivalent align_depth_to_color du driver RealSense), le contrat
+        # attendu par la reconstruction (intrinsics couleur + pose couleur).
+        self._pub_native_depth = None
+        self._pub_native_depth_info = None
+        if self._cfg.get("camera", {}).get("publish_native_depth", True):
+            self._pub_native_depth = n.create_publisher(
+                Image, "/camera/depth/image_rect_raw_native", 5)
+            self._pub_native_depth_info = n.create_publisher(
+                CameraInfo, "/camera/depth/camera_info_native", 5)
+        from std_msgs.msg import String
+        self._pub_loco = n.create_publisher(String, "/g1_pipeline/loco_state", 5)
+        self._loco_provider = None  # câblé par run_sim (état contrôleur)
         self._pub_lidar = (
             n.create_publisher(PointCloud2, "/livox/lidar", 5)
             if self._lidar_enabled else None
@@ -444,6 +458,9 @@ class M3RosBridge:
             self._pub_js.publish(js_msg)
             self._tf_bc.sendTransform(tf_msgs)
             self._pub_imu.publish(imu_msg)
+            loco_json = self._make_loco_state()
+            if loco_json is not None:
+                self._pub_loco.publish(loco_json)
             pub_count += 1
             now = wall_time.time()
             if now - pub_t0 >= 5.0:
@@ -501,17 +518,20 @@ class M3RosBridge:
             s["site_xpos"][self._imu_site_id],
             _mat9_to_quat_wxyz(s["site_xmat"][self._imu_site_id]))
         msgs.append(self._tf_transform(t, "torso_link", "imu_link", p_rel, q_rel))
-        # repères optiques : rotation fixe par convention + pose caméra réelle
+        # repères optiques : CONTRAT SCANNER (production, hérité du backend
+        # historique g1_scan) — pose COMPLÈTE dans map (translation map-frame,
+        # convention optique ROS). Le scanner (scan_manager, reconstruct,
+        # operator_ui) lit le transform dont child == camera_color_optical_
+        # frame et interprète sa translation comme les coordonnées map de la
+        # caméra. d435_link reste publié (pelvis→d435_link) pour l'introspection.
         for cam_id, frame in (
             (self._cam_color_id, "camera_color_optical_frame"),
             (self._cam_depth_id, "camera_depth_optical_frame"),
         ):
             q_opt = quat_mul(
                 _mat9_to_quat_wxyz(s["cam_xmat"][cam_id]), OPT_FROM_MJ_WXYZ)
-            p_rel, q_rel = relative_transform(
-                s["xpos"][bd], s["xquat"][bd],
-                s["cam_xpos"][cam_id], q_opt)
-            msgs.append(self._tf_transform(t, "d435_link", frame, p_rel, q_rel))
+            msgs.append(self._tf_transform(t, "map", frame,
+                                           s["cam_xpos"][cam_id], q_opt))
         return msgs
 
     def _make_imu(self, t: float):
@@ -547,7 +567,7 @@ class M3RosBridge:
             t0 = wall_time.time()
             depth = self._render_depth(dcopy)
             self._stats["depth_ms"] = 1e3 * (wall_time.time() - t0)
-            self._publish_images(rgb, depth, stamp)
+            self._publish_images(rgb, depth, stamp, dcopy)
             self._stats["n_frames_pub"] += 1
             now = wall_time.time()
             dtw = now - self._stats["t_start"]
@@ -581,7 +601,51 @@ class M3RosBridge:
         depth[depth > self._depth_max] = 0.0
         return depth.astype(np.float32)
 
-    def _publish_images(self, rgb, depth, stamp: float) -> None:
+    # --------------------------------------- alignement depth -> couleur (M5b)
+    def _intrinsics(self, cam_id: int) -> tuple[float, float, float, float]:
+        w, h = (int(v) for v in self._model.cam_resolution[cam_id])
+        f = (h / 2.0) / math.tan(math.radians(
+            float(self._model.cam_fovy[cam_id])) / 2.0)
+        return f, f, w / 2.0, h / 2.0
+
+    def _align_depth_to_color(self, depth: np.ndarray, data: mujoco.MjData) -> np.ndarray:
+        """Reprojette la depth native (repère depth) dans le repère optique
+        couleur (intrinsics couleur) via l'extrinsèque RGB-depth du modèle.
+        Équivalent align_depth_to_color du driver RealSense. Le splat garde la
+        profondeur minimale (z-buffer). Retour : 1280x720 float32 (0 = invalide).
+        """
+        fx_d, fy_d, cx_d, cy_d = self._intrinsics(self._cam_depth_id)
+        fx_c, fy_c, cx_c, cy_c = self._intrinsics(self._cam_color_id)
+        w_c, h_c = self._rgb_wh
+        # T_color<-depth : pose du repère optique depth dans le repère optique
+        # couleur (deux repères optiques ROS, quaternions wxyz)
+        q_d = quat_mul(_mat9_to_quat_wxyz(data.cam_xmat[self._cam_depth_id]),
+                       OPT_FROM_MJ_WXYZ)
+        q_c = quat_mul(_mat9_to_quat_wxyz(data.cam_xmat[self._cam_color_id]),
+                       OPT_FROM_MJ_WXYZ)
+        t_cd, q_cd = relative_transform(
+            data.cam_xpos[self._cam_color_id], q_c,
+            data.cam_xpos[self._cam_depth_id], q_d)
+        h_d, w_d = depth.shape
+        us, vs = np.meshgrid(np.arange(w_d), np.arange(h_d))
+        valid = depth > 0.0
+        z = depth[valid]
+        u, v = us[valid], vs[valid]
+        # points 3D dans le repère optique depth, puis dans le repère couleur
+        p = np.stack([(u - cx_d) / fx_d * z, (v - cy_d) / fy_d * z, z], axis=-1)
+        pc = quat_rotate(q_cd, p) + t_cd
+        front = pc[:, 2] > 1e-6
+        pc = pc[front]
+        uc = np.rint(fx_c * pc[:, 0] / pc[:, 2] + cx_c).astype(np.int64)
+        vc = np.rint(fy_c * pc[:, 1] / pc[:, 2] + cy_c).astype(np.int64)
+        inb = (uc >= 0) & (uc < w_c) & (vc >= 0) & (vc < h_c)
+        aligned = np.zeros((h_c, w_c), dtype=np.float32)
+        # profondeur stockée = z le long de l'axe optique COULEUR (convention
+        # z-depth du flux aligné RealSense), splat z-buffer (min)
+        np.minimum.at(aligned, (vc[inb], uc[inb]), pc[inb, 2].astype(np.float32))
+        return aligned
+
+    def _publish_images(self, rgb, depth, stamp: float, data: mujoco.MjData) -> None:
         from sensor_msgs.msg import Image
 
         self._pub_color.publish(Image(
@@ -594,16 +658,31 @@ class M3RosBridge:
             self._rgb_wh[0], self._rgb_wh[1],
             float(self._model.cam_fovy[self._cam_color_id]),
             "camera_color_optical_frame", stamp))
+        # depth ALIGNÉE au repère couleur (contrat scanner : intrinsics
+        # couleur, frame optique couleur, stamps synchronisés) — M5b.
+        aligned = self._align_depth_to_color(depth, data)
         self._pub_depth.publish(Image(
-            header=_header(stamp, "camera_depth_optical_frame"),
-            height=self._depth_wh[1], width=self._depth_wh[0],
-            encoding="32FC1", is_bigendian=0, step=self._depth_wh[0] * 4,
-            data=depth.tobytes(),
+            header=_header(stamp, "camera_color_optical_frame"),
+            height=self._rgb_wh[1], width=self._rgb_wh[0],
+            encoding="32FC1", is_bigendian=0, step=self._rgb_wh[0] * 4,
+            data=aligned.tobytes(),
         ))
         self._pub_depth_info.publish(_camera_info(
-            self._depth_wh[0], self._depth_wh[1],
-            float(self._model.cam_fovy[self._cam_depth_id]),
-            "camera_depth_optical_frame", stamp))
+            self._rgb_wh[0], self._rgb_wh[1],
+            float(self._model.cam_fovy[self._cam_color_id]),
+            "camera_color_optical_frame", stamp))
+        # depth native (diagnostic : repère + intrinsics depth réels du rig)
+        if self._pub_native_depth is not None:
+            self._pub_native_depth.publish(Image(
+                header=_header(stamp, "camera_depth_optical_frame"),
+                height=self._depth_wh[1], width=self._depth_wh[0],
+                encoding="32FC1", is_bigendian=0, step=self._depth_wh[0] * 4,
+                data=depth.tobytes(),
+            ))
+            self._pub_native_depth_info.publish(_camera_info(
+                self._depth_wh[0], self._depth_wh[1],
+                float(self._model.cam_fovy[self._cam_depth_id]),
+                "camera_depth_optical_frame", stamp))
 
     def _publish_lidar(self, t: float) -> None:
         # Diagnostique uniquement : anneau horizontal de rayons depuis le
@@ -644,6 +723,31 @@ class M3RosBridge:
         return pts[hit].astype(np.float32)
 
     # -------------------------------------------------------------- divers
+    def set_loco_provider(self, provider) -> None:
+        """M5b : câble un fournisseur d'état locomotion (callable -> dict ou
+        None), lu par le thread ROS uniquement (jamais dans la boucle 500 Hz).
+        run_sim passe lambda: {"stand": loco.rpl_lane.stand_command,
+        "stand_forced": loco._stand_forced, ...}."""
+        self._loco_provider = provider
+
+    def _make_loco_state(self) -> "str | None":
+        import json as _json
+        if self._loco_provider is None:
+            return None
+        try:
+            state = self._loco_provider()
+        except Exception:
+            return None
+        if not state:
+            return None
+        return _json.dumps({
+            "stand_command": float(state.get("stand_command", 0.0)),
+            "stand_forced": bool(state.get("stand_forced", False)),
+            "cmd": [float(v) for v in state.get("cmd", (0.0, 0.0, 0.0))],
+            "auto_mode": str(state.get("auto_mode", "-")),
+            "watchdog": str(state.get("watchdog", "-")),
+        })
+
     def stats(self) -> dict:
         s = dict(self._stats)
         with self._lock:
