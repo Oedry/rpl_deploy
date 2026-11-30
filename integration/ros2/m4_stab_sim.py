@@ -69,10 +69,13 @@ def contact_forces(m, d, gids) -> tuple[int, float]:
     return n, fsum
 
 
-def main() -> int:
-    duration = float(sys.argv[1]) if len(sys.argv) > 1 else 30.0
-    csv_path = sys.argv[2] if len(sys.argv) > 2 else "m4_stab.csv"
+def run_sim(duration: float = 30.0, csv_path: str = "", realtime: bool = False,
+            live: dict | None = None) -> dict:
+    """Boucle M4 complète. Retourne un summary (avec rows si csv_path="").
 
+    `live` : dict optionnel mis à jour à chaque tick de contrôle (accès
+    concurrent depuis un thread de test) : live["rows"] (liste partagée),
+    live["t"] (temps sim courant)."""
     cfg_path, config = resolve_config()
     policy_path = config["policy_path"].replace("{LEGGED_GYM_ROOT_DIR}", REPO_ROOT)
     xml_path = os.environ.get("M4_SCENE", config["xml_path"].replace("{LEGGED_GYM_ROOT_DIR}", REPO_ROOT))
@@ -120,7 +123,8 @@ def main() -> int:
         qw, qx, qy, qz = d.qpos[3:7]
         roll = np.arctan2(2 * (qw * qx + qy * qz), 1 - 2 * (qx * qx + qy * qy))
         pitch = np.arcsin(np.clip(2 * (qw * qy - qz * qx), -1, 1))
-        return roll, pitch
+        yaw = np.arctan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
+        return roll, pitch, yaw
 
     for step_i in range(nsteps):
         tau = pd_control(arbiter.body_target, d.qpos[mapping.qpos_adr], kps,
@@ -133,6 +137,13 @@ def main() -> int:
 
         mujoco.mj_step(m, d)
 
+        if realtime:
+            # cadence temps réel (tests d'intégration : sim time == wall time)
+            target = t0 + (step_i + 1) * simulation_dt
+            delay = target - time.time()
+            if delay > 0:
+                time.sleep(delay)
+
         if (step_i + 1) % decim == 0:
             counter = step_i + 1
             body_cmd = loco.step(counter)
@@ -142,7 +153,7 @@ def main() -> int:
                 print("[M4] arrêt demandé par la source autonome", flush=True)
                 break
 
-            roll, pitch = quat_rpy()
+            roll, pitch, yaw = quat_rpy()
             nl, fl = contact_forces(m, d, lfoot)
             nr, fr = contact_forces(m, d, rfoot)
             auto = cmd_bridge.debug_state() if cmd_bridge is not None else {}
@@ -150,7 +161,7 @@ def main() -> int:
                 round(float(d.time), 4),
                 round(float(d.qpos[2]), 4),
                 round(float(d.qpos[0]), 4), round(float(d.qpos[1]), 4),
-                round(float(roll), 4), round(float(pitch), 4),
+                round(float(roll), 4), round(float(pitch), 4), round(float(yaw), 4),
                 *[round(float(v), 4) for v in d.qvel[3:6]],
                 round(float(loco.rpl_lane.stand_command), 2),
                 *[round(float(v), 4) for v in loco.target_cmd],
@@ -164,6 +175,9 @@ def main() -> int:
                 round(float(auto.get("last_cmd_age_s", -1.0)), 3),
             ]
             rows.append(row)
+            if live is not None:
+                live["rows"] = rows
+                live["t"] = float(d.time)
 
             if t_fall is None and d.qpos[2] < 0.40:
                 t_fall = float(d.time)
@@ -185,21 +199,32 @@ def main() -> int:
     if cmd_bridge is not None:
         summary["cmd_bridge"] = cmd_bridge.debug_state()
 
-    with open(csv_path, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["t_sim", "pelvis_z", "x", "y", "roll", "pitch", "wx", "wy", "wz",
-                    "stand_cmd", "tgt_vx", "tgt_vy", "tgt_wz", "cmd_vx", "cmd_vy", "cmd_wz",
-                    "act_l2", "jtgt_dev_l2", "ncon_L", "fz_L", "ncon_R", "fz_R", "airborne",
-                    "auto_mode", "watchdog", "cmd_age_s"])
-        w.writerows(rows)
-    with open(csv_path.replace(".csv", "_summary.json"), "w") as f:
-        json.dump(summary, f, indent=2)
-    print("[M4] summary:", json.dumps(summary), flush=True)
+    summary["rows"] = rows
+
+    if csv_path:
+        with open(csv_path, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["t_sim", "pelvis_z", "x", "y", "roll", "pitch", "yaw", "wx", "wy", "wz",
+                        "stand_cmd", "tgt_vx", "tgt_vy", "tgt_wz", "cmd_vx", "cmd_vy", "cmd_wz",
+                        "act_l2", "jtgt_dev_l2", "ncon_L", "fz_L", "ncon_R", "fz_R", "airborne",
+                        "auto_mode", "watchdog", "cmd_age_s"])
+            w.writerows(rows)
+        with open(csv_path.replace(".csv", "_summary.json"), "w") as f:
+            json.dump({k: v for k, v in summary.items() if k != "rows"}, f, indent=2)
+    print("[M4] summary:", json.dumps({k: v for k, v in summary.items() if k != "rows"}), flush=True)
 
     if cmd_bridge is not None:
         cmd_bridge.close()
     loco.close()
-    return 0 if t_fall is None else 2
+    return summary
+
+
+def main() -> int:
+    duration = float(sys.argv[1]) if len(sys.argv) > 1 else 30.0
+    csv_path = sys.argv[2] if len(sys.argv) > 2 else "m4_stab.csv"
+    realtime = os.environ.get("M4_REALTIME", "0") == "1"
+    summary = run_sim(duration, csv_path, realtime)
+    return 0 if summary["t_fall_s"] == "none" else 2
 
 
 if __name__ == "__main__":

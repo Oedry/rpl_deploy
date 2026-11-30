@@ -656,7 +656,10 @@ class M3RosBridge:
         self._thr_cap.join(timeout=2.0)
         if self._renderer is not None:
             self._renderer.close()
-        self._node.destroy_node()
+        try:
+            self._node.destroy_node()
+        except Exception:
+            pass  # contexte rclpy déjà fermé (ex. pont de commande M4 arrêté avant)
         import rclpy
 
         try:

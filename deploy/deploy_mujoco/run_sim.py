@@ -179,6 +179,22 @@ def main() -> None:
     if loco is not None:
         loco.manip_lock = arbiter.lock_arms_for_manip
 
+    # --- M4.1 : pont de commande autonome optionnel (PAD_CMD_BRIDGE=1), OFF par défaut.
+    # Mailbox thread-safe + arbitrage manuel/autonome + watchdog : le callback ROS
+    # n'écrit jamais target_cmd (le thread simulateur consomme un snapshot à 50 Hz).
+    cmd_bridge = None
+    if loco is not None and os.environ.get("PAD_CMD_BRIDGE", "0") == "1":
+        try:
+            sys.path.insert(0, os.path.join(REPO_ROOT, "integration", "ros2"))
+            from m4_cmd_bridge import M4CmdBridge
+
+            cmd_bridge = M4CmdBridge()
+            loco.set_autonomous_source(cmd_bridge)
+            print("[SCRIPT] Pont de commande M4 activé (PAD_CMD_BRIDGE=1).", flush=True)
+        except Exception as exc:
+            cmd_bridge = None
+            print(f"[SCRIPT] Pont de commande M4 NON activé : {exc!r}", flush=True)
+
     fixed_root_qpos = None
     if loco is None:
         _sxy = os.environ.get("PAD_SPAWN_XY", "").strip()
@@ -298,6 +314,10 @@ def main() -> None:
                     time.sleep(time_until_next_step)
     finally:
         print("\n[SCRIPT] Arrêt propre de la simulation...", flush=True)
+        # M4 d'abord : le pont de commande peut avoir initialisé rclpy (le pont M3
+        # doit alors s'arrêter avant la désinitialisation du contexte).
+        if cmd_bridge is not None:
+            cmd_bridge.close()
         if ros_bridge is not None:
             ros_bridge.close()
         if loco is not None:

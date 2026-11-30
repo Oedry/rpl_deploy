@@ -42,6 +42,21 @@ m3_bridge:
     n_rays: 360
     rate: 5.0                # Hz (diagnostique)
 
+# Pont de commande M4 (m4_cmd_bridge.py, PAD_CMD_BRIDGE=1) — mailbox
+# thread-safe + arbitrage manuel/autonome + watchdog temps mural. Le
+# contrôleur RPL reste l'unique exécutant ; vy est REJETÉ (rpl_lane ne
+# supporte pas le latéral, rpl_lane.py vy≡0).
+cmd_bridge:
+  cmd_topic: /cmd_vel                       # [confirmé] locomotion.interface_topic
+  mode_topic: /g1_pipeline/mission_mode     # [confirmé] session.mission_mode_topic
+  status_topic: /g1_pipeline/cmd_status     # JSON (mode, watchdog, compteurs)
+  watchdog_timeout_s: 0.5    # provisional: true — à caractériser (M5a)
+  stand_settle_s: 1.0        # provisional: true — délai avant stance forcée
+  vx_max_m_s: 0.5            # provisional: true — clamp de sécurité, PAS une
+                             # limite physique mesurée (< max_cmd manuel 1.0)
+  wz_max_rad_s: 0.8          # provisional: true
+  vy_eps: 1e-3               # seuil de rejet latéral
+
 
 simulation:
   physics_dt_s: 0.002        # [confirmé] configs/rpl_lane_43dof.yaml:18

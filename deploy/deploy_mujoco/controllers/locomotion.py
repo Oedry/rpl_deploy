@@ -120,6 +120,14 @@ class LocomotionController:
         self.min_cmd_height = float(config.get("min_cmd_height", 0.40))
         self.max_cmd_height = float(config.get("max_cmd_height", 0.80))
 
+        # M4.1 : source autonome optionnelle (pont ROS 2 m4_cmd_bridge). Le contrôleur
+        # RPL reste l'unique exécutant ; la source fournit seulement des consignes vx/wz.
+        self.autonomous_source = None
+        self.auto_stand_settle_s = 1.0     # provisional : délai avant stance forcée (watchdog)
+        self._auto_stand_pending_since = None
+        self._auto_stand_forced_logged = False
+        self._stand_forced = False
+
         # Initialisation Manette
         pygame.init()
         pygame.joystick.init()
@@ -399,13 +407,58 @@ class LocomotionController:
         self.cmd_height = float(np.clip(self.cmd_height + delta, self.min_cmd_height, self.max_cmd_height))
         print(f"[MANIP] hauteur cible = {self.cmd_height:.2f} m", flush=True)
 
-    def step(self, counter: int) -> np.ndarray:
-        """Exécuté à 50 Hz. Retourne le vecteur target_dof_pos (29 DDL)."""
-        d = self.data
+    def set_autonomous_source(self, source) -> None:
+        """M4.1 : attache la source autonome (pont ROS 2). Le contrôleur RPL reste
+        l'unique exécutant ; la source ne fournit que des consignes vx/wz via une
+        mailbox thread-safe, consommées par ce thread (jamais d'écriture ROS directe)."""
+        self.autonomous_source = source
+        self.auto_stand_settle_s = float(getattr(source, "stand_settle_s", 1.0))
 
-        if self.pad.get_numbuttons() > BTN_QUIT and self.pad.get_button(BTN_QUIT):
-            print("[SCRIPT] BTN_QUIT -> arrêt propre", flush=True)
-            self.quit_requested = True
+    def _autonomous_tick(self) -> bool:
+        """Arbitrage manuel/autonome, évalué à chaque tick 50 Hz.
+
+        Retourne True si ce tick est piloté par la source autonome.
+        - Prise de contrôle manuelle : bouton A/L2 (arrêt doux) ou stick hors zone
+          morte -> retour immédiat en mode manuel (déterministe, journalisé).
+        - Watchdog expiré (temps mural monotone) : plus aucune réutilisation de la
+          dernière commande ; cible = 0 puis STANCE forcée (rpl_lane stand=0) après
+          un délai de stabilisation — un simple cmd_vel=0 ne suffit PAS à passer
+          en stance (REPORT_STABILITY_INVESTIGATION.md §2).
+        """
+        src = self.autonomous_source
+        if src is None or src.get_mode() != "autonomous":
+            return False
+        pygame.event.pump()
+        stop_pressed = (self.pad.get_numbuttons() > BTN_STOP and self.pad.get_button(BTN_STOP)) \
+            or self.pad.get_axis(AX_L2) > 0.5
+        manual_input = self._read_pad_to_target()
+        if stop_pressed or float(np.max(np.abs(manual_input))) > 0.12:
+            src.set_mode("manual")
+            self.target_cmd[:] = 0.0
+            print("[ARBITRE] Reprise de contrôle MANUELLE (manette) — mode manual.", flush=True)
+            return False
+        snap = src.snapshot()
+        if snap["watchdog_expired"]:
+            self.target_cmd[:] = 0.0
+            if self._auto_stand_pending_since is None:
+                self._auto_stand_pending_since = time.monotonic()
+                print(f"[ARBITRE] WATCHDOG expiré ({snap['last_cmd_age_s']:.1f} s sans commande) — arrêt autonome.", flush=True)
+            self._stand_forced = (time.monotonic() - self._auto_stand_pending_since) >= self.auto_stand_settle_s
+            if self._stand_forced and not self._auto_stand_forced_logged:
+                print("[ARBITRE] STANCE forcée (arrêt watchdog stabilisé).", flush=True)
+                self._auto_stand_forced_logged = True
+        else:
+            self._auto_stand_pending_since = None
+            self._auto_stand_forced_logged = False
+            self._stand_forced = False
+            # vy non supporté par rpl_lane.step (forcé 0) : déjà rejeté par le pont.
+            self.target_cmd[:] = [snap["vx"], 0.0, snap["wz"]]
+        return True
+
+    def _manual_input_step(self) -> None:
+        """Chemin manuel natif (inchangé) : manette, frein de station, gardien escaliers,
+        verrou manipulation. Écrit self.target_cmd ; le slew est fait par step()."""
+        d = self.data
 
         stop_pressed = (self.pad.get_numbuttons() > BTN_STOP and self.pad.get_button(BTN_STOP)) \
             or self.pad.get_axis(AX_L2) > 0.5
@@ -477,6 +530,20 @@ class LocomotionController:
         if self.manip_lock:
             self.target_cmd[:] = 0.0
 
+    def step(self, counter: int) -> np.ndarray:
+        """Exécuté à 50 Hz. Retourne le vecteur target_dof_pos (29 DDL)."""
+        d = self.data
+
+        if self.pad.get_numbuttons() > BTN_QUIT and self.pad.get_button(BTN_QUIT):
+            print("[SCRIPT] BTN_QUIT -> arrêt propre", flush=True)
+            self.quit_requested = True
+
+        # M4.1 : arbitrage manuel/autonome. En autonome, target_cmd vient de la
+        # source autonome (mailbox thread-safe, clamp + watchdog) ; sinon chemin
+        # manuel natif (manette + frein + gardien), inchangé.
+        if not self._autonomous_tick():
+            self._manual_input_step()
+
         self.cmd[:] = slew_toward(self.cmd, self.target_cmd, RATE, self.control_dt)
 
         # Inférence policy RL
@@ -485,6 +552,11 @@ class LocomotionController:
                 # mode manipulation : stance forcée (stand=0 -> vx/wz annulés par la lane),
                 # seule la hauteur (accroupissement) reste commandable
                 target_dof_pos = self.rpl_lane.step(d, self.cmd, base_height=self.cmd_height, stand=0)
+            elif self._stand_forced:
+                # M4.1 : stance EXPLICITE après expiration du watchdog (un cmd_vel=0
+                # ne suffit pas : verrou STAND->WALK unidirectionnel, cf.
+                # REPORT_STABILITY_INVESTIGATION.md §2).
+                target_dof_pos = self.rpl_lane.step(d, self.cmd, stand=0)
             else:
                 target_dof_pos = self.rpl_lane.step(d, self.cmd)
             self.action = self.rpl_lane.last_action[0]
