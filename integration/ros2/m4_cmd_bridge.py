@@ -69,6 +69,17 @@ def _load_cmd_config(config_path: str = "") -> dict:
             cfg["watchdog_timeout_s"] = float(os.environ["PAD_WATCHDOG_TIMEOUT_S"])
         except ValueError:
             pass
+    # Overrides env limites de commande (M5c) : PAD_VX_MAX_M_S /
+    # PAD_WZ_MAX_RAD_S. Usage : borne la mission à l'enveloppe VALIDÉE M5a
+    # (rotation sur place wz<=0.4 ; wz=0.8 NON caractérisé — chute observée
+    # en E2E avec renversement wz +0.64/-0.80, cf. M5_INTEGRATION_REPORT).
+    for env_key, cfg_key in (("PAD_VX_MAX_M_S", "vx_max_m_s"),
+                             ("PAD_WZ_MAX_RAD_S", "wz_max_rad_s")):
+        if os.environ.get(env_key):
+            try:
+                cfg[cfg_key] = float(os.environ[env_key])
+            except ValueError:
+                pass
     return cfg
 
 

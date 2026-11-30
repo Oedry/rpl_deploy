@@ -291,14 +291,17 @@ class ScanManager(Node):
                         self._pose_by_stamp[pose_stamp],
                         self._camera_xy_by_stamp[cam_stamp],
                     ))
-                if len(candidates) >= required:
-                    selected = candidates
-                    while (
-                        len(selected) > required
-                        and selected[-1][0] - selected[0][0] > stable_window_ns
-                    ):
-                        selected = selected[1:]
-                    if selected[-1][0] - selected[0][0] >= stable_window_ns:
+                if candidates:
+                    # Fenêtre = TOUS les candidats des derniers
+                    # stable_window_ns — indépendante de la cadence caméra
+                    # réelle (le backend historique publiait ~4 Hz :
+                    # settling_images=5 couvrait 0.5 s ; le pont M3 publie
+                    # 12-15 Hz temps sim : 5 images ne couvrent que 0.4 s
+                    # et la fenêtre n'arrivait jamais à terme).
+                    newest = candidates[-1][0]
+                    selected = [c for c in candidates
+                                if c[0] > newest - stable_window_ns]
+                    if len(selected) >= required:
                         first_pose = selected[0][2]
                         stable_position = all(
                             math.hypot(

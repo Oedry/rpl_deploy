@@ -23,7 +23,7 @@ MISSION_PID=$!
 sleep 8
 
 ros2 topic pub --once /g1_pipeline/mission_cmd std_msgs/msg/String \
-    "{data: \"{\\\"cmd\\\":\\\"start\\\",\\\"x\\\":1.2,\\\"y\\\":0.0,\\\"z\\\":0.3,\\\"bounding_radius\\\":0.45,\\\"view_count\\\":8}\"}" \
+    "{data: \"{\\\"cmd\\\":\\\"start\\\",\\\"x\\\":0.9,\\\"y\\\":0.0,\\\"z\\\":0.2,\\\"bounding_radius\\\":0.35,\\\"view_count\\\":4}\"}" \
     >/dev/null 2>&1
 
 DEADLINE=$(( $(date +%s) + DURATION ))
