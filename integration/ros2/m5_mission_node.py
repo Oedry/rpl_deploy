@@ -31,6 +31,7 @@ Commandes opérateur (JSON sur /g1_pipeline/mission_cmd) :
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -110,7 +111,7 @@ class MissionNode(Node):
                 self, ScanObject, "scan_object",
                 execute_callback=self._facade_execute,
                 goal_callback=self._facade_goal_cb,
-                handle_cancel_callback=lambda req: CancelResponse.ACCEPT,
+                cancel_callback=lambda req: CancelResponse.ACCEPT,
                 callback_group=self._facade_group)
 
         recon = self._cfg.get("reconstruction", {})
