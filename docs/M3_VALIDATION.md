@@ -88,9 +88,16 @@ raycasts diagnostique, jamais source opérationnelle.
   désynchronisée pendant l'instabilité).
 - **Chutes répétées à partir de ~12 s de sim.** Contrôle sans pont ni surcouche
   (upstream pur) : **trajectoire déterministe identique** (mêmes positions/vitesses
-  à chaque t). Conclusion : l'instabilité stance-sans-manette est **inhérente à
-  rpl_deploy** sur ce terrain, PAS une régression M3. → à traiter en M5a
-  (caractérisation), ne pas contourner.
+  à chaque t). Conclusion à l'époque de M3 : l'instabilité stance-sans-manette
+  était **inhérente à rpl_deploy** sur ce terrain, PAS une régression M3.
+- **CORRECTION M4 (investigation + M4.0)** : la cause racine de ces chutes n'est
+  PAS une instabilité intrinsèque de la politique, mais le **mapping
+  positionnel erroné des actionneurs** (`ctrl[:29]` écrivait les sorties
+  articulaires dans les 6 actionneurs de base libre, indices 0–5). Le mapping
+  par nom (`rpl_actuators.py`, M4.0) donne 180 s de stance stable + 5×30 s
+  sans chute. Voir `REPORT_M4.md` et `docs/M4_ACTUATOR_REFERENCE.md`.
+  Le défaut STAND/WALK unidirectionnel secondaire (`rpl_lane.py`) reste,
+  lui, reporté à M5a.
 - **Anomalie /clock observée** (mode opérateur, RTF ≈ 0.4) : réordonnancement
   transport profond (stamps en avance/retard jusqu'à −1.64 s, ~1 % des msgs)
   sous charge (viewer GLX logiciel + chute). Le stamp reste le temps sim vrai ;
@@ -143,7 +150,8 @@ Décision reportée à M4 selon les besoins réels du scanner.
 ## 9. Limitations restantes
 
 1. Fréquence caméra 5.6 Hz < 15 Hz cible (raycast CPU) — décision M4.
-2. Instabilité stance-sans-manette upstream (M5a).
+2. Défaut STAND/WALK unidirectionnel upstream (M5a) — les chutes elles-mêmes
+   sont corrigées par le mapping M4.0.
 3. Calibration physique (intrinsics/extrinsiques, montage D435i réel) inconnue
    — `null` dans la config, valeurs provisoires marquées `provisional: true`.
 4. LiDAR = diagnostic (anneau de raycasts), pas un modèle fidèle MID-360 ;

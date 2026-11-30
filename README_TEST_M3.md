@@ -50,12 +50,15 @@ Le script génère d'abord la scène M3 (`integration/mujoco/make_m3_scene.py`,
 surcouche additive — upstream jamais modifié), puis démarre le conteneur
 `m3_sim` (limité 5 Go). La scène est générée dans le conteneur (chemins `/rpl/...`).
 
-⚠️ **Mode opérateur (constaté en test)** : sans manette, la policy RPL sur
-`rpl_terrain_29dof` finit par chuter (à partir de ~12 s de sim). Comportement
-**identique sans le pont M3** (trajectoires déterministes identiques) : c'est une
-limite upstream de rpl_deploy en stance-sans-commande, pas une régression M3.
-Les flux ROS restent publiés et corrects pendant les chutes. La caractérisation
-locomotion (M5a) traitera ce point.
+⚠️ **Mode opérateur (constaté en test, RÉINTERPRÉTÉ EN M4)** : sans manette, la
+policy RPL sur `rpl_terrain_29dof` finissait par chuter (à partir de ~12 s de
+sim). Comportement **identique sans le pont M3** (trajectoires déterministes
+identiques) : ce n'est PAS une régression M3. **Cause racine identifiée en
+M4.0** : mapping positionnel erroné des actionneurs (`ctrl[:29]` écrivait les
+sorties articulaires dans les 6 actionneurs de base libre) — corrigé par le
+mapping par nom `rpl_actuators.py` (180 s de stance stable + 5×30 s, voir
+`REPORT_M4.md`). Reste un défaut STAND/WALK unidirectionnel mineur, reporté
+à M5a.
 
 ## 3. Vérification
 
