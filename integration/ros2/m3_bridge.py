@@ -638,11 +638,21 @@ class M3RosBridge:
         pc = pc[front]
         uc = np.rint(fx_c * pc[:, 0] / pc[:, 2] + cx_c).astype(np.int64)
         vc = np.rint(fy_c * pc[:, 1] / pc[:, 2] + cy_c).astype(np.int64)
-        inb = (uc >= 0) & (uc < w_c) & (vc >= 0) & (vc < h_c)
-        aligned = np.zeros((h_c, w_c), dtype=np.float32)
-        # profondeur stockée = z le long de l'axe optique COULEUR (convention
-        # z-depth du flux aligné RealSense), splat z-buffer (min)
-        np.minimum.at(aligned, (vc[inb], uc[inb]), pc[inb, 2].astype(np.float32))
+        inb = (uc >= 1) & (uc < w_c - 1) & (vc >= 1) & (vc < h_c - 1)
+        # splat z-buffer (min) : buffer à +inf puis 0 = invalide (un buffer
+        # initialisé à 0 resterait à 0 avec np.minimum.at). Splat 3x3 borné :
+        # la depth native (848x480) a ~2.3x moins de pixels que le flux
+        # couleur (1280x720), un splat point à point laisserait ~50-80% de
+        # trous. Équivalent approximatif du remplissage de trous du driver
+        # RealSense (dilatation locale, z-depth conservé le long de l'axe
+        # optique couleur).
+        aligned = np.full((h_c, w_c), np.inf, dtype=np.float32)
+        zc = pc[inb, 2].astype(np.float32)
+        ub, vb = uc[inb], vc[inb]
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                np.minimum.at(aligned, (vb + dy, ub + dx), zc)
+        aligned[~np.isfinite(aligned)] = 0.0
         return aligned
 
     def _publish_images(self, rgb, depth, stamp: float, data: mujoco.MjData) -> None:
