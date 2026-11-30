@@ -99,6 +99,7 @@ class MissionNode(Node):
         self._mode = "manual"
         self._active_goal = None
         self._result_future = None
+        self._wd_expired_polls = 0
         self._recon_proc = None
         self._recon_log = None
         self._last_result = None
@@ -275,8 +276,25 @@ class MissionNode(Node):
         # scan_manager n'envoie volontairement aucune commande (le robot
         # doit être immobile) — l'expiration du watchdog y est attendue et
         # même utile (stance forcée avant capture).
-        if (self._fsm.state in (PLANNING, NAVIGATING)
-                and self._cmd_status.get("watchdog") == "expired"):
+        if self._fsm.state not in (PLANNING, NAVIGATING):
+            self._wd_expired_polls = 0
+            return
+        if self._result_future is not None and self._result_future.done():
+            # le goal vient de se terminer : le résultat (succès ou échec)
+            # est en attente de traitement — ne pas annuler pour une
+            # expiration du watchdog qui n'est que la conséquence de l'arrêt
+            # de publication du scan_manager (course observée en E2E).
+            self._wd_expired_polls = 0
+            return
+        if self._cmd_status.get("watchdog") != "expired":
+            self._wd_expired_polls = 0
+            return
+        # persistance : 8 polls (~4 s murale à 0.5 s) d'expiration continue
+        # avant annulation — laisse le temps au résultat d'arriver et évite
+        # une annulation sur un simple creux de publication.
+        self._wd_expired_polls += 1
+        if self._wd_expired_polls >= 8:
+            self._wd_expired_polls = 0
             self._cancel("watchdog M4 expiré en phase de déplacement")
 
     def _check_result(self) -> None:

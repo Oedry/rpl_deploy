@@ -1,0 +1,28 @@
+random_seed: 5
+start_pose:
+  x: 2.0
+  y: 0.0
+  yaw: 3.141592653589793
+
+walker:
+  control_latency_s: 0.1
+  command_timeout_s: 0.25
+  linear_acceleration_m_s2: 0.8
+  angular_acceleration_rad_s2: 2.0
+  max_linear_speed_m_s: 0.5
+  max_angular_speed_rad_s: 0.4
+  velocity_noise_fraction: 0.05
+  yaw_drift_deg_s: 0.05
+
+
+# Sensor realism (mission 6): depth noise model, disabled by default.
+# sigma(z) = 0.0025 * z^2 comes from the D435i datasheet sheet: at 1 m the
+# documented <2 % RMS at 2 m ~4 mm and grows with distance squared;
+# 0.0025*z^2 gives sigma=2.5 mm at 1 m, 10 mm at 2 m, close to the D435i
+# depth RMS curve. Values are declared in docs/HANDOVER.md.
+depth_noise:
+  enabled: false
+  sigma_scale_s2_per_m: 0.0025
+  invalid_pixel_fraction: 0.01
+  edge_gradient_m: 0.05
+  quantization_m: 0.001

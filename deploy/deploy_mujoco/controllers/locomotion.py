@@ -443,6 +443,11 @@ class LocomotionController:
         if stop_pressed or float(np.max(np.abs(manual_input))) > 0.12:
             src.set_mode("manual")
             self.target_cmd[:] = 0.0
+            # Intégration M5 : le frein n'a pas été évalué pendant la période
+            # autonome — forcer un ré-ancrage à la pose courante au retour en
+            # manuel (sinon l'ancre du démarrage, potentiellement à plusieurs
+            # mètres, entraîne le robot en arrière, cf. /tmp/m5_sim7.log).
+            self.frein_actif_prev = False
             print("[ARBITRE] Reprise de contrôle MANUELLE (manette) — mode manual.", flush=True)
             return False
         snap = src.snapshot()
@@ -475,6 +480,9 @@ class LocomotionController:
             else:
                 self._auto_zero_ticks = 0
                 self._stand_forced = False
+        # Intégration M5 : tick autonome -> le frein sera ré-évalué (et
+        # ré-ancré à la pose courante) au prochain retour en manuel.
+        self.frein_actif_prev = False
         return True
 
     def _manual_input_step(self) -> None:

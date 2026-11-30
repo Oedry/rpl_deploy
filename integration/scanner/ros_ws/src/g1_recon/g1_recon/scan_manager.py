@@ -403,7 +403,11 @@ class ScanManager(Node):
             adapter = self._new_adapter(
                 goal_handle,
                 cancel_event,
-                60.0 if is_view else self.transit_timeout_s,
+                # Intégration RPL (M5c) : deadlines en temps MURAL alors que
+                # le robot se déplace en temps SIMULÉ (RTF ~0.3 mesuré) —
+                # 60 s wall ne laissent que ~18 s sim. Budget = max(60,
+                # transit_timeout) pour rester cohérent avec scan.yaml.
+                max(60.0, self.transit_timeout_s) if is_view else self.transit_timeout_s,
             )
             try:
                 adapter.go_to(point.as_tuple())
