@@ -69,10 +69,25 @@ def unit_tests() -> None:
     check("A6 commande latérale rejetée", snap["vx"] == 0.2 and snap["vy"] == 0.0 and
           bridge.debug_state()["counters"]["rejected_lateral"] == 1)
 
-    # clamp traçable (limites PROVISOIRES)
+    # clamp traçable (limites validées M5a) + enveloppe combinée PROVISOIRE :
+    # wz=9 -> 0.4 (max), puis wz à 100 % du max -> vx plafonné à 0.5*0.5=0.25
     bridge._on_cmd_vel(cmd(vx=5.0, wz=9.0))
     snap = bridge.snapshot()
-    check("A7 clamp vx/wz aux limites", snap["vx"] == 0.5 and snap["wz"] == 0.8 and snap["clamped"] is True)
+    check("A7 clamp vx/wz + enveloppe combinée",
+          snap["vx"] == 0.25 and snap["wz"] == 0.4 and snap["clamped"] is True,
+          f"vx={snap['vx']} wz={snap['wz']}")
+
+    # enveloppe combinée : interpolation linéaire vx_max selon wz
+    bridge._on_cmd_vel(cmd(vx=0.5, wz=0.2))   # wz à 50 % -> vx <= 0.375
+    snap = bridge.snapshot()
+    check("A7b combo wz=50% -> vx<=0.375", snap["vx"] == 0.375 and snap["wz"] == 0.2,
+          f"vx={snap['vx']}")
+    bridge._on_cmd_vel(cmd(vx=0.5, wz=0.0))   # wz=0 -> vx jusqu'à 0.5
+    snap = bridge.snapshot()
+    check("A7c combo wz=0 -> vx=0.5", snap["vx"] == 0.5 and snap["clamped"] is False)
+    bridge._on_cmd_vel(cmd(vx=0.2, wz=0.4))   # rotation pure non réduite en wz
+    snap = bridge.snapshot()
+    check("A7d wz max inchangé par le combo", snap["wz"] == 0.4)
 
     # watchdog temps mural : last_stamp ancien -> expiré
     bridge._last_stamp = time.monotonic() - 10.0
@@ -80,9 +95,11 @@ def unit_tests() -> None:
     check("A8 watchdog expiré (temps mural)", snap["watchdog_expired"] is True)
     bridge._last_stamp = time.monotonic()
 
-    # NaN/Inf ignorés
+    # NaN/Inf ignorés (delta de compteur : robuste aux cas A7 ajoutés)
+    n0 = bridge.debug_state()["counters"]["accepted"]
     bridge._on_cmd_vel(cmd(vx=float("nan")))
-    check("A9 commande NaN ignorée", bridge.debug_state()["counters"]["accepted"] == 3)
+    check("A9 commande NaN ignorée",
+          bridge.debug_state()["counters"]["accepted"] == n0)
 
     # mode inconnu rejeté
     bridge._on_mode(SimpleNamespace(data="turbo"))
@@ -240,12 +257,24 @@ def integration_tests() -> None:
     v = hspeed([r for r in win if r[0] >= forced_at + 0.6])
     check("B7c-v vitesse résiduelle en fin de fenêtre < 0.10", v < 0.10, f"v={v:.3f}")
 
-    # B8 : reprise après watchdog rel 17.4 -> 20.4
+    # B8 : reprise après watchdog — vérification ÉTAT-DÉPENDANTE (poll) :
+    # une reprise fiable remet stand_command à 1 dès que les commandes
+    # reprennent. Les fenêtres calendaires sim sont sujettes au drift
+    # mural/sim du harnais (attente silencieuse -> re-expiration du
+    # watchdog pendant l'attente), cf. run m5_regress5.
     send(vx=0.2, dur=3.0)
-    wait_until_sim(20.4)
-    win = w(19.0, 20.4)
-    check("B8 reprise de marche après watchdog", bool(win) and any(r[COL["stand"]] > 0.5 for r in win),
-          str([(r[0], r[COL["stand"]]) for r in win[-3:]]))
+    resumed_at = None
+    t_deadline = time.monotonic() + 12.0
+    anchor = (forced_at or 0.0)
+    while time.monotonic() < t_deadline:
+        rs = [r for r in rows.get("rows", [])
+              if r[0] > anchor + 0.5 and r[COL["stand"]] == 1.0]
+        if rs:
+            resumed_at = rs[0][0]
+            break
+        time.sleep(0.05)
+    check("B8 reprise de marche après watchdog (stand->1)", resumed_at is not None,
+          f"resumed_at={resumed_at} anchor={anchor}")
 
     # B9 : retour manuel -> commandes autonomes ignorées
     set_mode("manual")

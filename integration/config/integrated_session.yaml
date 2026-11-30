@@ -50,12 +50,17 @@ cmd_bridge:
   cmd_topic: /cmd_vel                       # [confirmé] locomotion.interface_topic
   mode_topic: /g1_pipeline/mission_mode     # [confirmé] session.mission_mode_topic
   status_topic: /g1_pipeline/cmd_status     # JSON (mode, watchdog, compteurs)
-  watchdog_timeout_s: 0.5    # provisional: true — à caractériser (M5a)
+  watchdog_timeout_s: 5.0    # [confirmé E2E] couvre les pauses légitimes du
+                             # scan_manager (stabilisation) ; détecte un
+                             # publisher mort (temps mural monotone)
   stand_settle_s: 1.0        # provisional: true — délai avant stance forcée
-  vx_max_m_s: 0.5            # provisional: true — clamp de sécurité, PAS une
-                             # limite physique mesurée (< max_cmd manuel 1.0)
-  wz_max_rad_s: 0.8          # provisional: true
+  vx_max_m_s: 0.5            # [validé M5a] vx=0.5 PUR tenu sans chute
+  wz_max_rad_s: 0.4          # [validé M5a] rotation sur place ; 0.8 NON
+                             # caractérisé (chute E2E wz +0.64/-0.80)
   vy_eps: 1e-3               # seuil de rejet latéral
+  combo_vx_scale_at_max_wz: 0.5  # provisional: true — enveloppe COMBINÉE
+                             # vx/wz (à wz=max, vx<=0.25) ; motivée par la
+                             # chute E2E m5_sim8 (vx=0.45+wz=±0.4 simultanés)
 
 
 simulation:

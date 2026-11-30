@@ -39,9 +39,16 @@ DEFAULT_CFG = {
     "status_topic": "/g1_pipeline/cmd_status",
     "watchdog_timeout_s": 0.5,      # provisional : à caractériser (M5a)
     "stand_settle_s": 1.0,          # provisional : délai avant stance forcée
-    "vx_max_m_s": 0.5,              # PROVISOIRE — PAS une limite physique mesurée
-    "wz_max_rad_s": 0.8,            # PROVISOIRE — PAS une limite physique mesurée
+    "vx_max_m_s": 0.5,              # borne haute validée M5a (vx=0.5 PUR)
+    "wz_max_rad_s": 0.4,            # validé M5a (rotation sur place wz<=0.4) ;
+                                    # 0.8 NON caractérisé (chute E2E observée)
     "vy_eps": 1e-3,
+    # PROVISOIRE — enveloppe COMBINÉE vx/wz, PAS caractérisée physiquement :
+    # à wz=wz_max, vx est plafonné à vx_max * combo_vx_scale_at_max_wz
+    # (interpolation linéaire entre 0 et wz_max). Justification : E2E
+    # m5_sim8 t≈242 s — vx=0.45 + wz=±0.4 alternés -> bond (z 0.76->0.92)
+    # puis chute. M5a a validé les limites PURES, pas la combinaison.
+    "combo_vx_scale_at_max_wz": 0.5,
 }
 
 
@@ -74,7 +81,8 @@ def _load_cmd_config(config_path: str = "") -> dict:
     # (rotation sur place wz<=0.4 ; wz=0.8 NON caractérisé — chute observée
     # en E2E avec renversement wz +0.64/-0.80, cf. M5_INTEGRATION_REPORT).
     for env_key, cfg_key in (("PAD_VX_MAX_M_S", "vx_max_m_s"),
-                             ("PAD_WZ_MAX_RAD_S", "wz_max_rad_s")):
+                             ("PAD_WZ_MAX_RAD_S", "wz_max_rad_s"),
+                             ("PAD_COMBO_VX_SCALE", "combo_vx_scale_at_max_wz")):
         if os.environ.get(env_key):
             try:
                 cfg[cfg_key] = float(os.environ[env_key])
@@ -119,6 +127,8 @@ class M4CmdBridge:
         self._node.declare_parameter("watchdog_timeout_s", float(self._cfg["watchdog_timeout_s"]))
         self._node.declare_parameter("vx_max_m_s", float(self._cfg["vx_max_m_s"]))
         self._node.declare_parameter("wz_max_rad_s", float(self._cfg["wz_max_rad_s"]))
+        self._node.declare_parameter("combo_vx_scale_at_max_wz",
+                                     float(self._cfg["combo_vx_scale_at_max_wz"]))
 
         self._thr_ros = threading.Thread(target=self._ros_loop, name="m4-cmd", daemon=True)
         self._thr_ros.start()
@@ -172,6 +182,14 @@ class M4CmdBridge:
                 clamped = True
             if abs(wz) > wz_max:
                 wz = _clamp(wz, wz_max)
+                clamped = True
+            # Enveloppe combinée PROVISOIRE (cf. DEFAULT_CFG) : le budget de
+            # virage réduit la vitesse linéaire autorisée.
+            combo = float(self._cfg["combo_vx_scale_at_max_wz"])
+            wz_frac = abs(wz) / wz_max if wz_max > 0 else 0.0
+            vx_max_combo = vx_max * (1.0 - (1.0 - combo) * wz_frac)
+            if abs(vx) > vx_max_combo:
+                vx = _clamp(vx, vx_max_combo)
                 clamped = True
             if clamped:
                 self._counters["clamped"] += 1
@@ -237,7 +255,9 @@ class M4CmdBridge:
             "last_cmd_age_s": round(age, 3) if age >= 0 else -1.0,
             "counters": counters,
             "limits_provisional": {"vx_max_m_s": float(self._cfg["vx_max_m_s"]),
-                                   "wz_max_rad_s": float(self._cfg["wz_max_rad_s"])},
+                                   "wz_max_rad_s": float(self._cfg["wz_max_rad_s"]),
+                                   "combo_vx_scale_at_max_wz":
+                                       float(self._cfg["combo_vx_scale_at_max_wz"])},
         }
 
     def close(self) -> None:
