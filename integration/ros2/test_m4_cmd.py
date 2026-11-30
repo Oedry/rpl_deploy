@@ -69,25 +69,29 @@ def unit_tests() -> None:
     check("A6 commande latérale rejetée", snap["vx"] == 0.2 and snap["vy"] == 0.0 and
           bridge.debug_state()["counters"]["rejected_lateral"] == 1)
 
-    # clamp traçable (limites validées M5a) + enveloppe combinée PROVISOIRE :
-    # wz=9 -> 0.4 (max), puis wz à 100 % du max -> vx plafonné à 0.5*0.5=0.25
+    # clamp traçable (limites validées M5a) + enveloppes combinées PROVISOIRES :
+    # wz=9 -> 0.4 (max), virage en marche -> cap transit 0.25, combo
+    # wz_frac=0.625 -> vx <= 0.5*(1-0.5*0.625)=0.34375
     bridge._on_cmd_vel(cmd(vx=5.0, wz=9.0))
     snap = bridge.snapshot()
-    check("A7 clamp vx/wz + enveloppe combinée",
-          snap["vx"] == 0.25 and snap["wz"] == 0.4 and snap["clamped"] is True,
+    check("A7 clamp vx/wz + enveloppes combinées",
+          abs(snap["vx"] - 0.34375) < 1e-6 and abs(snap["wz"] - 0.25) < 1e-6
+          and snap["clamped"] is True,
           f"vx={snap['vx']} wz={snap['wz']}")
 
     # enveloppe combinée : interpolation linéaire vx_max selon wz
-    bridge._on_cmd_vel(cmd(vx=0.5, wz=0.2))   # wz à 50 % -> vx <= 0.375
+    bridge._on_cmd_vel(cmd(vx=0.5, wz=0.2))   # wz=0.2 < cap 0.25 : inchangé ;
+    # combo wz_frac=0.5 -> vx <= 0.5*(1-0.5*0.5)=0.375
     snap = bridge.snapshot()
-    check("A7b combo wz=50% -> vx<=0.375", snap["vx"] == 0.375 and snap["wz"] == 0.2,
-          f"vx={snap['vx']}")
+    check("A7b combo wz=0.2 -> vx<=0.375 (pas de cap transit)",
+          abs(snap["vx"] - 0.375) < 1e-6 and abs(snap["wz"] - 0.2) < 1e-6,
+          f"vx={snap['vx']} wz={snap['wz']}")
     bridge._on_cmd_vel(cmd(vx=0.5, wz=0.0))   # wz=0 -> vx jusqu'à 0.5
     snap = bridge.snapshot()
     check("A7c combo wz=0 -> vx=0.5", snap["vx"] == 0.5 and snap["clamped"] is False)
-    bridge._on_cmd_vel(cmd(vx=0.2, wz=0.4))   # rotation pure non réduite en wz
+    bridge._on_cmd_vel(cmd(vx=0.0, wz=0.4))   # rotation PURE (vx=0) : wz non capé
     snap = bridge.snapshot()
-    check("A7d wz max inchangé par le combo", snap["wz"] == 0.4)
+    check("A7d rotation pure : wz=max inchangé", snap["wz"] == 0.4)
 
     # watchdog temps mural : last_stamp ancien -> expiré
     bridge._last_stamp = time.monotonic() - 10.0

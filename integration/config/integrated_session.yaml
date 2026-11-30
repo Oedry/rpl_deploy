@@ -61,6 +61,9 @@ cmd_bridge:
   combo_vx_scale_at_max_wz: 0.5  # provisional: true — enveloppe COMBINÉE
                              # vx/wz (à wz=max, vx<=0.25) ; motivée par la
                              # chute E2E m5_sim8 (vx=0.45+wz=±0.4 simultanés)
+  wz_transit_max_rad_s: 0.25 # provisional: true — cap de lacet en virage
+                             # en marche ; motivé par la chute E2E m5_sim9
+                             # (vx≈0.41+wz≈0.15) ; rotation sur place inchangée
 
 
 simulation:

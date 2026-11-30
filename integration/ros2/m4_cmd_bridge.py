@@ -49,6 +49,10 @@ DEFAULT_CFG = {
     # m5_sim8 t≈242 s — vx=0.45 + wz=±0.4 alternés -> bond (z 0.76->0.92)
     # puis chute. M5a a validé les limites PURES, pas la combinaison.
     "combo_vx_scale_at_max_wz": 0.5,
+    # PROVISOIRE — cap de lacet en VIRAGE EN MARCHE (vx et wz simultanés) ;
+    # la rotation sur place (vx=0) garde wz_max. Justification : chute E2E
+    # m5_sim9 t≈319 s — vx≈0.41 + wz≈0.15 ont suffi à déstabiliser.
+    "wz_transit_max_rad_s": 0.25,
 }
 
 
@@ -82,7 +86,8 @@ def _load_cmd_config(config_path: str = "") -> dict:
     # en E2E avec renversement wz +0.64/-0.80, cf. M5_INTEGRATION_REPORT).
     for env_key, cfg_key in (("PAD_VX_MAX_M_S", "vx_max_m_s"),
                              ("PAD_WZ_MAX_RAD_S", "wz_max_rad_s"),
-                             ("PAD_COMBO_VX_SCALE", "combo_vx_scale_at_max_wz")):
+                             ("PAD_COMBO_VX_SCALE", "combo_vx_scale_at_max_wz"),
+                             ("PAD_WZ_TRANSIT_MAX", "wz_transit_max_rad_s")):
         if os.environ.get(env_key):
             try:
                 cfg[cfg_key] = float(os.environ[env_key])
@@ -129,6 +134,8 @@ class M4CmdBridge:
         self._node.declare_parameter("wz_max_rad_s", float(self._cfg["wz_max_rad_s"]))
         self._node.declare_parameter("combo_vx_scale_at_max_wz",
                                      float(self._cfg["combo_vx_scale_at_max_wz"]))
+        self._node.declare_parameter("wz_transit_max_rad_s",
+                                     float(self._cfg["wz_transit_max_rad_s"]))
 
         self._thr_ros = threading.Thread(target=self._ros_loop, name="m4-cmd", daemon=True)
         self._thr_ros.start()
@@ -183,9 +190,15 @@ class M4CmdBridge:
             if abs(wz) > wz_max:
                 wz = _clamp(wz, wz_max)
                 clamped = True
-            # Enveloppe combinée PROVISOIRE (cf. DEFAULT_CFG) : le budget de
-            # virage réduit la vitesse linéaire autorisée.
+            # Enveloppe combinée PROVISOIRE (cf. DEFAULT_CFG) : en virage en
+            # marche (vx et wz simultanés), cap du lacet puis réduction de
+            # la vitesse linéaire selon le budget de virage.
             combo = float(self._cfg["combo_vx_scale_at_max_wz"])
+            if abs(vx) > 1e-3 and abs(wz) > 1e-3:
+                wz_transit = float(self._cfg["wz_transit_max_rad_s"])
+                if abs(wz) > wz_transit:
+                    wz = _clamp(wz, wz_transit)
+                    clamped = True
             wz_frac = abs(wz) / wz_max if wz_max > 0 else 0.0
             vx_max_combo = vx_max * (1.0 - (1.0 - combo) * wz_frac)
             if abs(vx) > vx_max_combo:
@@ -257,7 +270,9 @@ class M4CmdBridge:
             "limits_provisional": {"vx_max_m_s": float(self._cfg["vx_max_m_s"]),
                                    "wz_max_rad_s": float(self._cfg["wz_max_rad_s"]),
                                    "combo_vx_scale_at_max_wz":
-                                       float(self._cfg["combo_vx_scale_at_max_wz"])},
+                                       float(self._cfg["combo_vx_scale_at_max_wz"]),
+                                   "wz_transit_max_rad_s":
+                                       float(self._cfg["wz_transit_max_rad_s"])},
         }
 
     def close(self) -> None:

@@ -9,7 +9,7 @@ walker:
   command_timeout_s: 0.25
   linear_acceleration_m_s2: 0.8
   angular_acceleration_rad_s2: 2.0
-  max_linear_speed_m_s: 0.5
+  max_linear_speed_m_s: 0.32
   max_angular_speed_rad_s: 0.4
   velocity_noise_fraction: 0.05
   yaw_drift_deg_s: 0.05
