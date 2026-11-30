@@ -247,6 +247,13 @@ class OperatorUI(Node):
         self.scene_client = self.create_client(
             Trigger, "/g1_pipeline/switch_scene")
         self._scene_switching = False
+        # Precision teleop (M5d): server-side scale applied ONLY when the
+        # operator toggles it on (POST /precision). The normal manual path
+        # (precision off) is byte-identical to the dev/mujoco reference
+        # behaviour: same commands, same /cmd_vel_manual channel.
+        # PROVISIONAL scale, not a characterised physical limit.
+        self._precision = False
+        self._precision_scale = 0.3
         from g1_recon import scene_registry
         self._scenes_cache = scene_registry.available_scenes()
         self._zone_state = {"state": "idle", "detail": ""}
@@ -448,6 +455,7 @@ class OperatorUI(Node):
                         "width": info.width if info else 0,
                         "height": info.height if info else 0,
                         "camera": node.camera_status(),
+                        "precision": bool(node._precision),
                     }), "application/json")
                 if self.path == "/environment/map":
                     # V4.2: real scene geometry for the orthographic view
@@ -884,6 +892,14 @@ class OperatorUI(Node):
                 if self.path == "/drive":
                     node.handle_drive(json.loads(body or b"{}"))
                     return self._send(200, json.dumps({"ok": True}))
+                if self.path == "/precision":
+                    req = json.loads(body or b"{}")
+                    node._precision = bool(req.get("enabled", False))
+                    return self._send(200, json.dumps(
+                        {"ok": True,
+                         "precision": node._precision,
+                         "scale": node._precision_scale}),
+                        "application/json")
                 return self._send(404, "not found")
 
         return Handler
@@ -2338,6 +2354,11 @@ class OperatorUI(Node):
         command = Twist()
         command.linear.x = float(request.get("vx", 0.0))
         command.angular.z = float(request.get("wz", 0.0))
+        if self._precision:
+            # Precision teleop: reduced scale (PROVISIONAL). Applied after
+            # the raw command is parsed so the normal path stays untouched.
+            command.linear.x *= self._precision_scale
+            command.angular.z *= self._precision_scale
         self.cmd_pub.publish(command)
 
     def coverage_status(self):

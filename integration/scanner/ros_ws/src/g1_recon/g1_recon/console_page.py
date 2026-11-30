@@ -197,6 +197,8 @@ pre.status{background:#16202c;color:#c7d5e2;font-size:11px;padding:8px;
     id="sceneChipText">scene…</span></span>
   <span class="chip" id="robotChip"><span class="dot"></span><span
     id="robotChipText">connecting…</span></span>
+  <button id="precBtn" onclick="togglePrecision()"
+    title="Precision teleop: reduced speed scale (0.3x, provisional). Does not change normal manual driving.">Precision: off</button>
   <button class="danger" onclick="doStop()">Stop</button>
 </header>
 <main>
@@ -1258,6 +1260,23 @@ function doStop(){
   fetch('/stop', {method: 'POST'}).catch(()=>{});
 }
 
+// ============================== precision teleop =========================
+function togglePrecision(){
+  const on = !(S.precision || false);
+  fetch('/precision', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({enabled: on})})
+    .then(r => r.json()).then(p => setPrecisionUI(p.precision))
+    .catch(()=>{});
+}
+function setPrecisionUI(on){
+  S.precision = !!on;
+  const btn = document.getElementById('precBtn');
+  if (btn){ btn.textContent = 'Precision: ' + (on ? 'ON (0.3x)' : 'off');
+    btn.style.borderColor = on ? 'var(--accent)' : '';
+    btn.style.color = on ? 'var(--accent)' : '';}
+}
+
 // ============================== modes / steps ============================
 function setMode(mode){
   S.mode = mode;
@@ -1483,6 +1502,8 @@ function pollStatus(){
     if (seq !== statusSeq) return;   // stale response: ignored
     statusFails = 0;
     S.status = s;
+    if (typeof s.precision === 'boolean' && s.precision !== S.precision)
+      setPrecisionUI(s.precision);
     document.getElementById('status').textContent = JSON.stringify({
       coverage: s.coverage, action: s.action,
       robot_pose: s.robot_pose}, null, 1);
