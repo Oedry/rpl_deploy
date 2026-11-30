@@ -136,29 +136,33 @@ def main() -> None:
 
     qpos_adr = np.arange(7, 7 + ndof, dtype=int)
     dof_adr = np.arange(6, 6 + ndof, dtype=int)
-    rpl_act = None
+    rpl_mapping = None
     body_joint_names = []
 
-    if obs_format == "rpl" and m.njnt > 1 + ndof:
+    if obs_format == "rpl":
+        # M4.0 : mapping PAR NOM pour tout format rpl (29 comme 43 dof). L'ancien
+        # code ne construisait rpl_act que si m.njnt > 1 + ndof (43 dof) et tombait
+        # sinon sur l'écriture positionnelle ctrl[:29] — qui vise les six
+        # actionneurs de base libre fx..tz (indices 0-5, forces non bornées) :
+        # cause n°1 des chutes (REPORT_STABILITY_INVESTIGATION.md §1).
+        from rpl_actuators import RplMappingError, build_rpl_actuator_mapping
         from rpl_lane import BODY_JOINT_NAMES, STAND
         body_joint_names = list(BODY_JOINT_NAMES)
         if np.allclose(default_angles, 0.0):
             default_angles = STAND.copy()
-        jids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n) for n in BODY_JOINT_NAMES]
-        if any(j < 0 for j in jids):
-            raise ValueError(
-                "[RPL] Joints du contrat absents du modèle : "
-                + str([n for n, j in zip(BODY_JOINT_NAMES, jids) if j < 0])
-            )
-        qpos_adr = np.array([m.jnt_qposadr[j] for j in jids], dtype=int)
-        dof_adr = np.array([m.jnt_dofadr[j] for j in jids], dtype=int)
-        rpl_act = np.full(ndof, -1, dtype=int)
-        for i, j in enumerate(jids):
-            for a in range(m.nu):
-                if int(m.actuator_trnid[a, 0]) == j:
-                    rpl_act[i] = a
-                    break
-        print(f"[SCRIPT] Modèle {m.njnt - 1} DDL > {ndof} : remapping par nom des {ndof} joints corps.", flush=True)
+        try:
+            rpl_mapping = build_rpl_actuator_mapping(m, BODY_JOINT_NAMES)
+        except RplMappingError as exc:
+            raise SystemExit(str(exc)) from exc
+        qpos_adr = rpl_mapping.qpos_adr
+        dof_adr = rpl_mapping.dof_adr
+        print(
+            f"[RPL-ACT] Mapping par nom : {len(BODY_JOINT_NAMES)} joints corps -> ctrl "
+            f"{sorted(rpl_mapping.ctrl_idx.tolist())[:3]}..{sorted(rpl_mapping.ctrl_idx.tolist())[-3:]} ; "
+            f"{len(rpl_mapping.base_actuator_ids)} actionneurs de base libre protégés "
+            f"{rpl_mapping.base_actuator_ids} (nu={m.nu}).",
+            flush=True,
+        )
     else:
         body_joint_names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, i + 1) or "" for i in range(ndof)]
 
@@ -204,6 +208,22 @@ def main() -> None:
             if getattr(loco, "rpl_lane", None) is not None:
                 loco.rpl_lane.mask_arms_obs = True
         print("[SCRIPT] PAD_MANIP_LOCK=1 : mode manipulation forcé (stance seule + accroupissement)", flush=True)
+
+    # --- M4.1 : pont de commande autonome optionnel (PAD_CMD_BRIDGE=1), OFF par défaut.
+    # Mailbox thread-safe + arbitrage manuel/autonome + watchdog : le callback ROS
+    # n'écrit jamais target_cmd (le thread simulateur consomme un snapshot à 50 Hz).
+    cmd_bridge = None
+    if loco is not None and os.environ.get("PAD_CMD_BRIDGE", "0") == "1":
+        try:
+            sys.path.insert(0, os.path.join(REPO_ROOT, "integration", "ros2"))
+            from m4_cmd_bridge import M4CmdBridge
+
+            cmd_bridge = M4CmdBridge()
+            loco.set_autonomous_source(cmd_bridge)
+            print("[SCRIPT] Pont de commande M4 activé (PAD_CMD_BRIDGE=1).", flush=True)
+        except Exception as exc:
+            cmd_bridge = None
+            print(f"[SCRIPT] Pont de commande M4 NON activé : {exc!r}", flush=True)
 
     fixed_root_qpos = None
     if loco is None:
@@ -270,6 +290,21 @@ def main() -> None:
         elif hands is not None:
             hands.on_key(keycode)
 
+    # --- M3 : pont ROS 2 optionnel (PAD_ROS2_BRIDGE=1), désactivé par défaut.
+    # Le pont ne lit que des COPIES de l'état (jamais MjData en concurrent) :
+    # la boucle physique reste propriétaire. Aucune dépendance ROS si OFF.
+    ros_bridge = None
+    if os.environ.get("PAD_ROS2_BRIDGE", "0") == "1":
+        try:
+            sys.path.insert(0, os.path.join(REPO_ROOT, "integration", "ros2"))
+            from m3_bridge import M3RosBridge
+
+            ros_bridge = M3RosBridge(m, d, xml_path)
+            print("[SCRIPT] Pont ROS 2 M3 activé (PAD_ROS2_BRIDGE=1).", flush=True)
+        except Exception as exc:
+            ros_bridge = None
+            print(f"[SCRIPT] Pont ROS 2 M3 NON activé : {exc!r}", flush=True)
+
     counter = 0
     try:
         with mujoco.viewer.launch_passive(m, d, key_callback=on_key) as viewer:
@@ -293,9 +328,9 @@ def main() -> None:
                     tau = np.clip(tau, m.actuator_ctrlrange[:, 0], m.actuator_ctrlrange[:, 1])
 
                 d.ctrl[:] = 0.0
-                if obs_format == "rpl" and rpl_act is not None:
-                    ok = rpl_act >= 0
-                    d.ctrl[rpl_act[ok]] = tau[ok]
+                if rpl_mapping is not None:
+                    # Écriture aux indices ctrl validés uniquement (base libre protégée).
+                    rpl_mapping.apply(d, tau)
                 elif m.nu > tau.shape[0]:
                     d.ctrl[: tau.shape[0]] = tau
                 else:
@@ -314,6 +349,9 @@ def main() -> None:
 
                 prev_x, prev_y = float(d.qpos[0]), float(d.qpos[1])
                 mujoco.mj_step(m, d)
+
+                if ros_bridge is not None:
+                    ros_bridge.tick(m, d)
 
                 viewer.cam.lookat[0] += float(d.qpos[0]) - prev_x
                 viewer.cam.lookat[1] += float(d.qpos[1]) - prev_y
@@ -345,6 +383,12 @@ def main() -> None:
                     time.sleep(time_until_next_step)
     finally:
         print("\n[SCRIPT] Arrêt propre de la simulation...", flush=True)
+        # M4 d'abord : le pont de commande peut avoir initialisé rclpy (le pont M3
+        # doit alors s'arrêter avant la désinitialisation du contexte).
+        if cmd_bridge is not None:
+            cmd_bridge.close()
+        if ros_bridge is not None:
+            ros_bridge.close()
         if loco is not None:
             loco.close()
         if hands is not None:

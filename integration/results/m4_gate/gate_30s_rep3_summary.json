@@ -1,0 +1,11 @@
+{
+  "config": "/workspace/deploy/deploy_mujoco/configs/rpl_lane.yaml",
+  "scene": "rpl_terrain_29dof.xml",
+  "duration_s": 30.0,
+  "t_fall_s": "none",
+  "z_min": 0.733,
+  "x_end": 0.021,
+  "y_end": -0.2368,
+  "wall_s": 8.9,
+  "rtf": 3.387
+}

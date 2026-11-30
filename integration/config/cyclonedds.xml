@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CycloneDDS pour l'intégration M3 en conteneur : le réseau du conteneur
+     ne rend pas 'lo' multicast-capable (découvert M3) ; on force eth0. -->
+<CycloneDDS>
+  <Domain>
+    <General>
+      <Interfaces>
+        <NetworkInterface name="eth0"/>
+      </Interfaces>
+    </General>
+  </Domain>
+</CycloneDDS>
