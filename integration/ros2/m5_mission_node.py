@@ -38,7 +38,9 @@ import time
 from pathlib import Path
 
 import rclpy
-from rclpy.action import ActionClient
+from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalResponse
+from rclpy.action.server import ServerGoalHandle
+from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
@@ -89,8 +91,27 @@ class MissionNode(Node):
         # estop scanner : canal d'annulation rapide de scan_manager
         from std_msgs.msg import Bool
         self._pub_estop = self.create_publisher(Bool, "/estop", 10)
-        # action client scan
-        self._action = ActionClient(self, ScanObject, "scan_object")
+        # action scan : client vers scan_manager. Si la façade est active
+        # (mission_m5.yaml facade: true), ce nœud SERVE /scan_object pour
+        # l'UI opérateur (inchangée) et transfère vers scan_manager déplacé
+        # sur G1_SCAN_ACTION (défaut scan_object_exec quand la façade est on).
+        self._facade = bool(self._cfg.get("facade", False))
+        scan_action = os.environ.get("G1_SCAN_ACTION", "scan_object")
+        if self._facade and scan_action == "scan_object":
+            scan_action = "scan_object_exec"
+        self._action = ActionClient(self, ScanObject, scan_action)
+        self._facade_gh: ServerGoalHandle | None = None
+        self._facade_done = threading.Event()
+        self._facade_result: ScanObject.Result | None = None
+        self._facade_cancel_started = False
+        if self._facade:
+            self._facade_group = ReentrantCallbackGroup()
+            self._facade_server = ActionServer(
+                self, ScanObject, "scan_object",
+                execute_callback=self._facade_execute,
+                goal_callback=self._facade_goal_cb,
+                handle_cancel_callback=lambda req: CancelResponse.ACCEPT,
+                callback_group=self._facade_group)
 
         recon = self._cfg.get("reconstruction", {})
         self._recon_timeout_s = float(recon.get("timeout_s", 900.0))
@@ -187,7 +208,67 @@ class MissionNode(Node):
 
         self._active_goal.add_done_callback(_goal_done)
 
+    # ------------------------------------------------------------ façade UI
+    def _facade_goal_cb(self, req) -> GoalResponse:
+        if self._fsm.state not in (IDLE, COMPLETED, PAUSED, ERROR):
+            self.get_logger().warn("[M5] goal UI refusé: mission déjà active "
+                                   f"(état {self._fsm.state})")
+            return GoalResponse.REJECT
+        return GoalResponse.ACCEPT
+
+    def _facade_execute(self, gh: ServerGoalHandle) -> ScanObject.Result:
+        """Façade /scan_object (M5d) : reçoit le goal de l'UI opérateur
+        INCHANGÉE, exécute la mission via scan_manager (déplacé), publie le
+        feedback tel quel et retourne le résultat du scan. La reconstruction
+        (INTEGRATING/QUALITY_CHECK) reste visible sur /g1_pipeline/mission_state."""
+        from rclpy.action import CancelResponse  # noqa: F401
+        self._facade_gh = gh
+        self._facade_done.clear()
+        goal = gh.request
+        req = {
+            "x": float(goal.object_pose.pose.position.x),
+            "y": float(goal.object_pose.pose.position.y),
+            "z": float(goal.object_pose.pose.position.z),
+            "bounding_radius": float(goal.bounding_radius),
+            "view_count": int(goal.view_count),
+        }
+        try:
+            self._start_mission(req)
+        except Exception as exc:
+            res = ScanObject.Result()
+            res.success = False
+            res.message = f"mission refusée: {exc}"
+            self._facade_gh = None
+            return res
+        # exécution bloquante : attends la fin du scan (résultat forwarding)
+        while not self._facade_done.wait(timeout=1.0):
+            if gh.is_cancel_requested and not self._facade_cancel_started:
+                self._facade_cancel_started = True
+                self._cancel("cancel UI (façade)")
+        res = self._facade_result
+        self._facade_gh = None
+        return res
+
+    def _facade_complete(self, success: bool, bag_path: str, message: str) -> None:
+        """Complète le goal façade avec le résultat du scan (depuis _check_result)."""
+        gh = self._facade_gh
+        if gh is None:
+            return
+        res = ScanObject.Result()
+        res.success = bool(success)
+        res.bag_path = bag_path or ""
+        res.message = message or ""
+        try:
+            gh.succeed(res) if success else gh.abort(res)
+        except Exception:
+            pass
+
     def _on_feedback(self, fb_msg) -> None:
+        if self._facade_gh is not None:
+            try:
+                self._facade_gh.publish_feedback(fb_msg.feedback)
+            except Exception:
+                pass  # goal façade complété entre-temps
         status = fb_msg.feedback.status
         target = FB_STATUS_TO_STATE.get(status)
         if target is None:
@@ -306,6 +387,9 @@ class MissionNode(Node):
         res = rf.result().result
         self._last_result = {"success": bool(res.success),
                              "bag_path": res.bag_path, "message": res.message}
+        self._facade_result = res
+        self._facade_done.set()
+        self._facade_complete(bool(res.success), res.bag_path, res.message)
         self._cancel_active_goal()
         if not res.success:
             self._fsm.transition(ERROR, reason=f"scan échoué: {res.message}")

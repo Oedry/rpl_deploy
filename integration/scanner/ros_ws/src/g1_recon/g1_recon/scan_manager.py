@@ -77,10 +77,13 @@ class ScanManager(Node):
         self._action_group = ReentrantCallbackGroup()
 
         from g1_interfaces.action import ScanObject
+        # Intégration RPL (M5d) : le nom du serveur d'action est déportable
+        # (G1_SCAN_ACTION) pour laisser la façade mission M5 servir
+        # /scan_object à l'UI opérateur et transférer vers ce gestionnaire.
         self.action = ActionServer(
             self,
             ScanObject,
-            "scan_object",
+            os.environ.get("G1_SCAN_ACTION", "scan_object"),
             self.execute,
             callback_group=self._action_group,
         )

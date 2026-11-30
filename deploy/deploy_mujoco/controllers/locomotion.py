@@ -440,7 +440,12 @@ class LocomotionController:
         stop_pressed = (self.pad.get_numbuttons() > BTN_STOP and self.pad.get_button(BTN_STOP)) \
             or self.pad.get_axis(AX_L2) > 0.5
         manual_input = self._read_pad_to_target()
-        if stop_pressed or float(np.max(np.abs(manual_input))) > 0.12:
+        # M5d : la conduite manuelle UI (/cmd_vel_manual) est une entrée de
+        # reprise au même titre que la manette (déterministe, journalisée).
+        manual_ui = src.manual_snapshot()
+        if manual_ui is not None and manual_ui["vx"] == 0.0 and manual_ui["wz"] == 0.0:
+            manual_ui = None  # une commande UI nulle ne reprend pas la main
+        if stop_pressed or float(np.max(np.abs(manual_input))) > 0.12 or manual_ui is not None:
             src.set_mode("manual")
             self.target_cmd[:] = 0.0
             # Intégration M5 : le frein n'a pas été évalué pendant la période
@@ -451,6 +456,12 @@ class LocomotionController:
             print("[ARBITRE] Reprise de contrôle MANUELLE (manette) — mode manual.", flush=True)
             return False
         snap = src.snapshot()
+        if snap.get("estop"):
+            # /estop opérateur : la mailbox a déjà été purgée par le pont ;
+            # aucune commande n'est transmise tant que l'estop est actif.
+            self.target_cmd[:] = 0.0
+            self._stand_forced = True
+            return True
         if snap["watchdog_expired"]:
             self.target_cmd[:] = 0.0
             if self._auto_stand_pending_since is None:
@@ -499,6 +510,15 @@ class LocomotionController:
 
         if STAIR_TEST:
             self.target_cmd[:] = [PAD_TEST_VX, PAD_TEST_VY, PAD_TEST_YAW]
+        else:
+            # M5d : conduite manuelle UI en repli — la manette native reste
+            # prioritaire (pad factice ou neutre -> commande UI appliquée) ;
+            # l'estop bloque toute commande (manual_snapshot() -> None).
+            src = self.autonomous_source
+            ui_cmd = src.manual_snapshot() if src is not None else None
+            if ui_cmd is not None and float(np.max(np.abs(self.target_cmd))) < 1e-6 \
+                    and not stop_pressed:
+                self.target_cmd[:] = [ui_cmd["vx"], 0.0, ui_cmd["wz"]]
 
         # Frein de station avec ancrage monde + gardien escaliers
         qw, qx, qy, qz = d.qpos[3], d.qpos[4], d.qpos[5], d.qpos[6]

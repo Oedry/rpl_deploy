@@ -104,10 +104,15 @@ class M4CmdBridge:
         self._cfg = _load_cmd_config(config_path)
         self._lock = threading.Lock()
         self._cmd = {"vx": 0.0, "vy": 0.0, "wz": 0.0, "seq": 0, "clamped": False}
+        # Source manuelle UI (M5d) : /cmd_vel_manual — consommée par le chemin
+        # manuel du contrôleur quand la manette est absente/neutre.
+        self._manual = None  # {"vx","wz","stamp"} | None
+        self._estop = False
         self._last_stamp = -1e9            # time.monotonic() du dernier /cmd_vel accepté
         self._mode = "manual"              # manual | autonomous (jamais les deux)
         self._counters = {"received": 0, "accepted": 0, "rejected_lateral": 0,
-                          "rejected_out_of_mode": 0, "clamped": 0, "mode_changes": 0}
+                          "rejected_out_of_mode": 0, "clamped": 0, "mode_changes": 0,
+                          "manual_accepted": 0, "estop_count": 0}
         self._stop = threading.Event()
         self.quit_requested = False
         self._we_initialized_rclpy = False
@@ -128,6 +133,13 @@ class M4CmdBridge:
         qos = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE)
         n.create_subscription(Twist, self._cfg["cmd_topic"], self._on_cmd_vel, qos)
         n.create_subscription(String, self._cfg["mode_topic"], self._on_mode, qos)
+        from geometry_msgs.msg import Twist
+        n.create_subscription(
+            Twist,
+            self._cfg.get("manual_cmd_topic", "/cmd_vel_manual"),
+            self._on_cmd_vel_manual, 5)
+        from std_msgs.msg import Bool as _Bool
+        n.create_subscription(_Bool, "/estop", self._on_estop, 5)
         self._pub_status = n.create_publisher(String, self._cfg["status_topic"], qos)
         self._node.declare_parameter("watchdog_timeout_s", float(self._cfg["watchdog_timeout_s"]))
         self._node.declare_parameter("vx_max_m_s", float(self._cfg["vx_max_m_s"]))
@@ -211,6 +223,65 @@ class M4CmdBridge:
             self._last_stamp = time.monotonic()
             self._counters["accepted"] += 1
 
+    def _on_cmd_vel_manual(self, msg) -> None:
+        """Callback ROS : conduite manuelle UI (M5d). Mailbox uniquement.
+
+        Rejeté si estop actif ; vy rejeté (non supporté) ; clamp identique à
+        la voie autonome (limites + enveloppes combinées PROVISOIRES)."""
+        vx, vy, wz = float(msg.linear.x), float(msg.linear.y), float(msg.angular.z)
+        if not all(math.isfinite(v) for v in (vx, vy, wz)):
+            return
+        with self._lock:
+            if self._estop:
+                return
+            if abs(vy) > float(self._cfg["vy_eps"]):
+                self._counters["rejected_lateral"] += 1
+                return
+            vx_max = float(self._cfg["vx_max_m_s"])
+            wz_max = float(self._cfg["wz_max_rad_s"])
+            vx = _clamp(vx, vx_max)
+            wz = _clamp(wz, wz_max)
+            combo = float(self._cfg["combo_vx_scale_at_max_wz"])
+            if abs(vx) > 1e-3 and abs(wz) > 1e-3:
+                wz_transit = float(self._cfg["wz_transit_max_rad_s"])
+                wz = _clamp(wz, wz_transit)
+            wz_frac = abs(wz) / wz_max if wz_max > 0 else 0.0
+            vx = _clamp(vx, vx_max * (1.0 - (1.0 - combo) * wz_frac))
+            self._manual = {"vx": vx, "wz": wz, "stamp": time.monotonic()}
+            self._counters["manual_accepted"] += 1
+
+    def _on_estop(self, msg) -> None:
+        """Callback ROS : arrêt d'urgence opérateur (/estop Bool).
+
+        True -> mailbox autonome et manuelle purgées, mode rendu au manuel ;
+        False -> relâche l'estop (ni le simulateur ni le contrôleur ne sont
+        touchés directement : l'arrêt passe par la stance du contrôleur)."""
+        active = bool(msg.data)
+        with self._lock:
+            if active and not self._estop:
+                self._counters["estop_count"] += 1
+            self._estop = active
+            if active:
+                self._cmd = {"vx": 0.0, "vy": 0.0, "wz": 0.0,
+                             "seq": self._cmd["seq"] + 1, "clamped": False}
+                self._manual = None
+                if self._mode != "manual":
+                    self._mode = "manual"
+                    self._counters["mode_changes"] += 1
+
+    def manual_snapshot(self) -> dict | None:
+        """Dernière commande manuelle UI si fraîche (timeout mural), sinon None.
+
+        Consommé par le chemin manuel du contrôleur (50 Hz) : l'UI ne pilote
+        que si la manette est absente/neutre — jamais de concurrence."""
+        timeout = float(self._cfg.get("manual_timeout_s", 0.5))
+        with self._lock:
+            if self._estop or self._manual is None:
+                return None
+            if time.monotonic() - self._manual["stamp"] > timeout:
+                return None
+            return {"vx": self._manual["vx"], "wz": self._manual["wz"]}
+
     def _on_mode(self, msg) -> None:
         req = str(msg.data).strip().lower()
         if req in ("manual", "autonomous"):
@@ -245,12 +316,14 @@ class M4CmdBridge:
             mode = self._mode
             age = (time.monotonic() - self._last_stamp) if self._last_stamp > 0 else float("inf")
             cmd = dict(self._cmd)
+            estop = self._estop
         return {
             "mode": mode,
             "vx": cmd["vx"], "vy": cmd["vy"], "wz": cmd["wz"],
             "seq": cmd["seq"], "clamped": cmd["clamped"],
             "watchdog_expired": mode == "autonomous" and age > timeout,
             "last_cmd_age_s": age if age != float("inf") else -1.0,
+            "estop": estop,
         }
 
     def debug_state(self) -> dict:
@@ -263,6 +336,7 @@ class M4CmdBridge:
             "mode": mode,
             "watchdog": "expired" if (mode == "autonomous" and
                                       age > float(self._cfg["watchdog_timeout_s"])) else "ok",
+            "estop": self._estop,
             "watchdog_timeout_s": float(self._cfg["watchdog_timeout_s"]),
             "last_cmd": {k: cmd[k] for k in ("vx", "vy", "wz")},
             "last_cmd_age_s": round(age, 3) if age >= 0 else -1.0,

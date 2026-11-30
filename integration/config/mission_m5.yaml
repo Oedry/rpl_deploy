@@ -17,3 +17,9 @@ safe_stop:
   watchdog_timeout_s: 5.0     # PROVISOIRE : couvre les pauses scan_manager               # attente watchdog M4 (0.5 s) + settle stance
 
 g1_scanner_root: /rpl/integration/scanner   # racine scanner vendoré
+
+# Façade action (M5d) : ce nœud sert /scan_object pour l'UI opérateur
+# (inchangée) et transfère vers scan_manager lancé avec
+# G1_SCAN_ACTION=scan_object_exec. false = comportement M5c historique
+# (le nœud n'écoute que /g1_pipeline/mission_cmd).
+facade: true
