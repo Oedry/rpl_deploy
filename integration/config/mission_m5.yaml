@@ -1,0 +1,18 @@
+# mission_m5.yaml — configuration orchestrateur de mission (M5c).
+# Toutes les valeurs marquees PROVISOIRE ne sont pas caractérisées.
+
+mission:
+  # Pose de l'objet/cible de scan par défaut (repère map) — PROVISOIRE :
+  # remplacée par le clic opérateur (frame operator_click) dans le flux UI.
+  default_target_xyz: [0.0, 0.0, 0.3]
+  bounding_radius_m: 0.45     # PROVISOIRE : cible de test du socle
+  view_count: 8               # vues orbitales (scan_manager : 12 secteurs)
+
+reconstruction:
+  timeout_s: 900              # temps MURAL max du sous-process TSDF
+  # `python3 -m g1_recon.reconstruct <bag> --pose-source tf` (poses TF M3)
+
+safe_stop:
+  settle_s: 2.0               # attente watchdog M4 (0.5 s) + settle stance
+
+g1_scanner_root: /rpl/integration/scanner   # racine scanner vendoré

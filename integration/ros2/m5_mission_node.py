@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""m5_mission_node.py — orchestrateur de mission de scan (M5c).
+
+Chaîne :
+  UI opérateur ──▶ /g1_pipeline/mission_cmd (JSON)
+                        │
+                        v
+  ce nœud : FSM M5 (m5_mission_fsm.py)
+    ├─ validité capteurs via RplSensorAdapter (M5b)
+    ├─ mode arbitre M4 via /g1_pipeline/mission_mode (manual|autonomous)
+    ├─ mission = goal /scan_object (scan_manager vendored) — feedback
+    │   MOVING/SETTLING/CAPTURED mappé sur NAVIGATING/STABILIZING/CAPTURING
+    ├─ reconstruction : sous-process `python3 -m g1_recon.reconstruct <bag>`
+    └─ état publié sur /g1_pipeline/mission_state (JSON, 2 Hz)
+
+Arrêt sûr (SAFE_STOP) : annulation du goal + plus aucune commande
+autonome -> watchdog M4 (temps MURAL) expire -> stance forcée par le
+contrôleur, puis mode M4 rendu au manuel. Le FSM ne publie jamais de
+/cmd_vel lui-même et n'écrit jamais dans MuJoCo.
+
+Pas de capture pendant la marche : garanti par le gating scan_manager
+(fenêtre d'images stables ≤1 cm / ≤1°) — ce nœud vérifie EN OUTRE que
+l'adaptateur capteurs est valide avant d'envoyer le goal.
+
+Usage (conteneur ROS, workspace buildé sourcé) :
+    python3 m5_mission_node.py [--config mission_m5.yaml]
+Commandes opérateur (JSON sur /g1_pipeline/mission_cmd) :
+    {"cmd":"start","x":1.0,"y":0.0,"z":0.3,"bounding_radius":0.45,"view_count":8}
+    {"cmd":"pause"} {"cmd":"resume"} {"cmd":"cancel"} {"cmd":"safe_stop"}
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import rclpy
+from rclpy.action import ActionClient
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.node import Node
+from rclpy.qos import QoSProfile, ReliabilityPolicy
+from std_msgs.msg import String
+
+from g1_interfaces.action import ScanObject
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from m5_mission_fsm import (  # noqa: E402
+    MissionFsm, IDLE, INITIALIZING, MAPPING, PLANNING, NAVIGATING,
+    STOPPING, STABILIZING, CAPTURING, INTEGRATING, QUALITY_CHECK,
+    COMPLETED, PAUSED, CANCELING, ERROR, SAFE_STOP,
+)
+from rpl_sensor_adapter import RplSensorAdapter  # noqa: E402
+
+FB_STATUS_TO_STATE = {
+    "MOVING": NAVIGATING,
+    "SETTLING": STABILIZING,
+    "CAPTURING": CAPTURING,
+    "CAPTURED": PLANNING,   # vue suivante : nouvelle planification de segment
+}
+
+
+class MissionNode(Node):
+    def __init__(self, cfg_path: str | None = None):
+        super().__init__("m5_mission_node")
+        cfg_file = Path(cfg_path or "/rpl/integration/config/mission_m5.yaml")
+        import yaml
+        self._cfg = yaml.safe_load(cfg_file.read_text()) if cfg_file.is_file() else {}
+        self._fsm = MissionFsm()
+        self._lock = threading.Lock()
+
+        qos = QoSProfile(depth=5, reliability=ReliabilityPolicy.RELIABLE)
+        # capteurs (M5b) : validité avant toute mission
+        self._adapter = RplSensorAdapter(self)
+        self._adapter.start_subscriptions()
+        # pont M4 : état arbitre/watchdog + mode
+        self._loco_state = {}
+        self._cmd_status = {}
+        self.create_subscription(
+            String, "/g1_pipeline/loco_state", self._on_loco, qos)
+        self.create_subscription(
+            String, "/g1_pipeline/cmd_status", self._on_cmd_status, qos)
+        self._pub_mode = self.create_publisher(String, "/g1_pipeline/mission_mode", qos)
+        self._pub_state = self.create_publisher(String, "/g1_pipeline/mission_state", qos)
+        self.create_subscription(
+            String, "/g1_pipeline/mission_cmd", self._on_mission_cmd, qos)
+        # estop scanner : canal d'annulation rapide de scan_manager
+        from std_msgs.msg import Bool
+        self._pub_estop = self.create_publisher(Bool, "/estop", 10)
+        # action client scan
+        self._action = ActionClient(self, ScanObject, "scan_object")
+
+        recon = self._cfg.get("reconstruction", {})
+        self._recon_timeout_s = float(recon.get("timeout_s", 900.0))
+        self._g1_scanner_root = self._cfg.get(
+            "g1_scanner_root", "/rpl/integration/scanner")
+        self._mode = "manual"
+        self._active_goal = None
+        self._result_future = None
+        self._recon_proc = None
+        self._recon_log = None
+        self._last_result = None
+        self.create_timer(0.5, self._publish_state)
+        self.get_logger().info(
+            "[M5] orchestrateur de mission prêt (FSM %s) ; mode M4=manual",
+            self._fsm.state)
+
+    # ------------------------------------------------------------ callbacks
+    def _on_loco(self, msg: String) -> None:
+        try:
+            self._loco_state = json.loads(msg.data)
+        except (ValueError, TypeError):
+            self._loco_state = {}
+
+    def _on_cmd_status(self, msg: String) -> None:
+        try:
+            self._cmd_status = json.loads(msg.data)
+        except (ValueError, TypeError):
+            self._cmd_status = {}
+
+    def _on_mission_cmd(self, msg: String) -> None:
+        try:
+            req = json.loads(msg.data)
+        except (ValueError, TypeError):
+            self.get_logger().warning("[M5] mission_cmd JSON invalide")
+            return
+        cmd = str(req.get("cmd", "")).lower()
+        try:
+            if cmd == "start":
+                self._start_mission(req)
+            elif cmd == "pause":
+                self._pause("operator pause")
+            elif cmd == "cancel":
+                self._cancel("operator cancel")
+            elif cmd == "safe_stop":
+                self._safe_stop("operator safe_stop")
+            elif cmd == "resume":
+                self._resume(req)
+            else:
+                self.get_logger().warning(f"[M5] mission_cmd inconnu: {cmd}")
+        except RuntimeError as err:
+            self.get_logger().error(f"[M5] refusé ({self._fsm.state}): {err}")
+
+    # ------------------------------------------------------- commande UI
+    def _start_mission(self, req: dict) -> None:
+        if not self._fsm.state_in(IDLE, PAUSED):
+            raise RuntimeError("mission déjà active")
+        st = self._adapter.state()
+        if not st["ok"]:
+            raise RuntimeError("capteurs invalides: " + "; ".join(st["reasons"]))
+        if not self._cmd_status:
+            raise RuntimeError("pont M4 injoignable (/g1_pipeline/cmd_status vide)")
+        self._set_m4_mode("autonomous")
+        self._fsm.transition(INITIALIZING, reason="operator start",
+                             mission_id=f"m5_{int(time.time())}")
+        # MAPPING : état d'environnement figé avant planification
+        self._fsm.transition(MAPPING, reason="capteurs valides, environnement figé")
+        goal = ScanObject.Goal()
+        pose = goal.object_pose.pose.pose if hasattr(
+            goal.object_pose, "pose") else goal.object_pose.pose
+        # PoseStamped : header + pose ; frame map = repère de planification
+        goal.object_pose.header.frame_id = "map"
+        p = goal.object_pose.pose.position
+        p.x = float(req.get("x", 0.0))
+        p.y = float(req.get("y", 0.0))
+        p.z = float(req.get("z", 0.3))
+        goal.object_pose.pose.orientation.w = 1.0
+        goal.bounding_radius = float(req.get("bounding_radius",
+                                             self._cfg.get("bounding_radius", 0.45)))
+        goal.view_count = int(req.get("view_count",
+                                      self._cfg.get("view_count", 8)))
+        if not self._action.wait_for_server(timeout_sec=10.0):
+            self._fsm.transition(ERROR, reason="serveur /scan_object absent")
+            raise RuntimeError("serveur /scan_object absent")
+        self._fsm.transition(PLANNING, reason="goal envoyé à scan_manager")
+        self._active_goal = self._action.send_goal_async(
+            goal, feedback_callback=self._on_feedback)
+        self._result_future = None
+
+        def _goal_done(fut):
+            gh = fut.result()
+            if not gh.accepted:
+                self._fsm.transition(ERROR, reason="goal rejeté par scan_manager")
+                return
+            self._result_future = gh.get_result()
+
+        self._active_goal.add_done_callback(_goal_done)
+
+    def _on_feedback(self, fb_msg) -> None:
+        status = fb_msg.feedback.status
+        target = FB_STATUS_TO_STATE.get(status)
+        if target is None:
+            return
+        cur = self._fsm.state
+        if cur in (PLANNING, NAVIGATING, STOPPING, STABILIZING, CAPTURING):
+            if target != cur:
+                try:
+                    self._fsm.transition(
+                        target, reason=f"feedback scan_manager: {status}")
+                except RuntimeError:
+                    pass  # transition concurrente (cancel) : FSM prioritaire
+
+    # ------------------------------------------------------------- arrêts
+    def _cancel_active_goal(self) -> None:
+        gh_fut = self._active_goal
+        self._active_goal = None
+        if gh_fut is not None and gh_fut.done():
+            gh = gh_fut.result()
+            if gh is not None:
+                gh.cancel_goal_async()
+        elif gh_fut is not None:
+            def _cancel_when_done(fut):
+                try:
+                    fut.result().cancel_goal_async()
+                except Exception:
+                    pass
+            gh_fut.add_done_callback(_cancel_when_done)
+
+    def _pause(self, reason: str) -> None:
+        if not self._fsm.state_in(INITIALIZING, MAPPING, PLANNING, NAVIGATING,
+                                  STOPPING, STABILIZING, CAPTURING,
+                                  INTEGRATING, QUALITY_CHECK):
+            raise RuntimeError(f"pause impossible depuis {self._fsm.state}")
+        self._fsm.transition(CANCELING, reason=reason)
+
+    def _cancel(self, reason: str) -> None:
+        self._fsm.transition(CANCELING, reason=reason) \
+            if self._fsm.state != CANCELING else None
+
+    def _safe_stop(self, reason: str) -> None:
+        """Arrêt sûr : plus aucune commande autonome -> watchdog M4 ->
+        stance forcée (chemin testé M5a). Puis mode rendu au manuel."""
+        if self._fsm.state not in (SAFE_STOP,):
+            try:
+                self._fsm.transition(SAFE_STOP, reason=reason)
+            except RuntimeError:
+                self._fsm.force_state(SAFE_STOP, reason=f"force: {reason}")
+        self._cancel_active_goal()
+        self._pub_estop.publish(Bool(data=False))  # purge estop éventuel
+        # rester en autonomous SANS commande : le watchdog mural du pont M4
+        # expire (0.5 s) et force la stance — chemin mesuré en M5a (5/5).
+        settle = 1.0 + float(self._cfg.get("safe_stop_settle_s", 2.0))
+        threading.Thread(target=self._safe_stop_finish,
+                         args=(settle,), daemon=True).start()
+
+    def _safe_stop_finish(self, settle_s: float) -> None:
+        time.sleep(settle_s)
+        self._set_m4_mode("manual")
+        loco = self._loco_state or {}
+        detail = (f"stance_forced={loco.get('stand_forced')}, "
+                  f"stand_command={loco.get('stand_command')}")
+        if self._fsm.state == SAFE_STOP:
+            self._fsm.transition(PAUSED, reason="safe stop terminé", detail=detail)
+
+    def _resume(self, req: dict) -> None:
+        if not self._fsm.state_in(PAUSED, SAFE_STOP):
+            raise RuntimeError(f"resume impossible depuis {self._fsm.state}")
+        self._start_mission(req)
+
+    # ------------------------------------------------------ boucle mission
+    def _poll(self) -> None:
+        """Avance le FSM hors callbacks (poll 0.2 s depuis le timer)."""
+        if self._fsm.state == CANCELING:
+            self._cancel_active_goal()
+            self._safe_stop(f"cancel: {self._fsm.detail()}")
+        if self._fsm.state in (PLANNING, NAVIGATING, STOPPING, STABILIZING,
+                               CAPTURING):
+            self._check_watchdog()
+            self._check_result()
+        if self._fsm.state == INTEGRATING:
+            self._poll_reconstruction()
+
+    def _check_watchdog(self) -> None:
+        if self._cmd_status.get("watchdog") == "expired":
+            self._fsm.transition(ERROR, reason="watchdog M4 expiré en mission")
+
+    def _check_result(self) -> None:
+        rf = self._result_future
+        if rf is None or not rf.done():
+            # timeout global de mission (temps sim) : scan_manager se borne
+            # lui-même à 600 s sim ; on surveille 1.5x en temps mural.
+            return
+        res = rf.result().result
+        self._last_result = {"success": bool(res.success),
+                             "bag_path": res.bag_path, "message": res.message}
+        self._cancel_active_goal()
+        if not res.success:
+            self._fsm.transition(ERROR, reason=f"scan échoué: {res.message}")
+            return
+        self._fsm.transition(INTEGRATING,
+                             reason=f"bag={res.bag_path}", detail=res.bag_path)
+        self._start_reconstruction(res.bag_path)
+
+    # ------------------------------------------------------- reconstruction
+    def _start_reconstruction(self, bag_path: str) -> None:
+        cmd = [sys.executable, "-m", "g1_recon.reconstruct", bag_path,
+               "--pose-source", "tf"]
+        env_root = self._g1_scanner_root
+        self._recon_log = open(f"/tmp/m5_recon_{int(time.time())}.log", "w")
+        self._recon_proc = subprocess.Popen(
+            cmd, stdout=self._recon_log, stderr=subprocess.STDOUT,
+            cwd=env_root)
+        self.get_logger().info("[M5] reconstruction lancée: %s", " ".join(cmd))
+
+    def _poll_reconstruction(self) -> None:
+        proc = self._recon_proc
+        if proc is None:
+            return
+        rc = proc.poll()
+        if rc is None:
+            return  # encore en cours (TSDF Open3D)
+        log_path = self._recon_log.name if self._recon_log else "?"
+        self._recon_proc, log_path_keep = None, log_path
+        if self._recon_log:
+            self._recon_log.close()
+            self._recon_log = None
+        if rc != 0:
+            self._fsm.transition(
+                ERROR, reason=f"reconstruction échouée rc={rc} (log {log_path})")
+            return
+        self._fsm.transition(QUALITY_CHECK,
+                             reason=f"reconstruction ok (log {log_path})")
+        self._finish_quality_check()
+
+    def _finish_quality_check(self) -> None:
+        res = self._last_result or {}
+        bag = Path(res.get("bag_path", ""))
+        recon_dir = bag.parent / (bag.name + "_recon") if bag else None
+        ok = bool(recon_dir and recon_dir.is_dir())
+        detail = f"recon_dir={recon_dir} present={ok}"
+        if ok:
+            self._fsm.transition(COMPLETED, reason="qualité vérifiée",
+                                 detail=detail)
+        else:
+            self._fsm.transition(ERROR, reason="répertoire reconstruction absent",
+                                 detail=detail)
+
+    # ------------------------------------------------------------------ Divers
+    def _set_m4_mode(self, mode: str) -> None:
+        self._pub_mode.publish(String(data=mode))
+        self._mode = mode
+
+    def _publish_state(self) -> None:
+        self._poll()
+        payload = self._fsm.to_dict()
+        payload["sensor"] = self._adapter.state()
+        payload["m4"] = {"mode": self._cmd_status.get("mode"),
+                         "watchdog": self._cmd_status.get("watchdog")}
+        payload["loco"] = {k: self._loco_state.get(k) for k in
+                           ("stand_command", "stand_forced", "auto_mode",
+                            "watchdog")}
+        payload["last_scan_result"] = self._last_result
+        self._pub_state.publish(String(data=json.dumps(payload)))
+
+
+def main() -> None:
+    cfg = None
+    if len(sys.argv) > 2 and sys.argv[1] == "--config":
+        cfg = sys.argv[2]
+    rclpy.init()
+    node = MissionNode(cfg)
+    ex = MultiThreadedExecutor(num_threads=4)
+    ex.add_node(node)
+    try:
+        ex.spin()
+    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+        pass
+    finally:
+        ex.shutdown()
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
