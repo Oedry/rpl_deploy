@@ -1,0 +1,46 @@
+{
+ "model": "/rpl/deploy/deploy_mujoco/scene/rpl_terrain_29dof.xml",
+ "nkey": 0,
+ "postures": {
+  "stand_qpos0": {
+   "radius_m": 0.3385,
+   "worst_geom": "geom75"
+  },
+  "left_hip_roll_joint+0.3": {
+   "radius_m": 0.3616,
+   "worst_geom": "geom34"
+  },
+  "right_hip_roll_joint+-0.3": {
+   "radius_m": 0.3616,
+   "worst_geom": "geom34"
+  },
+  "left_shoulder_roll_joint+0.6": {
+   "radius_m": 0.3962,
+   "worst_geom": "geom75"
+  },
+  "right_shoulder_roll_joint+-0.6": {
+   "radius_m": 0.3962,
+   "worst_geom": "geom75"
+  },
+  "left_hip_pitch_joint-0.6": {
+   "radius_m": 0.5076,
+   "worst_geom": "geom34"
+  },
+  "left_hip_pitch_joint+0.6": {
+   "radius_m": 0.451,
+   "worst_geom": "geom32"
+  },
+  "right_hip_pitch_joint-0.6": {
+   "radius_m": 0.5076,
+   "worst_geom": "geom50"
+  },
+  "right_hip_pitch_joint+0.6": {
+   "radius_m": 0.451,
+   "worst_geom": "geom48"
+  }
+ },
+ "envelope_max_m": 0.5076,
+ "recommended_robot_radius_m": 0.55,
+ "safety_margin_m": 0.42,
+ "recommended_clearance_m": 0.97
+}

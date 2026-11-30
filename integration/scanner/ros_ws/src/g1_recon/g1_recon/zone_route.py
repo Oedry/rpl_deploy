@@ -16,7 +16,18 @@ SAFETY_MARGIN_M = 0.42
 LANE_OVERLAP = 0.60
 RING_VIEWS = 8
 RING_RADIUS_M = 0.8
-ROBOT_RADIUS_M = 0.35
+
+# Rayon robot mesuré sur le modèle RPL 29 DOF (M5a, integration/tools/
+# m5a_footprint.py, integration/results/m5a/footprint_report.json) :
+# debout 0.339 m, hanches écartées 0.362 m, épaules 0.396 m, balancement
+# des jambes en marche 0.451-0.508 m. La valeur 0.35 héritée du scanner
+# historique ne couvrait que la posture immobile. La valeur retenue couvre
+# le transit (pire cas mesuré arrondi à 5 cm). Surcharge possible par
+# G1_ROBOT_RADIUS_M.
+import os as _os
+ROBOT_RADIUS_M = float(
+    _os.environ.get("G1_ROBOT_RADIUS_M", "0.55")
+)
 
 
 def camera_ground_footprint(cam_height_m, pitch_down_rad, vfov_deg,
