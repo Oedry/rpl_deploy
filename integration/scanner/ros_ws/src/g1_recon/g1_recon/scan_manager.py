@@ -240,6 +240,22 @@ class ScanManager(Node):
                 self._condition.wait(min(remaining, 0.1))
             return self._pose, self._clock_s
 
+    @staticmethod
+    def _nearest_stamp(table, stamp, tol_ns):
+        """Stamp le plus proche dans table (dict), à tolérance tol_ns.
+
+        Intégration RPL (M5b/M5c) : le pont M3 publie /tf (50 Hz) et les
+        images (cadence caméra) depuis des instants distincts — le match
+        exact hérité du backend historique (même frame pour TF et images)
+        n'est plus garanti. Tolérance 100 ms, même principe que
+        rpl_sensor_adapter (max_tf_age_ns)."""
+        best, bestd = None, None
+        for s in table:
+            d = abs(s - stamp)
+            if d <= tol_ns and (bestd is None or d < bestd):
+                best, bestd = s, d
+        return best
+
     def _wait_for_stable_frames(
         self,
         after_stamp_ns,
@@ -255,14 +271,26 @@ class ScanManager(Node):
             if self._scan_cancelled(goal_handle, cancel_event):
                 raise RuntimeError("scan cancelled while waiting for stable images")
             with self._condition:
-                candidates = [
-                    (stamp, wall_ns, self._pose_by_stamp[stamp],
-                     self._camera_xy_by_stamp[stamp])
-                    for stamp, wall_ns in self._images
-                    if stamp > after_stamp_ns
-                    and stamp in self._pose_by_stamp
-                    and stamp in self._camera_xy_by_stamp
-                ]
+                tol_ns = 100_000_000
+                candidates = []
+                for stamp, wall_ns in self._images:
+                    if stamp <= after_stamp_ns:
+                        continue
+                    pose_stamp = (stamp if stamp in self._pose_by_stamp
+                                  else self._nearest_stamp(
+                                      self._pose_by_stamp, stamp, tol_ns))
+                    if pose_stamp is None:
+                        continue
+                    cam_stamp = (stamp if stamp in self._camera_xy_by_stamp
+                                 else self._nearest_stamp(
+                                     self._camera_xy_by_stamp, stamp, tol_ns))
+                    if cam_stamp is None:
+                        continue
+                    candidates.append((
+                        stamp, wall_ns,
+                        self._pose_by_stamp[pose_stamp],
+                        self._camera_xy_by_stamp[cam_stamp],
+                    ))
                 if len(candidates) >= required:
                     selected = candidates
                     while (

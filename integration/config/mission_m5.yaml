@@ -13,6 +13,7 @@ reconstruction:
   # `python3 -m g1_recon.reconstruct <bag> --pose-source tf` (poses TF M3)
 
 safe_stop:
-  settle_s: 2.0               # attente watchdog M4 (0.5 s) + settle stance
+  settle_s: 2.0
+  watchdog_timeout_s: 5.0     # PROVISOIRE : couvre les pauses scan_manager               # attente watchdog M4 (0.5 s) + settle stance
 
 g1_scanner_root: /rpl/integration/scanner   # racine scanner vendoré

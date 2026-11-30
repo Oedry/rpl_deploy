@@ -60,6 +60,15 @@ def _load_cmd_config(config_path: str = "") -> dict:
     for k in DEFAULT_CFG:
         if k in block and block[k] is not None:
             cfg[k] = block[k]
+    #Override env : PAD_WATCHDOG_TIMEOUT_S (mission M5 : le scan_manager
+    # marque des pauses légitimes entre waypoints / pendant la stabilisation ;
+    # 0.5 s est calibré pour la cadence manette, 5 s couvre ces pauses tout
+    # en détectant un publisher mort).
+    if os.environ.get("PAD_WATCHDOG_TIMEOUT_S"):
+        try:
+            cfg["watchdog_timeout_s"] = float(os.environ["PAD_WATCHDOG_TIMEOUT_S"])
+        except ValueError:
+            pass
     return cfg
 
 

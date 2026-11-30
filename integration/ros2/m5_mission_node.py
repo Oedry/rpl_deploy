@@ -271,8 +271,13 @@ class MissionNode(Node):
             self._poll_reconstruction()
 
     def _check_watchdog(self) -> None:
-        if self._cmd_status.get("watchdog") == "expired":
-            self._fsm.transition(ERROR, reason="watchdog M4 expiré en mission")
+        # Seulement en phase de déplacement : en STABILIZING/CAPTURING, le
+        # scan_manager n'envoie volontairement aucune commande (le robot
+        # doit être immobile) — l'expiration du watchdog y est attendue et
+        # même utile (stance forcée avant capture).
+        if (self._fsm.state in (PLANNING, NAVIGATING)
+                and self._cmd_status.get("watchdog") == "expired"):
+            self._cancel("watchdog M4 expiré en phase de déplacement")
 
     def _check_result(self) -> None:
         rf = self._result_future
