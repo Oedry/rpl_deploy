@@ -1,0 +1,35 @@
+<mujoco model="g1_recon_test_box">
+  <compiler angle="radian"/>
+  <option gravity="0 0 -9.81"/>
+
+  <visual>
+    <rgba haze="0.8 0.8 0.8 1"/>
+  </visual>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.75 0.75 0.75"
+             rgb2="0.55 0.55 0.55" width="512" height="512"/>
+    <material name="ground" texture="grid" texrepeat="8 8" texuniform="true"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 0 2" dir="0 0 -1" diffuse="1 1 1"/>
+    <geom name="ground" type="plane" size="2 2 0.01" material="ground"/>
+
+    <geom name="front_red" type="box" size="0.101 0.061 0.001"
+          pos="0 0.0605 0.04" rgba="1 0.15 0.15 1"/>
+    <geom name="back_blue" type="box" size="0.101 0.061 0.001"
+          pos="0 -0.0605 0.04" rgba="0.15 0.15 1 1"/>
+    <geom name="left_green" type="box" size="0.001 0.061 0.041"
+          pos="-0.101 0 0.04" rgba="0.15 1 0.15 1"/>
+    <geom name="right_yellow" type="box" size="0.001 0.061 0.041"
+          pos="0.101 0 0.04" rgba="1 1 0.15 1"/>
+    <geom name="top_cyan" type="box" size="0.101 0.061 0.001"
+          pos="0 0 0.081" rgba="0.15 1 1 1"/>
+    <geom name="bottom_magenta" type="box" size="0.101 0.061 0.001"
+          pos="0 0 -0.001" rgba="1 0.15 1 1"/>
+
+    <camera name="scan_camera" pos="0.50 0 0.32"
+            quat="0.9238795 0 -0.3826834 0" fovy="60"/>
+  </worldbody>
+</mujoco>

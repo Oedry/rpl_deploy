@@ -1,0 +1,31 @@
+object:
+  size_xyz: [0.20, 0.12, 0.08]
+  position_xyz: [0.0, 0.0, 0.04]
+  red: [1.0, 0.15, 0.15, 1.0]
+  green: [0.15, 1.0, 0.15, 1.0]
+  blue: [0.15, 0.15, 1.0, 1.0]
+  yellow: [1.0, 1.0, 0.15, 1.0]
+  cyan: [0.15, 1.0, 1.0, 1.0]
+  magenta: [1.0, 0.15, 1.0, 1.0]
+
+camera:
+  width: 640
+  height: 480
+  vfov_deg: 60.0
+  orbit_radius: 0.50
+  orbit_height: 0.32
+  view_count: 12
+
+render:
+  near_plane_m: 0.01
+  far_plane_m: 2.0
+
+reconstruction:
+  voxel_size_m: 0.003
+  truncation_m: 0.012
+  timestamp_tolerance_ns: 1000000
+  reprojection_error_threshold_m: 0.006
+  scale_error_threshold_mm: 6.0
+  plane_ransac_distance_m: 0.006
+  plane_ransac_iterations: 1000
+  plane_keep_margin_m: 0.006

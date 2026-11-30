@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CycloneDDS>
+  <Domain>
+    <General>
+      <Interfaces>
+        <NetworkInterface name="INTERFACE_TO_CONFIRM"/>
+      </Interfaces>
+    </General>
+  </Domain>
+</CycloneDDS>

@@ -1,0 +1,19 @@
+<mujoco model="g1_scan">
+    <include file="/workspace/models/unitree_mujoco/unitree_robots/g1/g1_23dof.xml"/>
+
+    <worldbody>
+        <!-- Sensor mounting point on the G1 head -->
+        <body name="d435i_mount"
+              pos="0.0039635 0 -0.054"
+              quat="1 0 0 0"
+              parent="torso_link">
+
+            <!-- RGB camera -->
+            <camera name="d435i_rgb"
+                    pos="0 0 0"
+                    quat="0.7071 0 -0.7071 0"
+                    fovy="69"/>
+
+        </body>
+    </worldbody>
+</mujoco>

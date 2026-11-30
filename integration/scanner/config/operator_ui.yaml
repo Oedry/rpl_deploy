@@ -1,0 +1,10 @@
+operator_ui:
+  host: 127.0.0.1
+  port: 8090
+  image_buffer: 30
+  mjpeg_rate_hz: 10
+  jpeg_quality: 70
+  selection_window: 7
+  default_radius_m: 0.15
+  default_view_count: 12
+  scan_timeout_s: 700

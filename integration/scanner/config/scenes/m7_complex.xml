@@ -1,0 +1,42 @@
+<mujoco model="m7_complex_objects">
+  <option timestep="0.002"/>
+  <visual>
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="flat" rgb1="0.9 0.9 0.9" rgb2="0.9 0.9 0.9" width="32" height="32"/>
+    <material name="gray" rgba="0.7 0.7 0.7 1"/>
+    <material name="cup_red" rgba="0.85 0.3 0.3 1"/>
+    <material name="tray_blue" rgba="0.3 0.4 0.85 1"/>
+    <material name="content_yellow" rgba="0.9 0.8 0.2 1"/>
+    <material name="rod_green" rgba="0.2 0.8 0.3 1"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 2.5" dir="0 0 -1" diffuse="0.8 0.8 0.8"/>
+    <geom name="floor" type="plane" size="3 3 0.05" material="gray"/>
+
+    <body name="cup" pos="-0.6 0 0">
+      <geom name="cup_wall" type="cylinder" size="0.04 0.045" material="cup_red"/>
+      <geom name="cup_cavity" type="cylinder" size="0.033 0.0425" material="cup_red"
+            contype="0" conaffinity="0" group="0" pos="0 0 0.0048"/>
+      <geom name="cup_bottom" type="cylinder" size="0.033 0.0025" material="cup_red" pos="0 0 0.0025"/>
+      <geom name="handle_a" type="capsule" fromto="0.04 0 0.05 0.075 0 0.07" size="0.005" material="cup_red"/>
+      <geom name="handle_b" type="capsule" fromto="0.075 0 0.07 0.04 0 0.09" size="0.005" material="cup_red"/>
+    </body>
+
+    <body name="tray" pos="0 0 0">
+      <geom name="tray_floor" type="box" size="0.05 0.05 0.0025" material="tray_blue" pos="0 0 0.0025"/>
+      <geom name="wall_n" type="box" size="0.05 0.0025 0.02" material="tray_blue" pos="0 0.0475 0.0225"/>
+      <geom name="wall_s" type="box" size="0.05 0.0025 0.02" material="tray_blue" pos="0 -0.0475 0.0225"/>
+      <geom name="wall_e" type="box" size="0.0025 0.045 0.02" material="tray_blue" pos="0.0475 0 0.0225"/>
+      <geom name="wall_w" type="box" size="0.0025 0.045 0.02" material="tray_blue" pos="-0.0475 0 0.0225"/>
+      <geom name="content_sphere" type="sphere" size="0.015" material="content_yellow" pos="0.02 0.02 0.0175"/>
+      <geom name="content_cyl" type="cylinder" size="0.01 0.015" material="content_yellow" pos="-0.02 -0.01 0.0175"/>
+    </body>
+
+    <body name="rods" pos="0.6 0 0">
+      <geom name="rod_thick" type="cylinder" size="0.005 0.075" material="rod_green" pos="-0.04 0 0.075"/>
+      <geom name="rod_thin" type="cylinder" size="0.003 0.075" material="rod_green" pos="0.04 0 0.075"/>
+    </body>
+  </worldbody>
+</mujoco>

@@ -162,3 +162,10 @@ cython_debug/
 logs
 integration/mujoco/generated/
 MUJOCO_LOG.TXT
+
+# M5 : artefacts d'execution du scanner integre (gros bags rosbag2, builds colcon)
+integration/scanner/data/
+integration/scanner/ros_ws/install/
+integration/scanner/ros_ws/log/
+integration/scanner/ros_ws/build/
+integration/scanner/ros_ws/src.zip
