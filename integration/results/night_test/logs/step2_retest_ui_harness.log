@@ -1,0 +1,84 @@
+....                                                                     [100%]
+=============================== warnings summary ===============================
+test/test_operator_ui_http.py::test_camera_click_http_proposes_small_zone_around_measured_point
+  Warning: Exception in thread Thread-2 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_preview_rect_poi_checks_derived_poi_ring
+  Warning: Exception in thread Thread-13 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_scene_select_resets_perception_grid
+  Warning: Exception in thread Thread-24 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_zone_validate_poi_reaches_stored_plan
+  Warning: Exception in thread Thread-33 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+-- Docs: https://docs.pytest.org/en/stable/warnings.html
+4 passed, 14 deselected, 4 warnings in 3.62s

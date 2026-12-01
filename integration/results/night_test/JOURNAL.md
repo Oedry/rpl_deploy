@@ -156,4 +156,39 @@ Caused by recent changes (A) — tests stale vs intended Lot 1 fail-closed behav
 No regression found in the previously-verified tests: test_perception.py 37 passed; test_operator_selection.py 11 passed; test_m5_fsm.py 11/11; test_scan_safety_config.py PASS; test_operator_ui_http.py -k "status_is_json or status_exposes_object_scan_outcome" passed within the full-file run.
 
 ### 1.5 Commit
-(pending)
+Commit "docs(night): step 1 inventory + container test run" (60 files).
+
+## Step 2 - Targeted review of Lot 1 changes
+
+### 2.1 Fail-closed no-live-grid
+- Function level: `validate_zone(polygon, 2.0)` sans obstacles ni gt_debug -> ok=False, code="perception_unavailable", message "A live RGB-D occupancy map is required; unknown space cannot be treated as free." (environment_map.py:253-263). PASS (test_validate_zone_without_obstacles_fails_closed).
+- Pas de fallback silencieux : `obstacle_provider()` lève RuntimeError "scene obstacles are diagnostic-only... (gt_debug=false)" (zone_follow.py:40-44). PASS.
+- HTTP level, ROOT CAUSE FOUND for 3 stale tests: the ui_app harness posted /zone/validate BEFORE the asynchronous first perception ingest completed (frames_ingested==0 at validate time, ingest succeeds ~ms later — verified with an ingest spy: {"ingested": true, "points": 19200}). With Lot 1's gate this yields a refusal; pre-Lot 1 the GT fallback ([] obstacles) masked the race. Fix (test-only): _wait_perception_ready() in the ui_app fixture polls /environment/map until frames_ingested>0.
+- HTTP contract observed: /zone/validate returns HTTP 200 with body ok=false+code=perception_unavailable (gate payload); /selection/propose raises SelectionError -> HTTP 400. New tests: test_zone_validate_refused_when_no_live_grid (forced frames_ingested=0 -> refusal), test_zone_validate_uses_live_grid_when_available (ok=True with grid). PASS x14 (test_night_lot1_failclosed.py).
+
+### 2.2 GT isolation (test_no_gt_in_execution.py, 2 passed)
+AST scan of operator_ui, scan_manager, scan_route, viewpoint_planner, v3_nav, zone_follow, perception, operator_selection, m5_mission_node (integration/ros2). EVERY hit listed (all GUARDED; the test fails on any UNGUARDED hit):
+- operator_ui.py:300 (init scenes cache, if self.gt_debug), 750-754 + 774 (/scenes + /scene/preview handlers behind `if not node.gt_debug: return 404` early-return), 1110-1112 (scene_status, if self.gt_debug), 1146+1161-1185 (_handle_scene_select_gt, called only from handle_scene_select behind the gate at 1128-1131), 1458-1460 (objects/targets block, if self.gt_debug), 1726 (_store_zone_plan scene_xml, if self.gt_debug), 1762 (plan reuse scene comparison, if self.gt_debug), 1924 (handle_selection_propose GT objects, if self.gt_debug).
+- scan_manager.py:951: metadata_name = "ground_truth.yaml" if self.gt_debug else "scan_metadata.yaml" (ternary on the flag).
+- v3_nav.py:40,42 and zone_follow.py:46,48,53 (incl. the "wall" name skip) — inside functions that raise RuntimeError without gt_debug=True (opt-in contract "gt_debug=false").
+- scan_route.py, viewpoint_planner.py, perception.py, operator_selection.py, m5_mission_node.py: NO hits. No hardcoded "wall" outside zone_follow.obstacle_provider (GT parsing, gated).
+Verdict: execution path is vision-only. PASS.
+
+### 2.3 safety_geometry
+- test_safety_geometry.py (existing): 0.55/0.42/0.97. New tests: override G1_ROBOT_RADIUS_M=0.60 -> CLEARANCE 1.02; lower/invalid ("0.54","0.3","-1","nan","abc") raise ValueError (safety_geometry.py:13-19). PASS.
+- Leftover literal grep (planners, excluding comments/strings): NO 0.77 and NO 0.35 clearance literals remain (object_scan_planner CLEARANCE_INFLATION_M = safety_geometry.CLEARANCE_M; environment_map imports the shared constants). Remaining 0.35 hits are UNRELATED constants: environment_map.PROPOSAL_OBSERVATION_STANDOFF_M=0.35 (proposal standoff, not clearance), recon_quality.OBJECT_RADIUS_M=0.35, perception.FREE_IF_HIT_RATIO_BELOW=0.35 (classification ratio), v3_scenes/v4_scenes geometry comments, console_page JS KX/KY. Enforced by test_planners_import_shared_constants_not_literals. PASS.
+
+### 2.4 clicked zone / click depth
+Covered by existing (passing) tests: test_perception.py::test_clicked_zone_polygon_is_centered_and_uses_configured_side, test_camera_click_rejects_depth_outside_configured_range (0.15/8.0 m), test_camera_click_depth_is_axial_metres..., test_camera_click_rejects_missing_valid_depth; HTTP: test_camera_click_http_proposes_small_zone_around_measured_point (default side 1.5 m from operator_ui.yaml default_zone_side_m; polygon returned even if planning rejects). All PASS after the harness race fix.
+
+### 2.5 last_scan_result
+- /status exposes last_scan_result {state, success, message} (test_status_exposes_object_scan_outcome PASS). States: "en cours"/"réussi"/"abandonné" (console_page renderScanOutcome).
+- UI JS: doScanObject uses renderScanOutcome(scanOutcomeFromResponse(j)) — a response WITHOUT state/success/error fields maps to {state:"abandonné", success:false, message:"No scan result was returned."}; .catch renders abandonné too. The object-scan path no longer prints "started" unconditionally. Remaining literal "Scan started" at console_page.py:1321 belongs to the ZONE route launch (doScan, zone mode) which checks `j.error` explicitly first — different feature, kept.
+
+### 2.6 FSM ERROR detail
+m5_mission_fsm.py:137-138,168-172: every transition to ERROR fills detail (from reason, else "mission entered ERROR"/"forced transition to ERROR"); detail exposed in payload. Covered by test_m5_fsm.py checks 4b — 11/11 PASS (re-run in Step 1).
+
+### New test files added (Step 2)
+- test/test_no_gt_in_execution.py — 2 passed (AST GT-isolation scan + helper opt-in raises).
+- test/test_night_lot1_failclosed.py — 12 passed (fail-closed function/HTTP, safety_geometry overrides, literal-grep guard).
+Verdict Step 2: PASS (tests only; NO production code modified).
