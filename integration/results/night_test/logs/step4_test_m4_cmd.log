@@ -1,0 +1,640 @@
+=== Partie A : unitaire (mailbox/arbitre/watchdog) ===
+1796167067.133086 [77]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+[M4] pont de commande actif : cmd=/cmd_vel (vx ±0.5 m/s, wz ±0.4 rad/s PROVISOIRE, vy rejeté), mode=/g1_pipeline/mission_mode, watchdog=5.0 s, statut=/g1_pipeline/cmd_status
+[PASS] A1 mode manual par défaut
+[PASS] A2 cmd ignorée hors mode autonome
+[PASS] A3 mailbox vidée au changement de mode
+[PASS] A4 commande autonome acceptée
+[PASS] A5 watchdog alimenté
+[PASS] A6 commande latérale rejetée
+[PASS] A7 clamp vx/wz + enveloppes combinées — vx=0.34375 wz=0.25
+[PASS] A7b combo wz=0.2 -> vx<=0.375 (pas de cap transit) — vx=0.375 wz=0.2
+[PASS] A7c combo wz=0 -> vx=0.5
+[PASS] A7d rotation pure : wz=max inchangé
+[PASS] A8 watchdog expiré (temps mural)
+[PASS] A9 commande NaN ignorée
+[PASS] A10 mode inconnu rejeté
+[M4] pont de commande arrêté.
+=== Partie B : intégration (session réelle headless, temps réel) ===
+1796167068.538422 [77]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.12)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+[PASS] B0 statut du pont reçu
+[M4] pont de commande actif : cmd=/cmd_vel (vx ±0.5 m/s, wz ±0.4 rad/s PROVISOIRE, vy rejeté), mode=/g1_pipeline/mission_mode, watchdog=5.0 s, statut=/g1_pipeline/cmd_status
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5182:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5182:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1334:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5182:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5705:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2664:(snd_pcm_open_noupdate) Unknown PCM default
+[PAD] Aucune manette — mode sans manette (PAD_ALLOW_NO_PAD=1) : stance seule, cmd=0.
+[PAD] dummy (aucune manette) — 0 axes, 0 boutons
+amdgpu: os_same_file_description couldn't determine if two DRM fds reference the same file description.
+If they do, bad things may happen!
+amdgpu: unknown (family_id, chip_external_rev): (150, 64)
+libEGL warning: egl: failed to create dri2 screen
+amdgpu_device_initialize: amdgpu_query_info(ACCEL_WORKING) failed (-13)
+amdgpu: amdgpu_device_initialize failed.
+libEGL warning: egl: failed to create dri2 screen
+[LOCO] Spawn robot dans la scène à xy=[0.0, 0.0], z=0.78
+[M4] pont de commande attaché au contrôleur
+[FREIN] Actif — ancre=(-0.00,-0.00)
+[LOCO t=  1.0s] pos=(-0.0,+0.0,0.74) cmd=[+0.01,+0.02,-0.01] v=[-0.01,-0.06] esc=+0cm(devant) d_min=nanm
+[PASS] B1 phase initiale en mode manual
+[ARBITRE] WATCHDOG expiré (-1.0 s sans commande) — arrêt autonome.
+[LOCO t=  2.0s] pos=(-0.0,-0.0,0.76) cmd=[+0.00,+0.00,+0.00] v=[+0.01,-0.24] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t=  3.0s] pos=(-0.0,-0.0,0.75) cmd=[+0.00,+0.00,+0.00] v=[+0.03,-0.02] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t=  4.0s] pos=(+0.0,-0.0,0.74) cmd=[+0.00,+0.00,+0.00] v=[-0.00,-0.00] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[PASS] B2 commandes nulles autonomes : immobile — dx=0.020
+[PASS] B2b mode autonomous vu par le sim
+[PASS] B2c watchdog alimenté (pas d'expiration)
+[LOCO t=  5.0s] pos=(+0.1,-0.0,0.75) cmd=[+0.20,+0.00,+0.00] v=[+0.11,-0.02] esc=+0cm(devant) d_min=nanm
+[LOCO t=  6.0s] pos=(+0.2,+0.0,0.75) cmd=[+0.20,+0.00,+0.00] v=[+0.13,+0.11] esc=+0cm(devant) d_min=nanm
+[LOCO t=  7.0s] pos=(+0.3,-0.0,0.76) cmd=[+0.20,+0.00,+0.00] v=[+0.19,-0.28] esc=+0cm(devant) d_min=nanm
+[LOCO t=  8.0s] pos=(+0.5,-0.1,0.76) cmd=[+0.20,+0.00,+0.00] v=[+0.15,+0.11] esc=+0cm(devant) d_min=nanm
+[PASS] B3 marche avant : déplacement > 0.15 m — dx=0.522
+[PASS] B3b aucune chute pendant la marche — zmin=0.743
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t=  9.0s] pos=(+0.6,-0.0,0.76) cmd=[+0.00,+0.00,+0.00] v=[+0.04,-0.03] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t= 10.0s] pos=(+0.6,-0.1,0.74) cmd=[+0.00,+0.00,+0.00] v=[-0.00,+0.00] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t= 11.0s] pos=(+0.6,-0.0,0.74) cmd=[+0.00,+0.00,+0.00] v=[-0.00,+0.00] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[PASS] B4 arrêt : vitesse ~0 — v=0.010
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t= 12.0s] pos=(+0.6,-0.0,0.75) cmd=[+0.00,+0.00,+0.30] v=[-0.03,-0.03] esc=+0cm(devant) d_min=nanm
+[LOCO t= 13.0s] pos=(+0.6,-0.1,0.76) cmd=[+0.00,+0.00,+0.30] v=[-0.00,-0.05] esc=+0cm(devant) d_min=nanm
+[LOCO t= 14.0s] pos=(+0.6,-0.1,0.76) cmd=[+0.00,+0.00,+0.30] v=[-0.03,+0.02] esc=+0cm(devant) d_min=nanm
+[PASS] B5 rotation : |dyaw| > 0.15 rad — dyaw=0.762
+[LOCO t= 15.0s] pos=(+0.6,-0.1,0.76) cmd=[+0.00,+0.00,+0.00] v=[+0.08,-0.09] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t= 16.0s] pos=(+0.6,-0.1,0.75) cmd=[+0.00,+0.00,+0.00] v=[+0.05,+0.01] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[PASS] B6 commande latérale rejetée par le pont — {'received': 145, 'accepted': 135, 'rejected_lateral': 10, 'rejected_out_of_mode': 0, 'clamped': 0, 'mode_changes': 1, 'manual_accepted': 0, 'estop_count': 0}
+[PASS] B6b aucun déplacement latéral — dy=0.010
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t= 17.0s] pos=(+0.6,-0.1,0.74) cmd=[+0.00,+0.00,+0.00] v=[-0.00,-0.00] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t= 18.0s] pos=(+0.6,-0.1,0.74) cmd=[+0.00,+0.00,+0.00] v=[-0.00,+0.00] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t= 19.0s] pos=(+0.6,-0.1,0.74) cmd=[+0.00,+0.00,+0.00] v=[-0.00,-0.00] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t= 20.0s] pos=(+0.6,-0.1,0.74) cmd=[+0.00,+0.00,+0.00] v=[-0.00,+0.00] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[LOCO t= 21.0s] pos=(+0.6,-0.1,0.74) cmd=[+0.00,+0.00,+0.00] v=[-0.00,+0.00] esc=+0cm(devant) d_min=nanm
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] Consigne nulle soutenue -> STAND explicite.
+[ARBITRE] WATCHDOG expiré (5.0 s sans commande) — arrêt autonome.
+[LOCO t= 22.0s] pos=(+0.6,-0.1,0.74) cmd=[+0.00,+0.00,+0.00] v=[-0.00,+0.00] esc=+0cm(devant) d_min=nanm
+[PASS] B7 watchdog expiré puis stance forcée (stand_command -> 0)
+[PASS] B7c déplacement après stance forcée < 0.05 m — dx=0.000
+[PASS] B7c-v vitesse résiduelle en fin de fenêtre < 0.10 — v=0.000
+[LOCO t= 23.0s] pos=(+0.6,-0.0,0.75) cmd=[+0.20,+0.00,+0.00] v=[+0.04,+0.04] esc=+0cm(devant) d_min=nanm
+[LOCO t= 24.0s] pos=(+0.7,+0.0,0.76) cmd=[+0.20,+0.00,+0.00] v=[+0.36,-0.02] esc=+0cm(devant) d_min=nanm
+[LOCO t= 25.0s] pos=(+0.8,+0.1,0.76) cmd=[+0.20,+0.00,+0.00] v=[-0.02,+0.21] esc=+0cm(devant) d_min=nanm
+[PASS] B8 reprise de marche après watchdog (stand->1) — resumed_at=22.58 anchor=21.5
+[FREIN] Actif — ancre=(0.86,0.19)
+[LOCO t= 26.0s] pos=(+0.9,+0.2,0.76) cmd=[-0.05,-0.01,-0.01] v=[+0.07,+0.03] esc=+0cm(devant) d_min=nanm
+[PASS] B9 commandes ignorées après retour manuel — 0 -> 268
+[LOCO t= 27.0s] pos=(+0.9,+0.2,0.76) cmd=[+0.00,+0.00,+0.00] v=[+0.05,-0.07] esc=+0cm(devant) d_min=nanm
+[PASS] B12 estop en marche : stand_command -> 0 malgré commandes continues — stopped_at=27.22
+[LOCO t= 28.0s] pos=(+0.9,+0.3,0.75) cmd=[+0.00,+0.00,+0.00] v=[+0.05,-0.01] esc=+0cm(devant) d_min=nanm
+[PASS] B12b vitesse résiduelle après estop < 0.10 — v=0.050
+[PASS] B12c aucune chute pendant l'estop — z_min=0.746
+[ESTOP] Relâché — retour aux entrées manuelles (frein ré-ancré).
+[FREIN] Actif — ancre=(0.88,0.25)
+[PASS] B10 aucune chute sur la session complète — z_min=0.733
+[PASS] B11 pas d'erreur du fil simulation — None
+[LOCO t= 29.0s] pos=(+0.8,+0.3,0.76) cmd=[+0.02,+0.01,-0.00] v=[+0.04,-0.08] esc=+0cm(devant) d_min=nanm
+[LOCO t= 30.0s] pos=(+0.9,+0.2,0.76) cmd=[+0.02,+0.02,+0.00] v=[+0.02,-0.03] esc=+0cm(devant) d_min=nanm
+[LOCO t= 31.0s] pos=(+0.9,+0.2,0.76) cmd=[+0.02,-0.03,+0.03] v=[-0.08,+0.06] esc=+0cm(devant) d_min=nanm
+[LOCO t= 32.0s] pos=(+0.9,+0.2,0.76) cmd=[-0.00,+0.12,-0.02] v=[+0.26,-0.14] esc=+0cm(devant) d_min=nanm
+[LOCO t= 33.0s] pos=(+0.9,+0.2,0.76) cmd=[+0.01,-0.03,+0.01] v=[-0.12,+0.10] esc=+0cm(devant) d_min=nanm
+[FREIN] Écart ancre = 0.061 m
+[LOCO t= 34.0s] pos=(+0.9,+0.2,0.76) cmd=[+0.01,+0.03,-0.02] v=[+0.04,-0.03] esc=+0cm(devant) d_min=nanm
+[LOCO t= 35.0s] pos=(+0.9,+0.2,0.76) cmd=[+0.02,+0.05,-0.00] v=[+0.04,-0.03] esc=+0cm(devant) d_min=nanm
+[LOCO t= 36.0s] pos=(+0.9,+0.2,0.76) cmd=[+0.02,-0.02,+0.02] v=[-0.12,+0.06] esc=+0cm(devant) d_min=nanm
+[LOCO t= 37.0s] pos=(+0.9,+0.2,0.76) cmd=[+0.01,+0.11,-0.02] v=[+0.20,-0.14] esc=+0cm(devant) d_min=nanm
+[LOCO t= 38.0s] pos=(+0.9,+0.2,0.76) cmd=[+0.01,+0.02,+0.01] v=[-0.07,+0.05] esc=+0cm(devant) d_min=nanm
+[FREIN] Écart ancre = 0.097 m
+[LOCO t= 39.0s] pos=(+0.9,+0.2,0.76) cmd=[+0.01,+0.04,-0.02] v=[+0.01,-0.01] esc=+0cm(devant) d_min=nanm
+[LOCO t= 40.0s] pos=(+1.0,+0.2,0.76) cmd=[+0.02,+0.09,-0.02] v=[+0.07,-0.06] esc=+0cm(devant) d_min=nanm
+[M4] summary: {"config": "/rpl/deploy/deploy_mujoco/configs/rpl_lane.yaml", "scene": "rpl_terrain_29dof.xml", "duration_s": 40.0, "t_fall_s": "none", "z_min": 0.733, "x_end": 0.9526, "y_end": 0.1596, "wall_s": 40.1, "rtf": 0.999, "cmd_bridge": {"mode": "manual", "watchdog": "ok", "estop": false, "watchdog_timeout_s": 5.0, "last_cmd": {"vx": 0.0, "vy": 0.0, "wz": 0.0}, "last_cmd_age_s": 14.56, "counters": {"received": 187, "accepted": 165, "rejected_lateral": 10, "rejected_out_of_mode": 12, "clamped": 0, "mode_changes": 4, "manual_accepted": 0, "estop_count": 1}, "limits_provisional": {"vx_max_m_s": 0.5, "wz_max_rad_s": 0.4, "combo_vx_scale_at_max_wz": 0.5, "wz_transit_max_rad_s": 0.25}}}
+[M4] pont de commande arrêté.
+
+[SUMMARY] 34/34 PASS, 0 FAIL

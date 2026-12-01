@@ -595,6 +595,11 @@ def _spawn_ui(config_path):
     """Real entry point as a subprocess, isolated DDS domain."""
     env = dict(os.environ)
     env["ROS_DOMAIN_ID"] = "88"
+    # Lot 1: G1_OPERATOR_UI_PORT overrides the config port. La session
+    # hôte exporte 8090 pour l'UI réelle ; un tel héritage forcerait les
+    # UI de test à binder le port de l'UI live (EADDRINUSE mesuré). Les
+    # tests passent explicitement le port par leur config.
+    env.pop("G1_OPERATOR_UI_PORT", None)
     # EXPORT-FIX P0: no real offline reconstruction from the E2E harness
     # (the object-scan tests only record bags).
     env["G1_UI_OBJECT_RECON"] = "0"

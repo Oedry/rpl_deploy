@@ -225,3 +225,14 @@ Waypoint (2.0, 2.0) in never-observed cells: classify()==CODE_UNKNOWN; safety_re
 - FINDING-3.2 (safety): with a wall behind the object, plan_avoiding_route aborts ("obstacle clearance covers the whole orbit ring"); scan impossible — scan_route.py:232+.
 - FINDING-3.6 (safety): obstacle circle radius cap 1.2 m leaves 3.6 m of a 6 m wall uncovered by its clearance circle — perception.py:101,512.
 Verdict Step 3: PASS (5 passed, 3 xfailed FINDINGs; no production change).
+
+## Step 4 - Level B tests (container)
+
+- test_operator_ui_http.py FULL: **18 passed, 0 failed** in 62.5 s, exit=0 (log step4_operator_ui_http_full2.log). Known benign noise: ExternalShutdownException warnings at teardown (28 occurrences) — not failures.
+- ROOT CAUSE of the 4 "Address already in use" failures (signal x2, mesh_delivery, artifact_and_zip): the container session exports G1_OPERATOR_UI_PORT=8090 (Lot 1 env override, present in /proc/879/environ of the live UI). The spawned test UIs inherited it and bound 8090 — the LIVE UI's port — instead of their configured 8191/8192/8197/8199. Fix (test-only): _spawn_ui pops G1_OPERATOR_UI_PORT from the child env. After fix: the 4 tests pass together, then the FULL file passes 18/18.
+- test_m5_fsm.py: 11/11 PASS (exit 0).
+- test_m4_cmd.py: 34/34 PASS (exit 0).
+- test_m4_mapping.py: 34/34 PASS (exit 0; needs cwd=/rpl — relative scene path otherwise).
+- test_p6_safety.py: 30/30 PASS (exit 0; script, not pytest).
+- test_scan_safety_config.py: PASS ("capture gate still rejects pitch"), exit 0.
+Verdict Step 4: PASS.
