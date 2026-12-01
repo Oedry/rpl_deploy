@@ -1,0 +1,38 @@
+[PASS] T1 refus sans loco_state
+[PASS] T2 refus hors STAND (stand_command=1)
+[PASS] T3 refus loco_state périmé (3 s > 1 s)
+[PASS] T4 refus roll hors tolérance mesurée
+[PASS] T4 refus pitch hors tolérance mesurée
+[PASS] T4 refus hauteur basse hors tolérance mesurée
+[PASS] T4 refus hauteur haute hors tolérance mesurée
+[PASS] T4 refus wx hors tolérance mesurée
+[PASS] T4 refus wy hors tolérance mesurée
+[PASS] T4 refus wz hors tolérance mesurée
+[PASS] T5 refus appui invalide (pied gauche sans contact)
+[PASS] T5 refus appui invalide (pied droit force nulle)
+[PASS] T5 refus appui invalide (contact sans force)
+[PASS] T6 acceptation critères complets
+[PASS] T7 refus seuil non caractérisé (roll null)
+[PASS] T8 refus champ manquant (fz_L)
+pygame 2.6.1 (SDL 2.28.4, Python 3.10.12)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+[GARDIEN] vx plafonné à 0.30 m/s (RB pour outrepasser)
+[PASS] T9 gardien: vx plafonné en zone escalier
+[PASS] T9 gardien: vx inchangé hors zone escalier
+[PASS] T9 gardien: outrepasse respecté
+[PASS] T10 gardien câblé dans _autonomous_tick
+[PASS] T10 gardien câblé dans _manual_input_step
+[P6C] Modèle chargé : njnt=30 nu=35 nq=36 (scène : rpl_terrain_29dof_m3.xml)
+[PASS] T11 scène 29 DOF conforme acceptée
+[PASS] T11 scène 43 DOF refusée avec config 29
+[PASS] T12 scène générée périmée refusée
+[P6C] Modèle chargé : njnt=30 nu=35 nq=36 (scène : rpl_terrain_29dof_m3.xml)
+[PASS] T12 scène générée fraîche acceptée
+[PASS] T13 seuils capture_gating tous caractérisés
+[PASS] T14 rpl_lane.yaml: expected_scene_substring='29dof'
+[PASS] T14 rpl_lane_43dof.yaml: expected_scene_substring='43dof'
+1796165025.741257 [77]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+[PASS] T15 ScanManager: porte active
+[PASS] T15 ScanManager: refus via porte câblée (hors STAND)
+
+[SUMMARY] 30/30 PASS, 0 FAIL

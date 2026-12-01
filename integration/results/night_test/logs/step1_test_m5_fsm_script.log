@@ -1,0 +1,13 @@
+=== TEST FSM M5 ===
+  [PASS] 15 états définis — 15 états
+  [PASS] chemin nominal complet — IDLE
+  [PASS] transition illégale rejetée — IDLE
+  [PASS] chemin erreur->SAFE_STOP->PAUSED — PAUSED
+  [PASS] reprise après pause — INITIALIZING
+  [PASS] ERROR renseigne detail depuis reason — scan refused by safety gate
+  [PASS] force_state(ERROR) renseigne detail — forced failure
+  [PASS] cancel->pause->reprise — PAUSED
+  [PASS] force_state tracé — {'from': 'IDLE', 'to': 'SAFE_STOP', 'reason': 'test force', 'detail': '', 'forced': True, 'wall_s': 1796165023.8123329}
+  [PASS] thread-safety (800 transitions) — ERROR
+  [PASS] to_json — {'state': 'ERROR', 'mission_id': None, 'detail': 't', 'history_len': 5, 'last_ch
+=== TEST FSM M5 : 11/11 PASS ===

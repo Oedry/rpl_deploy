@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/rpl/integration/ros2/test_m4_mapping.py", line 141, in <module>
+    sys.exit(main())
+  File "/rpl/integration/ros2/test_m4_mapping.py", line 57, in main
+    m = mujoco.MjModel.from_xml_path(path)
+ValueError: ParseXML: Error opening file 'deploy/deploy_mujoco/scene/g1_29dof_freebase_local.xml'

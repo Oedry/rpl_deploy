@@ -1,0 +1,300 @@
+FFFFFFFFFF.........F......F........F.                                    [100%]
+=================================== FAILURES ===================================
+_____________ test_v4_scene_builds_and_loads_in_mujoco[f10_mixte] ______________
+
+name = 'f10_mixte'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_builds_and_loads0')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+    
+        xml_path, gt_path = build_v4_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/pelvis_contour_link.STL'
+
+test/test_v4_scenes.py:25: ValueError
+_______________ test_v4_scene_builds_and_loads_in_mujoco[f1_sol] _______________
+
+name = 'f1_sol'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_builds_and_loads1')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+    
+        xml_path, gt_path = build_v4_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/left_hip_pitch_link.STL'
+
+test/test_v4_scenes.py:25: ValueError
+______________ test_v4_scene_builds_and_loads_in_mujoco[f2_socle] ______________
+
+name = 'f2_socle'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_builds_and_loads2')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+    
+        xml_path, gt_path = build_v4_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/pelvis.STL'
+
+test/test_v4_scenes.py:25: ValueError
+_____ test_v4_scene_builds_and_loads_in_mujoco[f3_socle_obstacle_lateral] ______
+
+name = 'f3_socle_obstacle_lateral'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_builds_and_loads3')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+    
+        xml_path, gt_path = build_v4_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/left_hip_pitch_link.STL'
+
+test/test_v4_scenes.py:25: ValueError
+_______ test_v4_scene_builds_and_loads_in_mujoco[f4_obstacles_multiples] _______
+
+name = 'f4_obstacles_multiples'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_builds_and_loads4')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+    
+        xml_path, gt_path = build_v4_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/pelvis.STL'
+
+test/test_v4_scenes.py:25: ValueError
+_________ test_v4_scene_builds_and_loads_in_mujoco[f5_tailles_variees] _________
+
+name = 'f5_tailles_variees'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_builds_and_loads5')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+    
+        xml_path, gt_path = build_v4_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/left_hip_roll_link.STL'
+
+test/test_v4_scenes.py:25: ValueError
+_________ test_v4_scene_builds_and_loads_in_mujoco[f6_masque_partiel] __________
+
+name = 'f6_masque_partiel'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_builds_and_loads6')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+    
+        xml_path, gt_path = build_v4_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/pelvis_contour_link.STL'
+
+test/test_v4_scenes.py:25: ValueError
+___________ test_v4_scene_builds_and_loads_in_mujoco[f7_irregulier] ____________
+
+name = 'f7_irregulier'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_builds_and_loads7')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+    
+        xml_path, gt_path = build_v4_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/pelvis_contour_link.STL'
+
+test/test_v4_scenes.py:25: ValueError
+____________ test_v4_scene_builds_and_loads_in_mujoco[f8_encombre] _____________
+
+name = 'f8_encombre'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_builds_and_loads8')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+    
+        xml_path, gt_path = build_v4_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/left_hip_yaw_link.STL'
+
+test/test_v4_scenes.py:25: ValueError
+_________ test_v4_scene_builds_and_loads_in_mujoco[f9_realiste_socle] __________
+
+name = 'f9_realiste_socle'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_builds_and_loads9')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+    
+>       xml_path, gt_path = build_v4_scene(name, out_dir=tmp_path / name)
+
+test/test_v4_scenes.py:23: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+g1_recon/v4_scenes.py:318: in build_v4_scene
+    geoms_xml, objects, target = SCENES[name]()
+g1_recon/v4_scenes.py:180: in _f9_realiste_socle
+    metadata = _library_metadata(name)
+g1_recon/v4_scenes.py:40: in _library_metadata
+    (LIBRARY_DIR / name / "metadata.yaml").read_text())
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/rpl/integration/scanner/assets/object_library/025_mug/metadata.yaml')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/rpl/integration/scanner/assets/object_library/025_mug/metadata.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+__________ test_v4_scene_composition_deterministic[f9_realiste_socle] __________
+
+name = 'f9_realiste_socle'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-14/test_v4_scene_composition_dete9')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v4_scene_composition_deterministic(name, tmp_path):
+>       xml_a, gt_a = build_v4_scene(name, out_dir=tmp_path / "a")
+
+test/test_v4_scenes.py:42: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+g1_recon/v4_scenes.py:318: in build_v4_scene
+    geoms_xml, objects, target = SCENES[name]()
+g1_recon/v4_scenes.py:180: in _f9_realiste_socle
+    metadata = _library_metadata(name)
+g1_recon/v4_scenes.py:40: in _library_metadata
+    (LIBRARY_DIR / name / "metadata.yaml").read_text())
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/rpl/integration/scanner/assets/object_library/025_mug/metadata.yaml')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/rpl/integration/scanner/assets/object_library/025_mug/metadata.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+_____________ test_v4_target_rests_on_pedestal[f9_realiste_socle] ______________
+
+name = 'f9_realiste_socle'
+
+    @pytest.mark.parametrize("name", ["f2_socle", "f3_socle_obstacle_lateral",
+                                      "f4_obstacles_multiples",
+                                      "f6_masque_partiel", "f8_encombre",
+                                      "f9_realiste_socle", "f10_mixte"])
+    def test_v4_target_rests_on_pedestal(name):
+>       _, gt_path = build_v4_scene(name)
+
+test/test_v4_scenes.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+g1_recon/v4_scenes.py:318: in build_v4_scene
+    geoms_xml, objects, target = SCENES[name]()
+g1_recon/v4_scenes.py:180: in _f9_realiste_socle
+    metadata = _library_metadata(name)
+g1_recon/v4_scenes.py:40: in _library_metadata
+    (LIBRARY_DIR / name / "metadata.yaml").read_text())
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/rpl/integration/scanner/assets/object_library/025_mug/metadata.yaml')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/rpl/integration/scanner/assets/object_library/025_mug/metadata.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+___________________ test_f9_library_target_carries_metadata ____________________
+
+    def test_f9_library_target_carries_metadata():
+>       _, gt_path = build_v4_scene("f9_realiste_socle")
+
+test/test_v4_scenes.py:141: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+g1_recon/v4_scenes.py:318: in build_v4_scene
+    geoms_xml, objects, target = SCENES[name]()
+g1_recon/v4_scenes.py:180: in _f9_realiste_socle
+    metadata = _library_metadata(name)
+g1_recon/v4_scenes.py:40: in _library_metadata
+    (LIBRARY_DIR / name / "metadata.yaml").read_text())
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/rpl/integration/scanner/assets/object_library/025_mug/metadata.yaml')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/rpl/integration/scanner/assets/object_library/025_mug/metadata.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+=========================== short test summary info ============================
+FAILED test/test_v4_scenes.py::test_v4_scene_builds_and_loads_in_mujoco[f10_mixte]
+FAILED test/test_v4_scenes.py::test_v4_scene_builds_and_loads_in_mujoco[f1_sol]
+FAILED test/test_v4_scenes.py::test_v4_scene_builds_and_loads_in_mujoco[f2_socle]
+FAILED test/test_v4_scenes.py::test_v4_scene_builds_and_loads_in_mujoco[f3_socle_obstacle_lateral]
+FAILED test/test_v4_scenes.py::test_v4_scene_builds_and_loads_in_mujoco[f4_obstacles_multiples]
+FAILED test/test_v4_scenes.py::test_v4_scene_builds_and_loads_in_mujoco[f5_tailles_variees]
+FAILED test/test_v4_scenes.py::test_v4_scene_builds_and_loads_in_mujoco[f6_masque_partiel]
+FAILED test/test_v4_scenes.py::test_v4_scene_builds_and_loads_in_mujoco[f7_irregulier]
+FAILED test/test_v4_scenes.py::test_v4_scene_builds_and_loads_in_mujoco[f8_encombre]
+FAILED test/test_v4_scenes.py::test_v4_scene_builds_and_loads_in_mujoco[f9_realiste_socle]
+FAILED test/test_v4_scenes.py::test_v4_scene_composition_deterministic[f9_realiste_socle]
+FAILED test/test_v4_scenes.py::test_v4_target_rests_on_pedestal[f9_realiste_socle]
+FAILED test/test_v4_scenes.py::test_f9_library_target_carries_metadata - File...
+13 failed, 24 passed in 0.69s

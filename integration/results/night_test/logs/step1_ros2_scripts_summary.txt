@@ -1,0 +1,7 @@
+test_dds_discovery exit=0 | rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:389
+test_m4_cmd exit=0 | [SUMMARY] 34/34 PASS, 0 FAIL
+test_m4_mapping exit=1 | ValueError: ParseXML: Error opening file 'deploy/deploy_mujoco/scene/g1_29dof_freebase_local.xml'
+test_m5_fsm exit=0 | === TEST FSM M5 : 11/11 PASS ===
+test_p6_safety exit=0 | [SUMMARY] 30/30 PASS, 0 FAIL
+test_scan_safety_config exit=0 | [PASS] capture gate still rejects pitch
+ALL_DONE

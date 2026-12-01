@@ -1,0 +1,8 @@
+test_dds_discovery exit=2 | 1 error in 0.56s
+test_m3_verify exit=5 | no tests ran in 0.11s
+test_m4_cmd exit=5 | no tests ran in 0.01s
+test_m4_mapping exit=5 | no tests ran in 0.10s
+test_m5_fsm exit=5 | no tests ran in 0.01s
+test_p6_safety exit=5 | no tests ran in 0.01s
+test_scan_safety_config exit=5 | no tests ran in 0.00s
+ALL_DONE

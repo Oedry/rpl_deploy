@@ -1,0 +1,5 @@
+[PASS] missing guardian does not block the configured autonomous precheck
+[PASS] capture gate accepts valid state without guardian_active
+[PASS] capture gate still rejects stand_command
+[PASS] capture gate still rejects roll
+[PASS] capture gate still rejects pitch

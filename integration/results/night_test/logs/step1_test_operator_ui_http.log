@@ -1,0 +1,640 @@
+...F....FF...FFFFF                                                       [100%]
+=================================== FAILURES ===================================
+_______ test_camera_click_http_proposes_small_zone_around_measured_point _______
+
+ui_app = ('http://127.0.0.1:32893', <test_operator_ui_http.SimBackend object at 0x7f973e70bf40>, <test_operator_ui_http.SimWalker object at 0x7f973e709a80>)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f973e7268f0>
+
+    def test_camera_click_http_proposes_small_zone_around_measured_point(
+            ui_app, monkeypatch):
+        from g1_recon import operator_selection
+    
+        base_url, _sim, _walker = ui_app
+        monkeypatch.setattr(
+            operator_selection, "reject_bare_floor_click", lambda _point: None)
+        status = _get_json(base_url + "/status")
+        code, click = _post_json(base_url + "/click", {
+            "x": 400, "y": 240,
+            "stamp_ns": status["displayed_stamp_ns"],
+            "dry_run": True,
+        })
+        assert code == 200 and click["dry_run"]
+        code, proposal = _post_json(base_url + "/selection/propose", {
+            "point_map": click["point_map"][:2],
+        })
+>       assert code == 200 and proposal["proposed"]
+E       assert (400 == 200)
+
+test/test_operator_ui_http.py:390: AssertionError
+______________ test_signal_really_terminates_ui[Signals.SIGTERM] _______________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-5/test_signal_really_terminates_0')
+sig = <Signals.SIGTERM: 15>
+
+    @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT])
+    def test_signal_really_terminates_ui(tmp_path, sig):
+        """É4b : l'orphelin au contexte mort ne doit plus être possible.
+    
+        Avant le correctif, SIGTERM/SIGINT fermaient le contexte rclpy sans
+        tuer le processus : l'UI survivait en gardant le port 8090 et chaque
+        publication échouait avec "publisher's context is invalid".
+        """
+        port = 8191 + (0 if sig == signal.SIGTERM else 1)
+        proc = _spawn_ui(_ui_config_for_port(tmp_path, port))
+        try:
+            deadline = time.monotonic() + 40.0
+            ready = False
+            while time.monotonic() < deadline:
+                if proc.poll() is not None:
+>                   pytest.fail(
+                        f"operator_ui mort au démarrage (code {proc.returncode}): "
+                        + proc.stdout.read().decode(errors="replace")[-2000:])
+E                       Failed: operator_ui mort au démarrage (code 1): 1796164520.216654 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+E                       Traceback (most recent call last):
+E                         File "<string>", line 1, in <module>
+E                         File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2755, in main
+E                           server = ThreadingHTTPServer(
+E                         File "/usr/lib/python3.10/socketserver.py", line 452, in __init__
+E                           self.server_bind()
+E                         File "/usr/lib/python3.10/http/server.py", line 137, in server_bind
+E                           socketserver.TCPServer.server_bind(self)
+E                         File "/usr/lib/python3.10/socketserver.py", line 466, in server_bind
+E                           self.socket.bind(self.server_address)
+E                       OSError: [Errno 98] Address already in use
+
+test/test_operator_ui_http.py:604: Failed
+_______________ test_signal_really_terminates_ui[Signals.SIGINT] _______________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-5/test_signal_really_terminates_1')
+sig = <Signals.SIGINT: 2>
+
+    @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT])
+    def test_signal_really_terminates_ui(tmp_path, sig):
+        """É4b : l'orphelin au contexte mort ne doit plus être possible.
+    
+        Avant le correctif, SIGTERM/SIGINT fermaient le contexte rclpy sans
+        tuer le processus : l'UI survivait en gardant le port 8090 et chaque
+        publication échouait avec "publisher's context is invalid".
+        """
+        port = 8191 + (0 if sig == signal.SIGTERM else 1)
+        proc = _spawn_ui(_ui_config_for_port(tmp_path, port))
+        try:
+            deadline = time.monotonic() + 40.0
+            ready = False
+            while time.monotonic() < deadline:
+                if proc.poll() is not None:
+>                   pytest.fail(
+                        f"operator_ui mort au démarrage (code {proc.returncode}): "
+                        + proc.stdout.read().decode(errors="replace")[-2000:])
+E                       Failed: operator_ui mort au démarrage (code 1): 1796164521.026093 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+E                       Traceback (most recent call last):
+E                         File "<string>", line 1, in <module>
+E                         File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2755, in main
+E                           server = ThreadingHTTPServer(
+E                         File "/usr/lib/python3.10/socketserver.py", line 452, in __init__
+E                           self.server_bind()
+E                         File "/usr/lib/python3.10/http/server.py", line 137, in server_bind
+E                           socketserver.TCPServer.server_bind(self)
+E                         File "/usr/lib/python3.10/socketserver.py", line 466, in server_bind
+E                           self.socket.bind(self.server_address)
+E                       OSError: [Errno 98] Address already in use
+
+test/test_operator_ui_http.py:604: Failed
+______________________ test_mesh_delivery_http_end_to_end ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-5/test_mesh_delivery_http_end_to0')
+
+    def test_mesh_delivery_http_end_to_end(tmp_path):
+        """EXPORT-FIX P0 : /mesh/latest.ply sert le résultat de la DERNIÈRE
+        reconstruction terminée avec succès, jamais un ancien box_model.ply,
+        et rapporte explicitement un échec au lieu de servir l'ancien maillage.
+        """
+        import hashlib
+        import urllib.error
+        import urllib.request
+    
+        from g1_recon.recon_result import write_result
+    
+        base_dir = tmp_path / "recon"
+        base_dir.mkdir()
+        previous_base = os.environ.get("G1_RECONSTRUCTIONS_BASE")
+        os.environ["G1_RECONSTRUCTIONS_BASE"] = str(base_dir)
+        port = 8197
+        proc = _spawn_ui(_ui_config_for_port(tmp_path, port))
+        base_url = f"http://127.0.0.1:{port}"
+        try:
+>           _wait_http_ready(proc, port)
+
+test/test_operator_ui_http.py:769: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+proc = <Popen: returncode: 1 args: ['/usr/bin/python3', '-c', 'import sys; from g1_...>
+port = 8197, timeout_s = 40.0
+
+    def _wait_http_ready(proc, port, timeout_s=40.0):
+        import socket
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+>               pytest.fail(
+                    f"operator_ui mort au démarrage (code {proc.returncode}): "
+                    + proc.stdout.read().decode(errors="replace")[-2000:])
+E               Failed: operator_ui mort au démarrage (code 1): 1796164564.197992 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+E               Traceback (most recent call last):
+E                 File "<string>", line 1, in <module>
+E                 File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2755, in main
+E                   server = ThreadingHTTPServer(
+E                 File "/usr/lib/python3.10/socketserver.py", line 452, in __init__
+E                   self.server_bind()
+E                 File "/usr/lib/python3.10/http/server.py", line 137, in server_bind
+E                   socketserver.TCPServer.server_bind(self)
+E                 File "/usr/lib/python3.10/socketserver.py", line 466, in server_bind
+E                   self.socket.bind(self.server_address)
+E               OSError: [Errno 98] Address already in use
+
+test/test_operator_ui_http.py:738: Failed
+____________________ test_artifact_and_zip_http_end_to_end _____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-5/test_artifact_and_zip_http_end0')
+
+    def test_artifact_and_zip_http_end_to_end(tmp_path):
+        """G1V2 : /mesh/artifact?role=... et /mesh/package.zip servent UNIQUEMENT
+        les artefacts vérifiés (sha256) de la dernière reconstruction réussie."""
+        import hashlib
+        import io
+        import urllib.error
+        import urllib.request
+        import zipfile
+    
+        from g1_recon.recon_result import write_result
+    
+        base_dir = tmp_path / "recon"
+        base_dir.mkdir()
+        previous_base = os.environ.get("G1_RECONSTRUCTIONS_BASE")
+        os.environ["G1_RECONSTRUCTIONS_BASE"] = str(base_dir)
+        port = 8199
+        proc = _spawn_ui(_ui_config_for_port(tmp_path, port))
+        base_url = f"http://127.0.0.1:{port}"
+        try:
+>           _wait_http_ready(proc, port)
+
+test/test_operator_ui_http.py:849: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+proc = <Popen: returncode: 1 args: ['/usr/bin/python3', '-c', 'import sys; from g1_...>
+port = 8199, timeout_s = 40.0
+
+    def _wait_http_ready(proc, port, timeout_s=40.0):
+        import socket
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+>               pytest.fail(
+                    f"operator_ui mort au démarrage (code {proc.returncode}): "
+                    + proc.stdout.read().decode(errors="replace")[-2000:])
+E               Failed: operator_ui mort au démarrage (code 1): 1796164564.816807 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+E               Traceback (most recent call last):
+E                 File "<string>", line 1, in <module>
+E                 File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2755, in main
+E                   server = ThreadingHTTPServer(
+E                 File "/usr/lib/python3.10/socketserver.py", line 452, in __init__
+E                   self.server_bind()
+E                 File "/usr/lib/python3.10/http/server.py", line 137, in server_bind
+E                   socketserver.TCPServer.server_bind(self)
+E                 File "/usr/lib/python3.10/socketserver.py", line 466, in server_bind
+E                   self.socket.bind(self.server_address)
+E               OSError: [Errno 98] Address already in use
+
+test/test_operator_ui_http.py:738: Failed
+________________ test_preview_rect_poi_checks_derived_poi_ring _________________
+
+ui_app = ('http://127.0.0.1:34207', <test_operator_ui_http.SimBackend object at 0x7f973cb2cca0>, <test_operator_ui_http.SimWalker object at 0x7f973cb901c0>)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f973cb2d540>
+
+    def test_preview_rect_poi_checks_derived_poi_ring(ui_app, monkeypatch):
+        """Lot 2 V4.7 : divergence preview/lancement sur la voie rect + POI
+        pixel. Le POI dérivé (response['poi_map']) n'était vérifié (anneau +
+        retour) qu'au LANCEMENT — la prévisualisation restait verte alors que
+        le lancement refusait (« ne peut pas être détournée en sécurité »).
+        La preview doit utiliser le même POI effectif que le lancement."""
+        base_url, sim, _walker = ui_app
+        monkeypatch.setenv("G1_ZONE_FOLLOW", "0")
+        node = None
+        code, body = _post_json(base_url + "/zone/validate", {
+            "rect": list(VALID_RECT), "poi": [320, 240],
+            "stamp_ns": FRAME_STAMP_NS})
+>       assert code == 200 and body.get("ok"), body
+E       AssertionError: {'code': 'perception_unavailable', 'message': 'Scan refused: no sufficiently fresh RGB-D occupancy map is available; unknown space is not free.', 'ok': False}
+E       assert (200 == 200 and False)
+E        +  where False = <built-in method get of dict object at 0x7f973e789180>('ok')
+E        +    where <built-in method get of dict object at 0x7f973e789180> = {'code': 'perception_unavailable', 'message': 'Scan refused: no sufficiently fresh RGB-D occupancy map is available; unknown space is not free.', 'ok': False}.get
+
+test/test_operator_ui_http.py:934: AssertionError
+___________________ test_scene_select_resets_perception_grid ___________________
+
+ui_app = ('http://127.0.0.1:34083', <test_operator_ui_http.SimBackend object at 0x7f973cc8eef0>, <test_operator_ui_http.SimWalker object at 0x7f973cc8c9d0>)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f973cb2f340>
+
+    def test_scene_select_resets_perception_grid(ui_app, monkeypatch):
+        """Lot 3 V4.7 : un changement de scène remet la carte capteur à zéro.
+    
+        Avant correction, la grille survivait au changement : les obstacles de
+        la scène précédente restaient dans la carte opérationnelle (blob
+        fantôme mesuré sur f4_obstacles_multiples après un démarrage sur
+        f10_mixte). L'inconnu doit redevenir inconnu.
+        """
+        import test_operator_ui_http as this
+        base_url, _sim, _walker = ui_app
+        node = this._LAST_NODE
+        assert node is not None
+        # carte « polluée » : cellules occupées + compteurs de l'ancienne scène
+        node._perception.grid.hit[160, 160] = 9
+        node._perception.grid.miss[100, 100] = 7
+        node._perception.frames_seen = 42
+        node._perception.frames_ingested = 12
+        # registre + client de scène factices : succès backend immédiat
+        from g1_recon import scene_registry as reg
+        monkeypatch.setattr(reg, "current_scene_xml",
+                            lambda: ("/tmp/scene_avant.xml", "test"))
+        monkeypatch.setattr(reg, "scene_by_id", lambda sid: {
+            "id": sid, "name": "autre", "xml": "/tmp/scene_apres.xml"})
+        monkeypatch.setattr(reg, "load_scene_selection", lambda: None)
+        monkeypatch.setattr(reg, "save_scene_selection", lambda sid: None)
+        monkeypatch.setattr(reg, "clear_scene_selection_if", lambda prev: None)
+        monkeypatch.delenv("G1_SCENE_XML", raising=False)
+    
+        class _FakeFuture:
+            def done(self):
+                return True
+    
+            def result(self):
+                class _R:
+                    success = True
+                    message = "ok"
+                return _R()
+    
+        class _FakeClient:
+            def wait_for_service(self, timeout_sec):
+                return True
+    
+            def call_async(self, request):
+                return _FakeFuture()
+    
+        node.scene_client = _FakeClient()
+        code, body = _post_json(base_url + "/scene/select",
+                                {"scene_id": "autre_scene"})
+>       assert code == 200, body
+E       AssertionError: {'error': 'scene selection is disabled (gt_debug=false)'}
+E       assert 400 == 200
+
+test/test_operator_ui_http.py:1021: AssertionError
+__________________ test_zone_validate_poi_reaches_stored_plan __________________
+
+ui_app = ('http://127.0.0.1:39669', <test_operator_ui_http.SimBackend object at 0x7f973cc98fd0>, <test_operator_ui_http.SimWalker object at 0x7f973cc99480>)
+
+    def test_zone_validate_poi_reaches_stored_plan(ui_app):
+        """V5.3 : runValidate() doit transmettre le POI (objet nommé ou point
+        mesuré) à /zone/validate. Defaut réel du run zone_20261129_170919 :
+        sans poi_map dans la requête, le plan stocké partait sans POI ->
+        zone_file poi_xy_m: [] -> detail_center_source="none" ->
+        reconstruction context-only silencieuse."""
+        import test_operator_ui_http as this
+        base_url, _sim, _walker = ui_app
+        polygon = [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]
+        code, body = _post_json(base_url + "/zone/validate", {
+            "polygon_map": polygon, "poi_map": [0.15, -0.12]})
+>       assert code == 200 and body.get("ok"), body
+E       AssertionError: {'code': 'perception_unavailable', 'message': 'Scan refused: no sufficiently fresh RGB-D occupancy map is available; unknown space is not free.', 'ok': False}
+E       assert (200 == 200 and False)
+E        +  where False = <built-in method get of dict object at 0x7f974680cd40>('ok')
+E        +    where <built-in method get of dict object at 0x7f974680cd40> = {'code': 'perception_unavailable', 'message': 'Scan refused: no sufficiently fresh RGB-D occupancy map is available; unknown space is not free.', 'ok': False}.get
+
+test/test_operator_ui_http.py:1041: AssertionError
+=============================== warnings summary ===============================
+test/test_operator_ui_http.py::test_zone_chain_small_refusal_then_valid
+  Warning: Exception in thread Thread-2 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_status_is_json_and_listens_only_on_loopback
+  Warning: Exception in thread Thread-17 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_status_exposes_object_scan_outcome
+  Warning: Exception in thread Thread-24 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_camera_click_http_proposes_small_zone_around_measured_point
+  Warning: Exception in thread Thread-31 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_camera_tf_history_does_not_evict_image_frames
+  Warning: Exception in thread Thread-40 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_precision_scales_only_manual_http_commands
+  Warning: Exception in thread Thread-47 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_polygon_really_published_and_poi
+  Warning: Exception in thread Thread-60 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_context_invalidated_clear_error_then_recovery
+  Warning: Exception in thread Thread-77 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_context_invalidated_clear_error_then_recovery
+  Warning: Exception in thread Thread-87 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_zone_follow_end_to_end
+  Warning: Exception in thread Thread-91 (_zone_follow_job)
+  
+  Traceback (most recent call last):
+    File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2314, in _zone_follow_job
+      start = runner.wait_pose(timeout_s=30.0)
+    File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/zone_runner.py", line 113, in wait_pose
+      raise TimeoutError("backend did not publish pose and /clock")
+  TimeoutError: backend did not publish pose and /clock
+  
+  During handling of the above exception, another exception occurred:
+  
+  Traceback (most recent call last):
+    File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2380, in _zone_follow_job
+      self._set_zone_state(
+    File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2229, in _set_zone_state
+      self.zone_status_pub.publish(message)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/publisher.py", line 70, in publish
+      self.__publisher.publish(msg)
+  rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:389
+  
+  During handling of the above exception, another exception occurred:
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2389, in _zone_follow_job
+      runner._publish_command(0.0, 0.0)
+    File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/zone_runner.py", line 98, in _publish_command
+      self.cmd_pub.publish(command)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/publisher.py", line 70, in publish
+      self.__publisher.publish(msg)
+  rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:389
+
+test/test_operator_ui_http.py::test_zone_follow_end_to_end
+  Warning: Exception in thread Thread-102 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_zone_stop_is_durable
+  Warning: Exception in thread Thread-171 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_preview_rect_poi_checks_derived_poi_ring
+  Warning: Exception in thread Thread-178 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_scene_select_resets_perception_grid
+  Warning: Exception in thread Thread-185 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_operator_ui_http.py::test_zone_validate_poi_reaches_stored_plan
+  Warning: Exception in thread Thread-192 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+-- Docs: https://docs.pytest.org/en/stable/warnings.html
+=========================== short test summary info ============================
+FAILED test/test_operator_ui_http.py::test_camera_click_http_proposes_small_zone_around_measured_point
+FAILED test/test_operator_ui_http.py::test_signal_really_terminates_ui[Signals.SIGTERM]
+FAILED test/test_operator_ui_http.py::test_signal_really_terminates_ui[Signals.SIGINT]
+FAILED test/test_operator_ui_http.py::test_mesh_delivery_http_end_to_end - Fa...
+FAILED test/test_operator_ui_http.py::test_artifact_and_zip_http_end_to_end
+FAILED test/test_operator_ui_http.py::test_preview_rect_poi_checks_derived_poi_ring
+FAILED test/test_operator_ui_http.py::test_scene_select_resets_perception_grid
+FAILED test/test_operator_ui_http.py::test_zone_validate_poi_reaches_stored_plan
+8 failed, 10 passed, 15 warnings in 53.53s

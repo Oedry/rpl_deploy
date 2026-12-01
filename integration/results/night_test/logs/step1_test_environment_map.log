@@ -1,0 +1,248 @@
+..F....F.....F.FF..FF                                                    [100%]
+=================================== FAILURES ===================================
+___________________ test_scene_objects_from_ground_truth_f4 ____________________
+
+    def test_scene_objects_from_ground_truth_f4():
+        objects, target, has_gt = scene_objects(F4_XML, gt_debug=True)
+>       assert has_gt
+E       assert False
+
+test/test_environment_map.py:101: AssertionError
+_____________________ test_validate_zone_ok_with_obstacles _____________________
+
+    def test_validate_zone_ok_with_obstacles():
+>       obstacles = _f4_obstacles()
+
+test/test_environment_map.py:151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_environment_map.py:81: in _f4_obstacles
+    gt = yaml.safe_load((F4_XML.parent / "ground_truth.yaml").read_text())
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/data/v4_scenes/f4_obstacles_multiples/ground_truth.yaml')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/data/v4_scenes/f4_obstacles_multiples/ground_truth.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+________________ test_propose_zone_around_f4_target_is_feasible ________________
+
+    def test_propose_zone_around_f4_target_is_feasible():
+        import yaml
+>       gt = yaml.safe_load((F4_XML.parent / "ground_truth.yaml").read_text())
+
+test/test_environment_map.py:213: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/data/v4_scenes/f4_obstacles_multiples/ground_truth.yaml')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/data/v4_scenes/f4_obstacles_multiples/ground_truth.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+______________ test_environment_map_reports_scene_and_robot_pose _______________
+
+ui_app = ('http://127.0.0.1:39361', <test_operator_ui_http.SimBackend object at 0x7f88ac7bb520>, <test_operator_ui_http.SimWalker object at 0x7f88a1ab4190>)
+
+    def test_environment_map_reports_scene_and_robot_pose(ui_app):
+        base_url, _sim, _walker = ui_app
+        time.sleep(0.5)  # laisse un TF pelvis arriver
+        m = _get_json(base_url + "/environment/map")
+>       assert m["scene"]["id"] is not None
+E       assert None is not None
+
+test/test_environment_map.py:318: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+1796164484.811072 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+____________________ test_zone_validate_http_ok_and_refusal ____________________
+
+ui_app = ('http://127.0.0.1:38169', <test_operator_ui_http.SimBackend object at 0x7f88aeef92a0>, <test_operator_ui_http.SimWalker object at 0x7f88a1aeb220>)
+
+    def test_zone_validate_http_ok_and_refusal(ui_app):
+        base_url, _sim, _walker = ui_app
+        status, ok = _post_json(base_url + "/zone/validate", {
+            "polygon_map": [[-1.5, -1.0], [1.5, -1.0], [1.5, 1.0], [-1.5, 1.0]]})
+>       assert status == 200 and ok["ok"]
+E       assert (200 == 200 and False)
+
+test/test_environment_map.py:335: AssertionError
+_____________________ test_selection_propose_around_target _____________________
+
+ui_app = ('http://127.0.0.1:44093', <test_operator_ui_http.SimBackend object at 0x7f88a1aeb250>, <test_operator_ui_http.SimWalker object at 0x7f88a1aa5150>)
+
+    def test_selection_propose_around_target(ui_app):
+        base_url, _sim, _walker = ui_app
+        status, body = _post_json(base_url + "/selection/propose", {})
+>       assert status == 200
+E       assert 400 == 200
+
+test/test_environment_map.py:371: AssertionError
+_________________________ test_click_accepts_map_point _________________________
+
+ui_app = ('http://127.0.0.1:35143', <test_operator_ui_http.SimBackend object at 0x7f88a1b5e140>, <test_operator_ui_http.SimWalker object at 0x7f88a1b5cbe0>)
+
+    def test_click_accepts_map_point(ui_app):
+        base_url, _sim, _walker = ui_app
+        status, body = _post_json(base_url + "/click",
+                                  {"point_map": [0.0, 0.0, 0.05],
+                                   "radius": 0.15})
+>       assert status == 200 and body["ok"]
+E       assert (400 == 200)
+
+test/test_environment_map.py:382: AssertionError
+=============================== warnings summary ===============================
+test/test_environment_map.py::test_environment_map_reports_scene_and_robot_pose
+  Warning: Exception in thread Thread-2 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_environment_map.py::test_zone_validate_http_ok_and_refusal
+  Warning: Exception in thread Thread-9 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_environment_map.py::test_zone_start_accepts_map_polygon_and_publishes_it
+  Warning: Exception in thread Thread-16 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_environment_map.py::test_zone_start_refuses_too_small_map_polygon_with_french
+  Warning: Exception in thread Thread-23 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_environment_map.py::test_selection_propose_around_target
+  Warning: Exception in thread Thread-30 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_environment_map.py::test_click_accepts_map_point
+  Warning: Exception in thread Thread-37 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+-- Docs: https://docs.pytest.org/en/stable/warnings.html
+=========================== short test summary info ============================
+FAILED test/test_environment_map.py::test_scene_objects_from_ground_truth_f4
+FAILED test/test_environment_map.py::test_validate_zone_ok_with_obstacles - F...
+FAILED test/test_environment_map.py::test_propose_zone_around_f4_target_is_feasible
+FAILED test/test_environment_map.py::test_environment_map_reports_scene_and_robot_pose
+FAILED test/test_environment_map.py::test_zone_validate_http_ok_and_refusal
+FAILED test/test_environment_map.py::test_selection_propose_around_target - a...
+FAILED test/test_environment_map.py::test_click_accepts_map_point - assert (4...
+7 failed, 14 passed, 6 warnings in 5.15s

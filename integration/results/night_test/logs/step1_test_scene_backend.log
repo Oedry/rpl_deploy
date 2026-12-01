@@ -1,0 +1,191 @@
+EEEEE                                                                    [100%]
+==================================== ERRORS ====================================
+_______ ERROR at setup of test_backend_loads_two_different_environments ________
+
+    @pytest.fixture()
+    def backend():
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+>       node = PipelineBackend()
+
+test/test_scene_backend.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+g1_recon/pipeline_backend.py:87: in __init__
+    self._load_scene()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <g1_recon.pipeline_backend.PipelineBackend object at 0x7fcf0169b040>
+scene_xml = '/rpl/integration/scanner/ros_ws/src/g1_recon/models/g1_pipeline_test.xml'
+
+    def _load_scene(self, scene_xml=None):
+        """Charge une scène et tout l'état MuJoCo dérivé.
+    
+        Appelé au démarrage (scène résolue par le registre : env >
+        sélection UI > défaut) et par /g1_pipeline/switch_scene. Le
+        rechargement ne touche pas les compteurs de temps (TF monotones)
+        ni les publishers ; en cas d'échec, l'état courant reste intact.
+        """
+        from g1_recon.scene_registry import DEFAULT_SCENE_XML
+        from g1_recon.scene_registry import current_scene_xml
+    
+        if scene_xml is None:
+            scene_xml, scene_source = current_scene_xml()
+        else:
+            scene_source = "switch"
+>       model = mujoco.MjModel.from_xml_path(str(scene_xml))
+E       ValueError: Error: Error opening file '../../../../models/unitree_ros/robots/g1_description/meshes/left_hip_pitch_link.STL'
+
+g1_recon/pipeline_backend.py:152: ValueError
+---------------------------- Captured stderr setup -----------------------------
+1796164679.824426 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+__________ ERROR at setup of test_backend_refuses_switch_when_locked ___________
+
+    @pytest.fixture()
+    def backend():
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+>       node = PipelineBackend()
+
+test/test_scene_backend.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+g1_recon/pipeline_backend.py:87: in __init__
+    self._load_scene()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <g1_recon.pipeline_backend.PipelineBackend object at 0x7fcefd5c7af0>
+scene_xml = '/rpl/integration/scanner/ros_ws/src/g1_recon/models/g1_pipeline_test.xml'
+
+    def _load_scene(self, scene_xml=None):
+        """Charge une scène et tout l'état MuJoCo dérivé.
+    
+        Appelé au démarrage (scène résolue par le registre : env >
+        sélection UI > défaut) et par /g1_pipeline/switch_scene. Le
+        rechargement ne touche pas les compteurs de temps (TF monotones)
+        ni les publishers ; en cas d'échec, l'état courant reste intact.
+        """
+        from g1_recon.scene_registry import DEFAULT_SCENE_XML
+        from g1_recon.scene_registry import current_scene_xml
+    
+        if scene_xml is None:
+            scene_xml, scene_source = current_scene_xml()
+        else:
+            scene_source = "switch"
+>       model = mujoco.MjModel.from_xml_path(str(scene_xml))
+E       ValueError: Error: Error opening file '../../../../models/unitree_ros/robots/g1_description/meshes/pelvis_contour_link.STL'
+
+g1_recon/pipeline_backend.py:152: ValueError
+__________ ERROR at setup of test_backend_refuses_switch_while_frozen __________
+
+    @pytest.fixture()
+    def backend():
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+>       node = PipelineBackend()
+
+test/test_scene_backend.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+g1_recon/pipeline_backend.py:87: in __init__
+    self._load_scene()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <g1_recon.pipeline_backend.PipelineBackend object at 0x7fcf01965c90>
+scene_xml = '/rpl/integration/scanner/ros_ws/src/g1_recon/models/g1_pipeline_test.xml'
+
+    def _load_scene(self, scene_xml=None):
+        """Charge une scène et tout l'état MuJoCo dérivé.
+    
+        Appelé au démarrage (scène résolue par le registre : env >
+        sélection UI > défaut) et par /g1_pipeline/switch_scene. Le
+        rechargement ne touche pas les compteurs de temps (TF monotones)
+        ni les publishers ; en cas d'échec, l'état courant reste intact.
+        """
+        from g1_recon.scene_registry import DEFAULT_SCENE_XML
+        from g1_recon.scene_registry import current_scene_xml
+    
+        if scene_xml is None:
+            scene_xml, scene_source = current_scene_xml()
+        else:
+            scene_source = "switch"
+>       model = mujoco.MjModel.from_xml_path(str(scene_xml))
+E       ValueError: Error: Error opening file '../../../../models/unitree_ros/robots/g1_description/meshes/left_hip_roll_link.STL'
+
+g1_recon/pipeline_backend.py:152: ValueError
+__________ ERROR at setup of test_backend_refuses_switch_while_moving __________
+
+    @pytest.fixture()
+    def backend():
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+>       node = PipelineBackend()
+
+test/test_scene_backend.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+g1_recon/pipeline_backend.py:87: in __init__
+    self._load_scene()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <g1_recon.pipeline_backend.PipelineBackend object at 0x7fcf18a52590>
+scene_xml = '/rpl/integration/scanner/ros_ws/src/g1_recon/models/g1_pipeline_test.xml'
+
+    def _load_scene(self, scene_xml=None):
+        """Charge une scène et tout l'état MuJoCo dérivé.
+    
+        Appelé au démarrage (scène résolue par le registre : env >
+        sélection UI > défaut) et par /g1_pipeline/switch_scene. Le
+        rechargement ne touche pas les compteurs de temps (TF monotones)
+        ni les publishers ; en cas d'échec, l'état courant reste intact.
+        """
+        from g1_recon.scene_registry import DEFAULT_SCENE_XML
+        from g1_recon.scene_registry import current_scene_xml
+    
+        if scene_xml is None:
+            scene_xml, scene_source = current_scene_xml()
+        else:
+            scene_source = "switch"
+>       model = mujoco.MjModel.from_xml_path(str(scene_xml))
+E       ValueError: Error: Error opening file '../../../../models/unitree_ros/robots/g1_description/meshes/pelvis_contour_link.STL'
+
+g1_recon/pipeline_backend.py:152: ValueError
+__________ ERROR at setup of test_backend_failure_keeps_current_scene __________
+
+    @pytest.fixture()
+    def backend():
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+>       node = PipelineBackend()
+
+test/test_scene_backend.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+g1_recon/pipeline_backend.py:87: in __init__
+    self._load_scene()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <g1_recon.pipeline_backend.PipelineBackend object at 0x7fcf016b2da0>
+scene_xml = '/rpl/integration/scanner/ros_ws/src/g1_recon/models/g1_pipeline_test.xml'
+
+    def _load_scene(self, scene_xml=None):
+        """Charge une scène et tout l'état MuJoCo dérivé.
+    
+        Appelé au démarrage (scène résolue par le registre : env >
+        sélection UI > défaut) et par /g1_pipeline/switch_scene. Le
+        rechargement ne touche pas les compteurs de temps (TF monotones)
+        ni les publishers ; en cas d'échec, l'état courant reste intact.
+        """
+        from g1_recon.scene_registry import DEFAULT_SCENE_XML
+        from g1_recon.scene_registry import current_scene_xml
+    
+        if scene_xml is None:
+            scene_xml, scene_source = current_scene_xml()
+        else:
+            scene_source = "switch"
+>       model = mujoco.MjModel.from_xml_path(str(scene_xml))
+E       ValueError: Error: Error opening file '../../../../models/unitree_ros/robots/g1_description/meshes/left_knee_link.STL'
+
+g1_recon/pipeline_backend.py:152: ValueError
+=========================== short test summary info ============================
+ERROR test/test_scene_backend.py::test_backend_loads_two_different_environments
+ERROR test/test_scene_backend.py::test_backend_refuses_switch_when_locked - V...
+ERROR test/test_scene_backend.py::test_backend_refuses_switch_while_frozen - ...
+ERROR test/test_scene_backend.py::test_backend_refuses_switch_while_moving - ...
+ERROR test/test_scene_backend.py::test_backend_failure_keeps_current_scene - ...
+5 errors in 1.14s

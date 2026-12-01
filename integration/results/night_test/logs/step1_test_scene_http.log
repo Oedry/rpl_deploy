@@ -1,0 +1,524 @@
+FFFFFFF                                                                  [100%]
+=================================== FAILURES ===================================
+_________________________ test_scenes_lists_only_rico __________________________
+
+scene_app = {'fake': <test_scene_http.FakeSwitchBackend object at 0x7f941075d9c0>, 'node': <g1_recon.operator_ui.OperatorUI object...mBackend object at 0x7f941075c4c0>, 'tmp': PosixPath('/tmp/pytest-of-root/pytest-9/test_scenes_lists_only_rico0'), ...}
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9410670ac0>
+
+    def test_scenes_lists_only_rico(scene_app, monkeypatch):
+        monkeypatch.setenv("G1_SCENE_XML", str(scene_registry.RICO_SCENE_XML))
+>       payload = _get_json(scene_app["url"] + "/scenes")
+
+test/test_scene_http.py:96: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_operator_ui_http.py:230: in _get_json
+    with urllib.request.urlopen(url, timeout=10) as response:
+/usr/lib/python3.10/urllib/request.py:216: in urlopen
+    return opener.open(url, data, timeout)
+/usr/lib/python3.10/urllib/request.py:525: in open
+    response = meth(req, response)
+/usr/lib/python3.10/urllib/request.py:634: in http_response
+    response = self.parent.error(
+/usr/lib/python3.10/urllib/request.py:563: in error
+    return self._call_chain(*args)
+/usr/lib/python3.10/urllib/request.py:496: in _call_chain
+    result = func(*args)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x7f941075df90>
+req = <urllib.request.Request object at 0x7f941075ec20>
+fp = <http.client.HTTPResponse object at 0x7f941075ed10>, code = 404
+msg = 'Not Found', hdrs = <http.client.HTTPMessage object at 0x7f941075f490>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 404: Not Found
+
+/usr/lib/python3.10/urllib/request.py:643: HTTPError
+---------------------------- Captured stderr setup -----------------------------
+1796164682.373436 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+__________________ test_scene_preview_served_from_registry_id __________________
+
+scene_app = {'fake': <test_scene_http.FakeSwitchBackend object at 0x7f94106b2a10>, 'node': <g1_recon.operator_ui.OperatorUI object...ckend object at 0x7f94106b2860>, 'tmp': PosixPath('/tmp/pytest-of-root/pytest-9/test_scene_preview_served_from0'), ...}
+
+    def test_scene_preview_served_from_registry_id(scene_app):
+        url = scene_app["url"] + "/scene/preview?scene_id=box_simple"
+        try:
+>           with urllib.request.urlopen(url, timeout=10) as response:
+
+test/test_scene_http.py:110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+url = 'http://127.0.0.1:45781/scene/preview?scene_id=box_simple', data = None
+timeout = 10
+
+    def urlopen(url, data=None, timeout=socket._GLOBAL_DEFAULT_TIMEOUT,
+                *, cafile=None, capath=None, cadefault=False, context=None):
+        '''Open the URL url, which can be either a string or a Request object.
+    
+        *data* must be an object specifying additional data to be sent to
+        the server, or None if no such data is needed.  See Request for
+        details.
+    
+        urllib.request module uses HTTP/1.1 and includes a "Connection:close"
+        header in its HTTP requests.
+    
+        The optional *timeout* parameter specifies a timeout in seconds for
+        blocking operations like the connection attempt (if not specified, the
+        global default timeout setting will be used). This only works for HTTP,
+        HTTPS and FTP connections.
+    
+        If *context* is specified, it must be a ssl.SSLContext instance describing
+        the various SSL options. See HTTPSConnection for more details.
+    
+        The optional *cafile* and *capath* parameters specify a set of trusted CA
+        certificates for HTTPS requests. cafile should point to a single file
+        containing a bundle of CA certificates, whereas capath should point to a
+        directory of hashed certificate files. More information can be found in
+        ssl.SSLContext.load_verify_locations().
+    
+        The *cadefault* parameter is ignored.
+    
+    
+        This function always returns an object which can work as a
+        context manager and has the properties url, headers, and status.
+        See urllib.response.addinfourl for more detail on these properties.
+    
+        For HTTP and HTTPS URLs, this function returns a http.client.HTTPResponse
+        object slightly modified. In addition to the three new methods above, the
+        msg attribute contains the same information as the reason attribute ---
+        the reason phrase returned by the server --- instead of the response
+        headers as it is specified in the documentation for HTTPResponse.
+    
+        For FTP, file, and data URLs and requests explicitly handled by legacy
+        URLopener and FancyURLopener classes, this function returns a
+        urllib.response.addinfourl object.
+    
+        Note that None may be returned if no handler handles the request (though
+        the default installed global OpenerDirector uses UnknownHandler to ensure
+        this never happens).
+    
+        In addition, if proxy settings are detected (for example, when a *_proxy
+        environment variable like http_proxy is set), ProxyHandler is default
+        installed and makes sure the requests are handled through the proxy.
+    
+        '''
+        global _opener
+        if cafile or capath or cadefault:
+            import warnings
+            warnings.warn("cafile, capath and cadefault are deprecated, use a "
+                          "custom context instead.", DeprecationWarning, 2)
+            if context is not None:
+                raise ValueError(
+                    "You can't pass both context and any of cafile, capath, and "
+                    "cadefault"
+                )
+            if not _have_ssl:
+                raise ValueError('SSL support not available')
+            context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH,
+                                                 cafile=cafile,
+                                                 capath=capath)
+            # send ALPN extension to indicate HTTP/1.1 protocol
+            context.set_alpn_protocols(['http/1.1'])
+            https_handler = HTTPSHandler(context=context)
+            opener = build_opener(https_handler)
+        elif context:
+            https_handler = HTTPSHandler(context=context)
+            opener = build_opener(https_handler)
+        elif _opener is None:
+            _opener = opener = build_opener()
+        else:
+            opener = _opener
+>       return opener.open(url, data, timeout)
+
+/usr/lib/python3.10/urllib/request.py:216: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <urllib.request.OpenerDirector object at 0x7f941075e200>
+fullurl = 'http://127.0.0.1:45781/scene/preview?scene_id=box_simple'
+data = None, timeout = 10
+
+    def open(self, fullurl, data=None, timeout=socket._GLOBAL_DEFAULT_TIMEOUT):
+        # accept a URL or a Request object
+        if isinstance(fullurl, str):
+            req = Request(fullurl, data)
+        else:
+            req = fullurl
+            if data is not None:
+                req.data = data
+    
+        req.timeout = timeout
+        protocol = req.type
+    
+        # pre-process request
+        meth_name = protocol+"_request"
+        for processor in self.process_request.get(protocol, []):
+            meth = getattr(processor, meth_name)
+            req = meth(req)
+    
+        sys.audit('urllib.Request', req.full_url, req.data, req.headers, req.get_method())
+        response = self._open(req, data)
+    
+        # post-process response
+        meth_name = protocol+"_response"
+        for processor in self.process_response.get(protocol, []):
+            meth = getattr(processor, meth_name)
+>           response = meth(req, response)
+
+/usr/lib/python3.10/urllib/request.py:525: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <urllib.request.HTTPErrorProcessor object at 0x7f941075e440>
+request = <urllib.request.Request object at 0x7f9410adc640>
+response = <http.client.HTTPResponse object at 0x7f9410adcfa0>
+
+    def http_response(self, request, response):
+        code, msg, hdrs = response.code, response.msg, response.info()
+    
+        # According to RFC 2616, "2xx" code indicates that the client's
+        # request was successfully received, understood, and accepted.
+        if not (200 <= code < 300):
+>           response = self.parent.error(
+                'http', request, response, code, msg, hdrs)
+
+/usr/lib/python3.10/urllib/request.py:634: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <urllib.request.OpenerDirector object at 0x7f941075e200>, proto = 404
+args = ({'default': [<urllib.request.HTTPDefaultErrorHandler object at 0x7f941075df90>], 301: [<urllib.request.HTTPRedirectHa...ult', <urllib.request.Request object at 0x7f9410adc640>, <http.client.HTTPResponse object at 0x7f9410adcfa0>, 404, ...)
+dict = {'default': [<urllib.request.HTTPDefaultErrorHandler object at 0x7f941075df90>], 301: [<urllib.request.HTTPRedirectHan...PRedirectHandler object at 0x7f941075e890>], 303: [<urllib.request.HTTPRedirectHandler object at 0x7f941075e890>], ...}
+meth_name = 'http_error_404', http_err = 1
+
+    def error(self, proto, *args):
+        if proto in ('http', 'https'):
+            # XXX http[s] protocols are special-cased
+            dict = self.handle_error['http'] # https is not different than http
+            proto = args[2]  # YUCK!
+            meth_name = 'http_error_%s' % proto
+            http_err = 1
+            orig_args = args
+        else:
+            dict = self.handle_error
+            meth_name = proto + '_error'
+            http_err = 0
+        args = (dict, proto, meth_name) + args
+        result = self._call_chain(*args)
+        if result:
+            return result
+    
+        if http_err:
+            args = (dict, 'default', 'http_error_default') + orig_args
+>           return self._call_chain(*args)
+
+/usr/lib/python3.10/urllib/request.py:563: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <urllib.request.OpenerDirector object at 0x7f941075e200>
+chain = {'default': [<urllib.request.HTTPDefaultErrorHandler object at 0x7f941075df90>], 301: [<urllib.request.HTTPRedirectHan...PRedirectHandler object at 0x7f941075e890>], 303: [<urllib.request.HTTPRedirectHandler object at 0x7f941075e890>], ...}
+kind = 'default', meth_name = 'http_error_default'
+args = (<urllib.request.Request object at 0x7f9410adc640>, <http.client.HTTPResponse object at 0x7f9410adcfa0>, 404, 'Not Found', <http.client.HTTPMessage object at 0x7f9410adf070>)
+handlers = [<urllib.request.HTTPDefaultErrorHandler object at 0x7f941075df90>]
+handler = <urllib.request.HTTPDefaultErrorHandler object at 0x7f941075df90>
+func = <bound method HTTPDefaultErrorHandler.http_error_default of <urllib.request.HTTPDefaultErrorHandler object at 0x7f941075df90>>
+
+    def _call_chain(self, chain, kind, meth_name, *args):
+        # Handlers raise an exception if no one else should try to handle
+        # the request, or return None if they can't but another handler
+        # could.  Otherwise, they return the response.
+        handlers = chain.get(kind, ())
+        for handler in handlers:
+            func = getattr(handler, meth_name)
+>           result = func(*args)
+
+/usr/lib/python3.10/urllib/request.py:496: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x7f941075df90>
+req = <urllib.request.Request object at 0x7f9410adc640>
+fp = <http.client.HTTPResponse object at 0x7f9410adcfa0>, code = 404
+msg = 'Not Found', hdrs = <http.client.HTTPMessage object at 0x7f9410adf070>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 404: Not Found
+
+/usr/lib/python3.10/urllib/request.py:643: HTTPError
+
+During handling of the above exception, another exception occurred:
+
+scene_app = {'fake': <test_scene_http.FakeSwitchBackend object at 0x7f94106b2a10>, 'node': <g1_recon.operator_ui.OperatorUI object...ckend object at 0x7f94106b2860>, 'tmp': PosixPath('/tmp/pytest-of-root/pytest-9/test_scene_preview_served_from0'), ...}
+
+    def test_scene_preview_served_from_registry_id(scene_app):
+        url = scene_app["url"] + "/scene/preview?scene_id=box_simple"
+        try:
+            with urllib.request.urlopen(url, timeout=10) as response:
+                assert response.headers["Content-Type"] == "image/png"
+                assert response.read(8).startswith(b"\x89PNG")
+        except urllib.error.HTTPError as error:
+            # pas d'aperçu généré pour cette scène : 404 honnête, jamais
+            # une image d'une autre scène
+            assert error.code == 404
+>           assert "aperçu" in json.loads(error.read())["error"]
+E           AssertionError: assert 'aperçu' in 'scene diagnostics disabled (gt_debug=false)'
+
+test/test_scene_http.py:117: AssertionError
+______________________ test_select_unknown_scene_refused _______________________
+
+scene_app = {'fake': <test_scene_http.FakeSwitchBackend object at 0x7f9410743790>, 'node': <g1_recon.operator_ui.OperatorUI object...ckend object at 0x7f9410743c40>, 'tmp': PosixPath('/tmp/pytest-of-root/pytest-9/test_select_unknown_scene_refu0'), ...}
+
+    def test_select_unknown_scene_refused(scene_app):
+        status, body = _post_json(scene_app["url"] + "/scene/select",
+                                  {"scene_id": "id_invente"})
+>       assert status == 400 and "unknown scene" in body["error"]
+E       AssertionError: assert (400 == 400 and 'unknown scene' in 'scene selection is disabled (gt_debug=false)')
+
+test/test_scene_http.py:123: AssertionError
+___________________ test_select_refused_during_active_action ___________________
+
+scene_app = {'fake': <test_scene_http.FakeSwitchBackend object at 0x7f9410b67130>, 'node': <g1_recon.operator_ui.OperatorUI object...ckend object at 0x7f9410b67220>, 'tmp': PosixPath('/tmp/pytest-of-root/pytest-9/test_select_refused_during_act0'), ...}
+
+    def test_select_refused_during_active_action(scene_app):
+        node = scene_app["node"]
+        node.set_action_state("scanning")
+        try:
+            status, body = _post_json(scene_app["url"] + "/scene/select",
+                                      {"scene_id": "f1_sol"})
+>           assert status == 409 and "action en cours" in body["error"]
+E           assert (400 == 409)
+
+test/test_scene_http.py:138: AssertionError
+____________ test_select_transmits_two_different_scenes_to_backend _____________
+
+scene_app = {'fake': <test_scene_http.FakeSwitchBackend object at 0x7f94107412d0>, 'node': <g1_recon.operator_ui.OperatorUI object...ckend object at 0x7f9410743070>, 'tmp': PosixPath('/tmp/pytest-of-root/pytest-9/test_select_transmits_two_diff0'), ...}
+
+    def test_select_transmits_two_different_scenes_to_backend(scene_app):
+        # scène 1
+        status, body = _post_json(scene_app["url"] + "/scene/select",
+                                  {"scene_id": "f1_sol"})
+>       assert status == 200 and body["ok"] and body["scene"]["id"] == "f1_sol"
+E       assert (400 == 200)
+
+test/test_scene_http.py:148: AssertionError
+___________________ test_select_backend_failure_is_explicit ____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-9/test_select_backend_failure_is0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9410741c90>
+
+    def test_select_backend_failure_is_explicit(tmp_path, monkeypatch):
+        """Sans service de changement de scène (ancien backend) : 503 clair et
+        sélection restaurée — jamais de bascule silencieuse."""
+        monkeypatch.setenv(
+            "G1_SCENE_SELECTION", str(tmp_path / "scene_selection.json"))
+        monkeypatch.delenv("G1_SCENE_XML", raising=False)
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        node, server = _start_operator_ui(_default_config(tmp_path))
+        sim = SimBackend()
+        base_url = f"http://127.0.0.1:{server.server_address[1]}"
+        sim.publish_frame()
+        _wait_displayed(base_url)
+        try:
+            status, body = _post_json(base_url + "/scene/select",
+                                      {"scene_id": "f1_sol"})
+>           assert status == 503
+E           assert 400 == 503
+
+test/test_scene_http.py:179: AssertionError
+____________________ test_locked_when_g1_scene_xml_env_set _____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-9/test_locked_when_g1_scene_xml_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9410b647c0>
+
+    def test_locked_when_g1_scene_xml_env_set(tmp_path, monkeypatch):
+        """Mode compatibilité : session lancée avec G1_SCENE_XML -> lecture
+        seule (scène affichée, changement refusé 409)."""
+        monkeypatch.setenv(
+            "G1_SCENE_SELECTION", str(tmp_path / "scene_selection.json"))
+        monkeypatch.setenv("G1_SCENE_XML", str(scene_registry.DEFAULT_SCENE_XML))
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        node, server = _start_operator_ui(_default_config(tmp_path))
+        sim = SimBackend()
+        base_url = f"http://127.0.0.1:{server.server_address[1]}"
+        sim.publish_frame()
+        _wait_displayed(base_url)
+        try:
+>           payload = _get_json(base_url + "/scenes")
+
+test/test_scene_http.py:207: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_operator_ui_http.py:230: in _get_json
+    with urllib.request.urlopen(url, timeout=10) as response:
+/usr/lib/python3.10/urllib/request.py:216: in urlopen
+    return opener.open(url, data, timeout)
+/usr/lib/python3.10/urllib/request.py:525: in open
+    response = meth(req, response)
+/usr/lib/python3.10/urllib/request.py:634: in http_response
+    response = self.parent.error(
+/usr/lib/python3.10/urllib/request.py:563: in error
+    return self._call_chain(*args)
+/usr/lib/python3.10/urllib/request.py:496: in _call_chain
+    result = func(*args)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x7f941075df90>
+req = <urllib.request.Request object at 0x7f9410b64700>
+fp = <http.client.HTTPResponse object at 0x7f9410b64220>, code = 404
+msg = 'Not Found', hdrs = <http.client.HTTPMessage object at 0x7f94106b2c20>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 404: Not Found
+
+/usr/lib/python3.10/urllib/request.py:643: HTTPError
+=============================== warnings summary ===============================
+test/test_scene_http.py::test_scenes_lists_only_rico
+  Warning: Exception in thread Thread-2 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_scene_http.py::test_scene_preview_served_from_registry_id
+  Warning: Exception in thread Thread-8 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_scene_http.py::test_select_unknown_scene_refused
+  Warning: Exception in thread Thread-14 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_scene_http.py::test_select_refused_during_active_action
+  Warning: Exception in thread Thread-20 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_scene_http.py::test_select_transmits_two_different_scenes_to_backend
+  Warning: Exception in thread Thread-26 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_scene_http.py::test_select_backend_failure_is_explicit
+  Warning: Exception in thread Thread-32 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+test/test_scene_http.py::test_locked_when_g1_scene_xml_env_set
+  Warning: Exception in thread Thread-37 (spin)
+  
+  Traceback (most recent call last):
+    File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+      self.run()
+    File "/usr/lib/python3.10/threading.py", line 953, in run
+      self._target(*self._args, **self._kwargs)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+      self.spin_once()
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812, in spin_once
+      self._spin_once_impl(timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801, in _spin_once_impl
+      handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+      return next(self._cb_iter)
+    File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 685, in _wait_for_ready_callbacks
+      raise ExternalShutdownException()
+  rclpy.executors.ExternalShutdownException
+
+-- Docs: https://docs.pytest.org/en/stable/warnings.html
+=========================== short test summary info ============================
+FAILED test/test_scene_http.py::test_scenes_lists_only_rico - urllib.error.HT...
+FAILED test/test_scene_http.py::test_scene_preview_served_from_registry_id - ...
+FAILED test/test_scene_http.py::test_select_unknown_scene_refused - Assertion...
+FAILED test/test_scene_http.py::test_select_refused_during_active_action - as...
+FAILED test/test_scene_http.py::test_select_transmits_two_different_scenes_to_backend
+FAILED test/test_scene_http.py::test_select_backend_failure_is_explicit - ass...
+FAILED test/test_scene_http.py::test_locked_when_g1_scene_xml_env_set - urlli...
+7 failed, 7 warnings in 5.31s

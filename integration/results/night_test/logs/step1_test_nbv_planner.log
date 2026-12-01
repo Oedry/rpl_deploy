@@ -1,0 +1,15 @@
+....F                                                                    [100%]
+=================================== FAILURES ===================================
+_____________________ test_sample_target_cylinder_and_box ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-4/test_sample_target_cylinder_an0')
+
+    def test_sample_target_cylinder_and_box(tmp_path):
+        sys.path.insert(0, "/workspace/scripts")
+>       from nbv_offline import sample_target
+E       ModuleNotFoundError: No module named 'nbv_offline'
+
+test/test_nbv_planner.py:72: ModuleNotFoundError
+=========================== short test summary info ============================
+FAILED test/test_nbv_planner.py::test_sample_target_cylinder_and_box - Module...
+1 failed, 4 passed in 0.11s

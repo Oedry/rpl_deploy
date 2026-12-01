@@ -1,0 +1,184 @@
+s...EEEEE                                                                [100%]
+==================================== ERRORS ====================================
+_________ ERROR at setup of test_adaptive_plan_prepared_then_launched __________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-16/test_adaptive_plan_prepared_th0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9a10e62b60>
+
+    @pytest.fixture()
+    def ui_node(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        cfg = yaml.safe_load(
+>           Path("/workspace/config/operator_ui.yaml").read_text())
+
+test/test_zone_adaptive_launch.py:48: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+_________ ERROR at setup of test_stale_plan_refused_after_pose_change __________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-16/test_stale_plan_refused_after_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9a10d95750>
+
+    @pytest.fixture()
+    def ui_node(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        cfg = yaml.safe_load(
+>           Path("/workspace/config/operator_ui.yaml").read_text())
+
+test/test_zone_adaptive_launch.py:48: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+_______ ERROR at setup of test_stale_plan_refused_after_obstacle_change ________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-16/test_stale_plan_refused_after_1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9a10dd1ff0>
+
+    @pytest.fixture()
+    def ui_node(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        cfg = yaml.safe_load(
+>           Path("/workspace/config/operator_ui.yaml").read_text())
+
+test/test_zone_adaptive_launch.py:48: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+_________________ ERROR at setup of test_unknown_plan_refused __________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-16/test_unknown_plan_refused0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9a10d978e0>
+
+    @pytest.fixture()
+    def ui_node(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        cfg = yaml.safe_load(
+>           Path("/workspace/config/operator_ui.yaml").read_text())
+
+test/test_zone_adaptive_launch.py:48: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+______ ERROR at setup of test_fallback_launch_still_works_without_plan_id ______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-16/test_fallback_launch_still_wor0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9a10e62c80>
+
+    @pytest.fixture()
+    def ui_node(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        cfg = yaml.safe_load(
+>           Path("/workspace/config/operator_ui.yaml").read_text())
+
+test/test_zone_adaptive_launch.py:48: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+=========================== short test summary info ============================
+ERROR test/test_zone_adaptive_launch.py::test_adaptive_plan_prepared_then_launched
+ERROR test/test_zone_adaptive_launch.py::test_stale_plan_refused_after_pose_change
+ERROR test/test_zone_adaptive_launch.py::test_stale_plan_refused_after_obstacle_change
+ERROR test/test_zone_adaptive_launch.py::test_unknown_plan_refused - FileNotF...
+ERROR test/test_zone_adaptive_launch.py::test_fallback_launch_still_works_without_plan_id
+3 passed, 1 skipped, 5 errors in 0.72s

@@ -1,0 +1,8 @@
+1796164977.255250 [77]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+1796164977.409409 [77]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+DDS discovery: 1 messages recus
+Traceback (most recent call last):
+  File "<string>", line 6, in <module>
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/publisher.py", line 70, in publish
+    self.__publisher.publish(msg)
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:389

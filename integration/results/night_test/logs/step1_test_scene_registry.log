@@ -1,0 +1,24 @@
+F..F.......                                                              [100%]
+=================================== FAILURES ===================================
+____________________ test_registry_contains_expected_scenes ____________________
+
+    def test_registry_contains_expected_scenes():
+        ids = {entry["id"] for entry in sr.available_scenes()}
+>       assert {"box_simple", "f1_sol", "f2_socle",
+                "f3_socle_obstacle_lateral", "n1_socle"} <= ids
+E       AssertionError: assert {'box_simple', 'f1_sol', 'f2_socle', 'f3_socle_obstacle_lateral', 'n1_socle'} <= {'box_simple', 'f10_mixte', 'f1_sol', 'f2_socle', 'f3_socle_obstacle_lateral', 'f4_obstacles_multiples', ...}
+
+test/test_scene_registry.py:26: AssertionError
+_________________ test_every_scene_loads_in_mujoco_with_camera _________________
+
+    def test_every_scene_loads_in_mujoco_with_camera():
+        mujoco = pytest.importorskip("mujoco")
+        for entry in sr.available_scenes():
+>           model = mujoco.MjModel.from_xml_path(entry["xml"])
+E           ValueError: Error: Error opening file '../../../../models/unitree_ros/robots/g1_description/meshes/pelvis.STL'
+
+test/test_scene_registry.py:54: ValueError
+=========================== short test summary info ============================
+FAILED test/test_scene_registry.py::test_registry_contains_expected_scenes - ...
+FAILED test/test_scene_registry.py::test_every_scene_loads_in_mujoco_with_camera
+2 failed, 9 passed in 0.22s

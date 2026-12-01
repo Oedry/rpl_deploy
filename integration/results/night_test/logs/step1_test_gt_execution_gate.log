@@ -1,0 +1,33 @@
+.F.                                                                      [100%]
+=================================== FAILURES ===================================
+_______ test_camera_click_and_object_goal_do_not_use_default_scene_data ________
+
+    def test_camera_click_and_object_goal_do_not_use_default_scene_data():
+        ui_source = (PACKAGE / "operator_ui.py").read_text()
+        click = _method(ui_source, "OperatorUI", "handle_click")
+        click_text = ast.get_source_segment(ui_source, click)
+        assert "click_point_from_depth" in click_text
+        assert "scene_registry" not in click_text
+        assert "ground_truth" not in click_text
+        assert "gt_debug=false" in click_text
+    
+        scan_source = (PACKAGE / "scan_manager.py").read_text()
+        scan = _method(scan_source, "ScanManager", "_execute_scan")
+        nav_calls = _calls(scan, "nav_obstacles")
+        assert len(nav_calls) == 1
+        assert any(
+            isinstance(node, ast.If)
+            and _contains_gt_debug(node.test)
+            and any(call in ast.walk(node) for call in nav_calls)
+            for node in ast.walk(scan)
+        )
+>       assert "live RGB-D occupancy grid is not connected" in \
+            ast.get_source_segment(scan_source, scan)
+E       assert 'live RGB-D occupancy grid is not connected' in 'def _execute_scan(self, goal_handle, cancel_event):\n        from g1_interfaces.action import ScanObject\n\n        g...lif success:\n            goal_handle.succeed()\n        else:\n            goal_handle.abort()\n        return result'
+E        +  where 'def _execute_scan(self, goal_handle, cancel_event):\n        from g1_interfaces.action import ScanObject\n\n        g...lif success:\n            goal_handle.succeed()\n        else:\n            goal_handle.abort()\n        return result' = <function get_source_segment at 0x7f3eac159ea0>('#!/usr/bin/env python3\nfrom g1_recon.g1_paths import G1_SCANNER_ROOT  # intégration rpl_deploy (M5b)\nimport json\ni...ode.destroy_node()\n        if rclpy.ok():\n            rclpy.shutdown()\n\n\nif __name__ == "__main__":\n    main()\n', <ast.FunctionDef object at 0x7f3ea7ee5480>)
+E        +    where <function get_source_segment at 0x7f3eac159ea0> = ast.get_source_segment
+
+test/test_gt_execution_gate.py:64: AssertionError
+=========================== short test summary info ============================
+FAILED test/test_gt_execution_gate.py::test_camera_click_and_object_goal_do_not_use_default_scene_data
+1 failed, 2 passed in 0.17s

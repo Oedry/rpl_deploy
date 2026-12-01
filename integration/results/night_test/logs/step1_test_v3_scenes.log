@@ -1,0 +1,158 @@
+FFF....FF.F                                                              [100%]
+=================================== FAILURES ===================================
+______________ test_v3_scene_builds_and_loads_in_mujoco[n1_socle] ______________
+
+name = 'n1_socle'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-13/test_v3_scene_builds_and_loads0')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v3_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+        xml_path, gt_path = build_v3_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/pelvis_contour_link.STL'
+
+test/test_v3_scenes.py:32: ValueError
+____________ test_v3_scene_builds_and_loads_in_mujoco[n2_obstacles] ____________
+
+name = 'n2_obstacles'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-13/test_v3_scene_builds_and_loads1')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v3_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+        xml_path, gt_path = build_v3_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/left_hip_yaw_link.STL'
+
+test/test_v3_scenes.py:32: ValueError
+____________ test_v3_scene_builds_and_loads_in_mujoco[n3_encombre] _____________
+
+name = 'n3_encombre'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-13/test_v3_scene_builds_and_loads2')
+
+    @pytest.mark.parametrize("name", sorted(SCENES))
+    def test_v3_scene_builds_and_loads_in_mujoco(name, tmp_path):
+        import mujoco
+        xml_path, gt_path = build_v3_scene(name, out_dir=tmp_path / name)
+        assert xml_path.is_file() and gt_path.is_file()
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/left_hip_roll_link.STL'
+
+test/test_v3_scenes.py:32: ValueError
+_______________ test_viewpoints_pushed_out_of_obstacle_clearance _______________
+
+    def test_viewpoints_pushed_out_of_obstacle_clearance():
+>       camera_cfg = _camera_cfg()
+
+test/test_v3_scenes.py:92: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_v3_scenes.py:116: in _camera_cfg
+    cfg = yaml.safe_load(Path("/workspace/config/scan.yaml").read_text())
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/scan.yaml'), mode = 'r', buffering = -1
+encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/scan.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+_______________ test_n1_socle_route_avoids_keepout_and_clearance _______________
+
+    def test_n1_socle_route_avoids_keepout_and_clearance():
+        """Regression (Phase D): on n1_socle the cube obstacle sits at 0.79 m
+        from the target while the camera-fit orbit is ~0.5 m. A radial
+        avoid_point push threw a viewpoint THROUGH the object center
+        (0.03 m), aborting every scan with "a viewpoint is inside the object
+        keep-out radius". The avoiding route must instead slide forbidden
+        viewpoints azimuthally along the ring and bypass the clearance
+        sector from outside, without ever crossing the object keep-out."""
+>       camera_cfg = _camera_cfg()
+
+test/test_v3_scenes.py:129: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_v3_scenes.py:116: in _camera_cfg
+    cfg = yaml.safe_load(Path("/workspace/config/scan.yaml").read_text())
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/scan.yaml'), mode = 'r', buffering = -1
+encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/scan.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+_______________ test_support_cut_separates_pedestal_from_target ________________
+
+    def test_support_cut_separates_pedestal_from_target():
+        """Regression (Phase D, d14): the selection cylinder (0.25 m) contains
+        the pedestal, so box_model.ply was the whole stack and the scale check
+        compared it to recon.yaml's box. The support cut must keep the target
+        (cylinder above the support) and drop the pedestal triangles."""
+        from g1_recon.mesh_ops import (
+            support_boxes_from_scene,
+            support_triangle_mask,
+        )
+    
+        scene_gt = yaml.safe_load(
+            (Path("/workspace/data/v3_scenes/n1_socle/ground_truth.yaml")
+             if Path("/workspace").exists() else
+             Path(__file__).resolve().parents[4]
+>            / "data/v3_scenes/n1_socle/ground_truth.yaml").read_text()
+        )
+
+test/test_v3_scenes.py:217: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/data/v3_scenes/n1_socle/ground_truth.yaml')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/data/v3_scenes/n1_socle/ground_truth.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+=========================== short test summary info ============================
+FAILED test/test_v3_scenes.py::test_v3_scene_builds_and_loads_in_mujoco[n1_socle]
+FAILED test/test_v3_scenes.py::test_v3_scene_builds_and_loads_in_mujoco[n2_obstacles]
+FAILED test/test_v3_scenes.py::test_v3_scene_builds_and_loads_in_mujoco[n3_encombre]
+FAILED test/test_v3_scenes.py::test_viewpoints_pushed_out_of_obstacle_clearance
+FAILED test/test_v3_scenes.py::test_n1_socle_route_avoids_keepout_and_clearance
+FAILED test/test_v3_scenes.py::test_support_cut_separates_pedestal_from_target
+6 failed, 5 passed in 1.58s

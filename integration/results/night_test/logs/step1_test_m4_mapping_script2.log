@@ -1,0 +1,36 @@
+[PASS] T1/T3 29dof: 29 sorties mappées
+[PASS] T1/T3 29dof: indices uniques
+[PASS] T1/T3 29dof: base libre protégée
+[PASS] T1/T3 29dof: trnid == joint du contrat
+[PASS] T1 29dof: indices = 6..34
+[PASS] T4 29dof: ctrl[6:35] == tau
+[PASS] T4 29dof: ctrl[0:6] (base libre) intacte
+[PASS] T1/T3 43dof: 29 sorties mappées
+[PASS] T1/T3 43dof: indices uniques
+[PASS] T1/T3 43dof: base libre protégée
+[PASS] T1/T3 43dof: trnid == joint du contrat
+[PASS] T2 43dof: aucun actionneur de main piloté par la politique
+[PASS] T4 43dof: ctrl[6:35] == tau
+[PASS] T4 43dof: ctrl[0:6] (base libre) intacte
+[PASS] T4 43dof: ctrl[35:49] (mains) intact
+[PASS] T1/T3 scene29: 29 sorties mappées
+[PASS] T1/T3 scene29: indices uniques
+[PASS] T1/T3 scene29: base libre protégée
+[PASS] T1/T3 scene29: trnid == joint du contrat
+[PASS] T1 scene29: indices = 6..34
+[PASS] T4 scene29: ctrl[6:35] == tau
+[PASS] T4 scene29: ctrl[0:6] (base libre) intacte
+[PASS] T1/T3 scene43: 29 sorties mappées
+[PASS] T1/T3 scene43: indices uniques
+[PASS] T1/T3 scene43: base libre protégée
+[PASS] T1/T3 scene43: trnid == joint du contrat
+[PASS] T2 scene43: aucun actionneur de main piloté par la politique
+[PASS] T4 scene43: ctrl[6:35] == tau
+[PASS] T4 scene43: ctrl[0:6] (base libre) intacte
+[PASS] T4 scene43: ctrl[35:49] (mains) intact
+[PASS] T5 joint absent -> RplMappingError
+[PASS] T6 actionneur ambigu -> RplMappingError
+[PASS] T7 régression: ancien chemin positionnel touche la base libre (bug démontré)
+[PASS] T7 régression: nouveau mapping laisse la base libre à zéro
+
+[SUMMARY] 34/34 PASS, 0 FAIL

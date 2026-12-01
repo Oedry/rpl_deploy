@@ -1,0 +1,169 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+___________________ test_extract_by_polygon_http_end_to_end ____________________
+
+extraction_env = {'base': PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_by_polygon_http_e0/recon'), 'ply': PosixPath('/tmp/pytes...ext.ply'), 'run': PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_by_polygon_http_e0/recon/zone_20261127_232140')}
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_by_polygon_http_e0')
+
+    def test_extract_by_polygon_http_end_to_end(extraction_env, tmp_path):
+>       proc, base_url = _start_ui(tmp_path, 8211)
+
+test/test_extract_http.py:82: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_extract_http.py:69: in _start_ui
+    _wait_http_ready(proc, port)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+proc = <Popen: returncode: 1 args: ['/usr/bin/python3', '-c', 'import sys; from g1_...>
+port = 8211, timeout_s = 40.0
+
+    def _wait_http_ready(proc, port, timeout_s=40.0):
+        import socket
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+>               pytest.fail(
+                    f"operator_ui mort au démarrage (code {proc.returncode}): "
+                    + proc.stdout.read().decode(errors="replace")[-2000:])
+E               Failed: operator_ui mort au démarrage (code 1): 1796164493.189701 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+E               Traceback (most recent call last):
+E                 File "<string>", line 1, in <module>
+E                 File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2755, in main
+E                   server = ThreadingHTTPServer(
+E                 File "/usr/lib/python3.10/socketserver.py", line 452, in __init__
+E                   self.server_bind()
+E                 File "/usr/lib/python3.10/http/server.py", line 137, in server_bind
+E                   socketserver.TCPServer.server_bind(self)
+E                 File "/usr/lib/python3.10/socketserver.py", line 466, in server_bind
+E                   self.socket.bind(self.server_address)
+E               OSError: [Errno 98] Address already in use
+
+test/test_operator_ui_http.py:738: Failed
+_________________ test_extract_refuses_failed_and_unknown_runs _________________
+
+extraction_env = {'base': PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_refuses_failed_an0/recon'), 'ply': PosixPath('/tmp/pytes...ext.ply'), 'run': PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_refuses_failed_an0/recon/zone_20261127_232140')}
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_refuses_failed_an0')
+
+    def test_extract_refuses_failed_and_unknown_runs(extraction_env, tmp_path):
+        # a failed run as the latest -> refusal, no silent fallback
+        write_result(extraction_env["base"] / "zone_failed_1", "zone",
+                     success=False, error="zone_reconstruct exit 1")
+>       proc, base_url = _start_ui(tmp_path, 8212)
+
+test/test_extract_http.py:136: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_extract_http.py:69: in _start_ui
+    _wait_http_ready(proc, port)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+proc = <Popen: returncode: 1 args: ['/usr/bin/python3', '-c', 'import sys; from g1_...>
+port = 8212, timeout_s = 40.0
+
+    def _wait_http_ready(proc, port, timeout_s=40.0):
+        import socket
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+>               pytest.fail(
+                    f"operator_ui mort au démarrage (code {proc.returncode}): "
+                    + proc.stdout.read().decode(errors="replace")[-2000:])
+E               Failed: operator_ui mort au démarrage (code 1): 1796164493.894558 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+E               Traceback (most recent call last):
+E                 File "<string>", line 1, in <module>
+E                 File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2755, in main
+E                   server = ThreadingHTTPServer(
+E                 File "/usr/lib/python3.10/socketserver.py", line 452, in __init__
+E                   self.server_bind()
+E                 File "/usr/lib/python3.10/http/server.py", line 137, in server_bind
+E                   socketserver.TCPServer.server_bind(self)
+E                 File "/usr/lib/python3.10/socketserver.py", line 466, in server_bind
+E                   self.socket.bind(self.server_address)
+E               OSError: [Errno 98] Address already in use
+
+test/test_operator_ui_http.py:738: Failed
+_____________________ test_extract_refuses_modified_source _____________________
+
+extraction_env = {'base': PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_refuses_modified_0/recon'), 'ply': PosixPath('/tmp/pytes...ext.ply'), 'run': PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_refuses_modified_0/recon/zone_20261127_232140')}
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_refuses_modified_0')
+
+    def test_extract_refuses_modified_source(extraction_env, tmp_path):
+        """The primary mesh no longer matches the manifest sha256: refuse."""
+        extraction_env["ply"].write_bytes(b"tampered")
+>       proc, base_url = _start_ui(tmp_path, 8213)
+
+test/test_extract_http.py:175: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_extract_http.py:69: in _start_ui
+    _wait_http_ready(proc, port)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+proc = <Popen: returncode: 1 args: ['/usr/bin/python3', '-c', 'import sys; from g1_...>
+port = 8213, timeout_s = 40.0
+
+    def _wait_http_ready(proc, port, timeout_s=40.0):
+        import socket
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+>               pytest.fail(
+                    f"operator_ui mort au démarrage (code {proc.returncode}): "
+                    + proc.stdout.read().decode(errors="replace")[-2000:])
+E               Failed: operator_ui mort au démarrage (code 1): 1796164494.505589 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+E               Traceback (most recent call last):
+E                 File "<string>", line 1, in <module>
+E                 File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2755, in main
+E                   server = ThreadingHTTPServer(
+E                 File "/usr/lib/python3.10/socketserver.py", line 452, in __init__
+E                   self.server_bind()
+E                 File "/usr/lib/python3.10/http/server.py", line 137, in server_bind
+E                   socketserver.TCPServer.server_bind(self)
+E                 File "/usr/lib/python3.10/socketserver.py", line 466, in server_bind
+E                   self.socket.bind(self.server_address)
+E               OSError: [Errno 98] Address already in use
+
+test/test_operator_ui_http.py:738: Failed
+___________________ test_extract_empty_selection_clear_error ___________________
+
+extraction_env = {'base': PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_empty_selection_c0/recon'), 'ply': PosixPath('/tmp/pytes...ext.ply'), 'run': PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_empty_selection_c0/recon/zone_20261127_232140')}
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-2/test_extract_empty_selection_c0')
+
+    def test_extract_empty_selection_clear_error(extraction_env, tmp_path):
+>       proc, base_url = _start_ui(tmp_path, 8214)
+
+test/test_extract_http.py:192: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_extract_http.py:69: in _start_ui
+    _wait_http_ready(proc, port)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+proc = <Popen: returncode: 1 args: ['/usr/bin/python3', '-c', 'import sys; from g1_...>
+port = 8214, timeout_s = 40.0
+
+    def _wait_http_ready(proc, port, timeout_s=40.0):
+        import socket
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+>               pytest.fail(
+                    f"operator_ui mort au démarrage (code {proc.returncode}): "
+                    + proc.stdout.read().decode(errors="replace")[-2000:])
+E               Failed: operator_ui mort au démarrage (code 1): 1796164495.040417 [88]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+E               Traceback (most recent call last):
+E                 File "<string>", line 1, in <module>
+E                 File "/rpl/integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py", line 2755, in main
+E                   server = ThreadingHTTPServer(
+E                 File "/usr/lib/python3.10/socketserver.py", line 452, in __init__
+E                   self.server_bind()
+E                 File "/usr/lib/python3.10/http/server.py", line 137, in server_bind
+E                   socketserver.TCPServer.server_bind(self)
+E                 File "/usr/lib/python3.10/socketserver.py", line 466, in server_bind
+E                   self.socket.bind(self.server_address)
+E               OSError: [Errno 98] Address already in use
+
+test/test_operator_ui_http.py:738: Failed
+=========================== short test summary info ============================
+FAILED test/test_extract_http.py::test_extract_by_polygon_http_end_to_end - F...
+FAILED test/test_extract_http.py::test_extract_refuses_failed_and_unknown_runs
+FAILED test/test_extract_http.py::test_extract_refuses_modified_source - Fail...
+FAILED test/test_extract_http.py::test_extract_empty_selection_clear_error - ...
+4 failed in 3.81s

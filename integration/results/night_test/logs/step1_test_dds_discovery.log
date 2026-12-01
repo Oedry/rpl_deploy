@@ -1,0 +1,49 @@
+1796164960.362227 [77]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+
+==================================== ERRORS ====================================
+________________________ ERROR collecting test session _________________________
+/usr/lib/python3/dist-packages/pluggy/hooks.py:286: in __call__
+    return self._hookexec(self, self.get_hookimpls(), kwargs)
+/usr/lib/python3/dist-packages/pluggy/manager.py:92: in _hookexec
+    return self._inner_hookexec(hook, methods, kwargs)
+/usr/lib/python3/dist-packages/pluggy/manager.py:83: in <lambda>
+    self._inner_hookexec = lambda hook, methods, kwargs: hook.multicall(
+/usr/lib/python3/dist-packages/_pytest/python.py:200: in pytest_collect_file
+    module: Module = ihook.pytest_pycollect_makemodule(path=path, parent=parent)
+/usr/lib/python3/dist-packages/pluggy/hooks.py:286: in __call__
+    return self._hookexec(self, self.get_hookimpls(), kwargs)
+/usr/lib/python3/dist-packages/pluggy/manager.py:92: in _hookexec
+    return self._inner_hookexec(hook, methods, kwargs)
+/usr/lib/python3/dist-packages/pluggy/manager.py:83: in <lambda>
+    self._inner_hookexec = lambda hook, methods, kwargs: hook.multicall(
+/opt/ros/humble/lib/python3.10/site-packages/launch_testing/pytest/hooks.py:193: in pytest_pycollect_makemodule
+    entrypoint = find_launch_test_entrypoint(path)
+/opt/ros/humble/lib/python3.10/site-packages/launch_testing/pytest/hooks.py:186: in find_launch_test_entrypoint
+    module = path.pyimport()
+/usr/lib/python3/dist-packages/py/_path/local.py:704: in pyimport
+    __import__(modname)
+<frozen importlib._bootstrap>:1027: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1006: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:688: in _load_unlocked
+    ???
+/usr/lib/python3/dist-packages/_pytest/assertion/rewrite.py:170: in exec_module
+    exec(co, module.__dict__)
+test_dds_discovery.py:27: in <module>
+    n.create_subscription(String, topic, lambda m: got.append(m.data), 10)
+/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py:1362: in create_subscription
+    raise ex from None
+/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py:1360: in create_subscription
+    self._validate_topic_or_service_name(topic)
+/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/node.py:1189: in _validate_topic_or_service_name
+    validate_topic_name(topic_or_service_name, is_service=is_service)
+/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/validate_topic_name.py:43: in validate_topic_name
+    raise InvalidTopicNameException(name, error_msg, invalid_index)
+E   rclpy.exceptions.InvalidTopicNameException: Invalid topic name: topic name must not contain characters other than alphanumerics, '_', '~', '{', or '}':
+E     '-q'
+E      ^
+=========================== short test summary info ============================
+ERROR  - rclpy.exceptions.InvalidTopicNameException: Invalid topic name: topi...
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.56s

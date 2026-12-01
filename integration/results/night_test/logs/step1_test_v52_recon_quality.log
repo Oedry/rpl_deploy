@@ -1,0 +1,69 @@
+FF...                                                                    [100%]
+=================================== FAILURES ===================================
+______________________ test_obj_min_z_bottom_anchored_mug ______________________
+
+    def test_obj_min_z_bottom_anchored_mug():
+        # 025_mug local bbox starts at ~-0.0005: bottom-anchored, NOT centered.
+>       zmin = _obj_min_z(LIBRARY_DIR / "025_mug" / "visual.obj")
+
+test/test_v52_recon_quality.py:19: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+path = PosixPath('/rpl/integration/scanner/assets/object_library/025_mug/visual.obj')
+
+    def _obj_min_z(path: Path) -> float:
+        """Local min-z of an OBJ mesh (read from its 'v ' lines, no heavy import).
+    
+        V5.2: library meshes are NOT necessarily centered on their origin —
+        025_mug is bottom-anchored (local bbox z = [-0.0005, +0.0808]). Placing
+        it at top_of_support + height/2 (as if centered) left it floating ~4 cm
+        above the pedestal in f9, which the reconstruction then faithfully
+        reproduced as a gap. Support-anchored placement must use the real local
+        min-z, never the bbox height.
+        """
+        zmin = None
+>       with open(path, "r", encoding="utf-8", errors="replace") as stream:
+E       FileNotFoundError: [Errno 2] No such file or directory: '/rpl/integration/scanner/assets/object_library/025_mug/visual.obj'
+
+g1_recon/v4_scenes.py:67: FileNotFoundError
+________________________ test_f9_mug_rests_on_pedestal _________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-15/test_f9_mug_rests_on_pedestal0')
+
+    def test_f9_mug_rests_on_pedestal(tmp_path):
+        """V5.2 regression: the mug used to float ~4 cm above the pedestal
+        (placed at top + height/2 as if the mesh were centered)."""
+>       xml_path, gt_path = build_v4_scene("f9_realiste_socle")
+
+test/test_v52_recon_quality.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+g1_recon/v4_scenes.py:318: in build_v4_scene
+    geoms_xml, objects, target = SCENES[name]()
+g1_recon/v4_scenes.py:180: in _f9_realiste_socle
+    metadata = _library_metadata(name)
+g1_recon/v4_scenes.py:40: in _library_metadata
+    (LIBRARY_DIR / name / "metadata.yaml").read_text())
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/rpl/integration/scanner/assets/object_library/025_mug/metadata.yaml')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/rpl/integration/scanner/assets/object_library/025_mug/metadata.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+=========================== short test summary info ============================
+FAILED test/test_v52_recon_quality.py::test_obj_min_z_bottom_anchored_mug - F...
+FAILED test/test_v52_recon_quality.py::test_f9_mug_rests_on_pedestal - FileNo...
+2 failed, 3 passed in 1.20s

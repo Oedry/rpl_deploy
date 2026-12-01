@@ -1,0 +1,79 @@
+F..FF                                                                    [100%]
+=================================== FAILURES ===================================
+________________ test_zone_scene_a_loads_with_expected_objects _________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-20/test_zone_scene_a_loads_with_e0')
+
+    def test_zone_scene_a_loads_with_expected_objects(tmp_path):
+        import mujoco
+    
+>       model, xml_path, gt_path = _load_model(tmp_path, 29, "A")
+
+test/test_zone_scene.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-20/test_zone_scene_a_loads_with_e0')
+seed = 29, variant = 'A'
+
+    def _load_model(tmp_path, seed, variant):
+        import mujoco
+    
+        xml_path, gt_path = zone_scene.build_zone_scene(
+            seed, variant, out_dir=tmp_path / f"zone_{variant}_{seed}"
+        )
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/left_hip_roll_link.STL'
+
+test/test_zone_scene.py:16: ValueError
+________________________ test_zone_scene_gt_determinism ________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-20/test_zone_scene_gt_determinism0')
+
+    def test_zone_scene_gt_determinism(tmp_path):
+>       _, _, gt_a1 = _load_model(tmp_path, 29, "A")
+
+test/test_zone_scene.py:67: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-20/test_zone_scene_gt_determinism0')
+seed = 29, variant = 'A'
+
+    def _load_model(tmp_path, seed, variant):
+        import mujoco
+    
+        xml_path, gt_path = zone_scene.build_zone_scene(
+            seed, variant, out_dir=tmp_path / f"zone_{variant}_{seed}"
+        )
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/left_hip_pitch_link.STL'
+
+test/test_zone_scene.py:16: ValueError
+_____________________ test_zone_scene_objects_inside_zone ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-20/test_zone_scene_objects_inside0')
+
+    def test_zone_scene_objects_inside_zone(tmp_path):
+        for variant in ("A", "B"):
+>           _, _, gt_path = _load_model(tmp_path, 11, variant)
+
+test/test_zone_scene.py:77: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-20/test_zone_scene_objects_inside0')
+seed = 11, variant = 'A'
+
+    def _load_model(tmp_path, seed, variant):
+        import mujoco
+    
+        xml_path, gt_path = zone_scene.build_zone_scene(
+            seed, variant, out_dir=tmp_path / f"zone_{variant}_{seed}"
+        )
+>       model = mujoco.MjModel.from_xml_path(str(xml_path))
+E       ValueError: Error: Error opening file '/rpl/integration/scanner/models/unitree_ros/robots/g1_description/meshes/pelvis.STL'
+
+test/test_zone_scene.py:16: ValueError
+=========================== short test summary info ============================
+FAILED test/test_zone_scene.py::test_zone_scene_a_loads_with_expected_objects
+FAILED test/test_zone_scene.py::test_zone_scene_gt_determinism - ValueError: ...
+FAILED test/test_zone_scene.py::test_zone_scene_objects_inside_zone - ValueEr...
+3 failed, 2 passed in 0.20s

@@ -75,3 +75,85 @@ Verdict Step 0: PASS.
 - No secrets encountered among staged files (code, configs, docs only).
 
 Verdict Step 0.6: PASS.
+
+## Step 1 - Full unit test inventory
+
+### 1.1 Inventory
+
+42 test files in integration/scanner/ros_ws/src/g1_recon/test/, 7 in integration/ros2/. Needs ROS = imports rclpy; mujoco = imports mujoco; /workspace/data or assets = needs data dir. Flags from import grep (see journal log step1):
+
+| File (g1_recon/test/) | ROS | mujoco | data/assets | Result (container pytest) |
+|---|---|---|---|---|
+| test_adaptive_scan.py | no | no | no | 7 passed |
+| test_completeness.py | no | no | no | 3 passed |
+| test_depth_raycast.py | yes | yes | no | 1 failed, 5 errors (C) |
+| test_environment_map.py | yes | no | yes | 7 failed, 14 passed (C+A) |
+| test_extract_http.py | no | no | no | 4 failed (C: port in use) |
+| test_gt_execution_gate.py | no | no | no | 1 failed, 2 passed (A: brittle string) |
+| test_mesh_extract.py | no | no | no | 16 passed |
+| test_mesh_ops.py | no | no | no | 15 passed |
+| test_motion_adapter.py | no | no | no | 5 passed |
+| test_nbv_planner.py | no | no | no | 1 failed, 4 passed (C: no nbv_offline module) |
+| test_object_scan_planner.py | no | no | no | 6 passed |
+| test_operator_selection.py | no | no | no | 11 passed |
+| test_operator_ui_http.py | yes | no | no | 8 failed, 10 passed (C+A, see below) |
+| test_perception.py | no | no | no | 37 passed (regression check vs known 37 passed: OK) |
+| test_perception_http.py | yes | no | no | 7 errors (C: /workspace missing) |
+| test_pose_refine.py | no | no | no | 4 passed (90 s) |
+| test_recon_quality.py | no | no | no | 10 passed |
+| test_recon_result_delivery.py | no | no | yes | 19 passed |
+| test_reconstruct_tf.py | no | no | no | 3 passed |
+| test_safety_geometry.py | no | no | no | 1 passed |
+| test_scan_coverage.py | no | no | no | 4 passed |
+| test_scan_route.py | no | no | no | 11 passed |
+| test_scene_backend.py | yes | yes | no | 5 errors (C: unitree meshes missing) |
+| test_scene_http.py | yes | no | no | 7 failed (A: gt_debug=false behavior + C) |
+| test_scene_registry.py | no | no | yes | 2 failed, 9 passed (C: scenes/meshes missing) |
+| test_simulated_walker.py | no | no | no | 4 passed |
+| test_surface_accuracy.py | no | no | no | 3 passed |
+| test_texture_bake.py | no | no | no | 5 passed |
+| test_v3_scenes.py | no | yes | yes | 6 failed, 5 passed (C: /workspace, mujoco scenes) |
+| test_v4_scenes.py | no | yes | yes | 13 failed, 24 passed (C: data dir) |
+| test_v52_recon_quality.py | no | no | yes | 2 failed, 3 passed (C: mug OBJ assets missing) |
+| test_v53_poi_obstacle.py | no | no | yes | 6 passed |
+| test_viewpoint_planner.py | no | no | no | 3 passed |
+| test_zone_adaptive_launch.py | yes | no | no | 3 passed, 1 skipped, 5 errors (C: /workspace) |
+| test_zone_adaptive_v49.py | no | no | no | 5 passed |
+| test_zone_launch_gate.py | yes | no | no | 7 errors (C: /workspace) |
+| test_zone_metrics.py | no | no | no | 5 passed |
+| test_zone_recon_memory.py | yes | no | no | 4 passed |
+| test_zone_route.py | no | no | no | 7 passed |
+| test_zone_scene.py | no | yes | no | 3 failed, 2 passed (C) |
+| test_zone_selection.py | no | no | no | 9 passed |
+| test_zone_traj_opt.py | no | no | no | 19 passed |
+
+integration/ros2/: test_m3_verify.py (script, needs live sim topics -> Step 5, NOT RUN here); test_m4_cmd.py 34/34 PASS; test_m4_mapping.py 34/34 PASS (needs cwd=/rpl: run from integration/ros2 it fails with relative XML path — environment); test_m5_fsm.py 11/11 PASS (regression check vs known 11 passed: OK); test_p6_safety.py 30/30 PASS; test_scan_safety_config.py PASS ("capture gate still rejects pitch"); test_dds_discovery.py exit=0, discovery OK (1 message received), benign teardown RCLError "publisher's context is invalid". Note: ros2 tests are standalone scripts, not pytest files (pytest run gives exit 5 "no tests ran").
+
+### 1.4 Failure classification (with evidence)
+
+Environment (C) — /workspace does not exist in this container (verified: `ls /workspace` -> No such file or directory; also nbv_offline module absent, /rpl/integration/scanner/assets/object_library absent, unitree_ros meshes absent):
+- test_perception_http.py (all 7 errors): FileNotFoundError /workspace/config/operator_ui.yaml (test reads config from /workspace).
+- test_zone_adaptive_launch.py, test_zone_launch_gate.py (errors): same /workspace/config/operator_ui.yaml.
+- test_v3_scenes.py (partly): /workspace/config/scan.yaml; scene data missing.
+- test_v4_scenes.py (13 failed): data files under /workspace/data/v4_scenes missing.
+- test_environment_map.py (7 failed): 5 need /workspace/data/v4_scenes/*/ground_truth.yaml; 2 more assert `has_gt` — GT-gated tests, same root cause + Lot 1 GT gating (A/C mix).
+- test_depth_raycast.py: KeyError 'scène inconnue : f9_realiste_socle' at scene_registry.py:310 — scene XMLs not in registry (data missing).
+- test_scene_registry.py: expects scenes {box_simple, f1_sol, f2_socle, f3_socle_obstacle_lateral, n1_socle} subset; missing from registry (data) + meshes pelvis.STL missing.
+- test_scene_backend.py (5 errors): pipeline_backend.py:152 MuJoCo can't open unitree_ros STL meshes.
+- test_nbv_planner.py: ModuleNotFoundError nbv_offline (test_nbv_planner.py:72).
+- test_v52_recon_quality.py: assets/object_library/025_mug missing (v4_scenes.py:67).
+- test_extract_http.py (4 failed): OSError Errno 98 Address already in use — transient port contention during the run (ports free afterwards, verified via /proc/net/tcp).
+- test_operator_ui_http.py: test_signal_really_terminates_ui x2, test_mesh_delivery, test_artifact_and_zip — same Errno 98 (ports 8191/8192 free after the run).
+
+Caused by recent changes (A) — tests stale vs intended Lot 1 fail-closed behavior:
+- test_gt_execution_gate.py::test_camera_click_and_object_goal_do_not_use_default_scene_data: asserts literal "live RGB-D occupancy grid is not connected" in scan_manager.py source; actual source has it split across two string lines (scan_manager.py:662: "…occupancy grid is not " / "connected"). Test too brittle — TEST BUG, will fix in Step 2 and re-run.
+- test_scene_http.py: asserts 'aperçu' in error for diagnostics; actual message 'scene diagnostics disabled (gt_debug=false)' — intended gt_debug gating; test not updated.
+- test_operator_ui_http.py::test_scene_select_resets_perception_grid: expects 200 scene selection; now 400 'scene selection is disabled (gt_debug=false)' — intended gating; test stale.
+- test_operator_ui_http.py::test_camera_click_http_proposes_small_zone_around_measured_point: /selection/propose returns 400 — to investigate in Step 2 (candidate genuine regression in propose path).
+- test_operator_ui_http.py::test_preview_rect_poi_checks_derived_poi_ring and test_zone_validate_poi_reaches_stored_plan: fail-closed message 'no sufficiently fresh RGB-D occupancy map is available' — to investigate in Step 2.1 (harness may not feed a live grid; or regression).
+- test_operator_ui_http.py::test_status_is_json..., test_status_exposes_object_scan_outcome: still PASS (known-good regressions intact).
+
+No regression found in the previously-verified tests: test_perception.py 37 passed; test_operator_selection.py 11 passed; test_m5_fsm.py 11/11; test_scan_safety_config.py PASS; test_operator_ui_http.py -k "status_is_json or status_exposes_object_scan_outcome" passed within the full-file run.
+
+### 1.5 Commit
+(pending)

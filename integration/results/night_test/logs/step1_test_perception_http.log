@@ -1,0 +1,263 @@
+EEEEEEE                                                                  [100%]
+==================================== ERRORS ====================================
+_________ ERROR at setup of test_rgbd_mapping_accepts_nearby_camera_tf _________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-6/test_rgbd_mapping_accepts_near0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f66bafac130>
+
+    @pytest.fixture()
+    def ui_app(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        repo_config = Path("/workspace/config/operator_ui.yaml")
+        import yaml
+>       cfg = yaml.safe_load(repo_config.read_text())
+
+test/test_perception_http.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+_____________ ERROR at setup of test_sensor_map_built_and_reported _____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-6/test_sensor_map_built_and_repo0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f66bb017dc0>
+
+    @pytest.fixture()
+    def ui_app(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        repo_config = Path("/workspace/config/operator_ui.yaml")
+        import yaml
+>       cfg = yaml.safe_load(repo_config.read_text())
+
+test/test_perception_http.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+___________ ERROR at setup of test_environment_map_labels_reference ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-6/test_environment_map_labels_re0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f66bb03c640>
+
+    @pytest.fixture()
+    def ui_app(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        repo_config = Path("/workspace/config/operator_ui.yaml")
+        import yaml
+>       cfg = yaml.safe_load(repo_config.read_text())
+
+test/test_perception_http.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+__________ ERROR at setup of test_validate_known_zone_ok_and_labeled ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-6/test_validate_known_zone_ok_an0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f66bb014dc0>
+
+    @pytest.fixture()
+    def ui_app(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        repo_config = Path("/workspace/config/operator_ui.yaml")
+        import yaml
+>       cfg = yaml.safe_load(repo_config.read_text())
+
+test/test_perception_http.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+_____ ERROR at setup of test_validate_zone_with_detected_obstacle_refused ______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-6/test_validate_zone_with_detect0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f66bb03c6d0>
+
+    @pytest.fixture()
+    def ui_app(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        repo_config = Path("/workspace/config/operator_ui.yaml")
+        import yaml
+>       cfg = yaml.safe_load(repo_config.read_text())
+
+test/test_perception_http.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+___________ ERROR at setup of test_safety_gate_refuses_unmapped_zone ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-6/test_safety_gate_refuses_unmap0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f66bb00f790>
+
+    @pytest.fixture()
+    def ui_app(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        repo_config = Path("/workspace/config/operator_ui.yaml")
+        import yaml
+>       cfg = yaml.safe_load(repo_config.read_text())
+
+test/test_perception_http.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+___________ ERROR at setup of test_gt_fallback_is_labeled_not_silent ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-6/test_gt_fallback_is_labeled_no0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f66bafafc40>
+
+    @pytest.fixture()
+    def ui_app(tmp_path, monkeypatch):
+        rclpy.try_shutdown()
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        monkeypatch.setattr(zf_module, "obstacle_provider", lambda: [])
+        repo_config = Path("/workspace/config/operator_ui.yaml")
+        import yaml
+>       cfg = yaml.safe_load(repo_config.read_text())
+
+test/test_perception_http.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/workspace/config/operator_ui.yaml'), mode = 'r'
+buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/workspace/config/operator_ui.yaml'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+=========================== short test summary info ============================
+ERROR test/test_perception_http.py::test_rgbd_mapping_accepts_nearby_camera_tf
+ERROR test/test_perception_http.py::test_sensor_map_built_and_reported - File...
+ERROR test/test_perception_http.py::test_environment_map_labels_reference - F...
+ERROR test/test_perception_http.py::test_validate_known_zone_ok_and_labeled
+ERROR test/test_perception_http.py::test_validate_zone_with_detected_obstacle_refused
+ERROR test/test_perception_http.py::test_safety_gate_refuses_unmapped_zone - ...
+ERROR test/test_perception_http.py::test_gt_fallback_is_labeled_not_silent - ...
+7 errors in 0.51s

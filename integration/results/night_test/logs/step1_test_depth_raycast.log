@@ -1,0 +1,144 @@
+EEEEEF                                                                   [100%]
+==================================== ERRORS ====================================
+_________ ERROR at setup of test_ray_fan_filter_matches_render_option __________
+
+    @pytest.fixture()
+    def backend():
+>       node = _make_backend(scene="f9_realiste_socle")
+
+test/test_depth_raycast.py:85: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_depth_raycast.py:61: in _make_backend
+    scene_registry.save_scene_selection(scene)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+scene_id = 'f9_realiste_socle'
+
+    def save_scene_selection(scene_id: str):
+        """Enregistre le choix de l'opérateur (refus d'un identifiant inconnu)."""
+        if scene_by_id(scene_id) is None:
+>           raise KeyError(f"scène inconnue : {scene_id}")
+E           KeyError: 'scène inconnue : f9_realiste_socle'
+
+g1_recon/scene_registry.py:310: KeyError
+____________ ERROR at setup of test_raycast_reacts_to_robot_motion _____________
+
+    @pytest.fixture()
+    def backend():
+>       node = _make_backend(scene="f9_realiste_socle")
+
+test/test_depth_raycast.py:85: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_depth_raycast.py:61: in _make_backend
+    scene_registry.save_scene_selection(scene)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+scene_id = 'f9_realiste_socle'
+
+    def save_scene_selection(scene_id: str):
+        """Enregistre le choix de l'opérateur (refus d'un identifiant inconnu)."""
+        if scene_by_id(scene_id) is None:
+>           raise KeyError(f"scène inconnue : {scene_id}")
+E           KeyError: 'scène inconnue : f9_realiste_socle'
+
+g1_recon/scene_registry.py:310: KeyError
+____________ ERROR at setup of test_raycast_reacts_to_object_motion ____________
+
+    @pytest.fixture()
+    def backend():
+>       node = _make_backend(scene="f9_realiste_socle")
+
+test/test_depth_raycast.py:85: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_depth_raycast.py:61: in _make_backend
+    scene_registry.save_scene_selection(scene)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+scene_id = 'f9_realiste_socle'
+
+    def save_scene_selection(scene_id: str):
+        """Enregistre le choix de l'opérateur (refus d'un identifiant inconnu)."""
+        if scene_by_id(scene_id) is None:
+>           raise KeyError(f"scène inconnue : {scene_id}")
+E           KeyError: 'scène inconnue : f9_realiste_socle'
+
+g1_recon/scene_registry.py:310: KeyError
+____________ ERROR at setup of test_auto_mode_detects_frozen_depth _____________
+
+    @pytest.fixture()
+    def backend():
+>       node = _make_backend(scene="f9_realiste_socle")
+
+test/test_depth_raycast.py:85: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_depth_raycast.py:61: in _make_backend
+    scene_registry.save_scene_selection(scene)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+scene_id = 'f9_realiste_socle'
+
+    def save_scene_selection(scene_id: str):
+        """Enregistre le choix de l'opérateur (refus d'un identifiant inconnu)."""
+        if scene_by_id(scene_id) is None:
+>           raise KeyError(f"scène inconnue : {scene_id}")
+E           KeyError: 'scène inconnue : f9_realiste_socle'
+
+g1_recon/scene_registry.py:310: KeyError
+____________________ ERROR at setup of test_env_forces_mode ____________________
+
+    @pytest.fixture()
+    def backend():
+>       node = _make_backend(scene="f9_realiste_socle")
+
+test/test_depth_raycast.py:85: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_depth_raycast.py:61: in _make_backend
+    scene_registry.save_scene_selection(scene)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+scene_id = 'f9_realiste_socle'
+
+    def save_scene_selection(scene_id: str):
+        """Enregistre le choix de l'opérateur (refus d'un identifiant inconnu)."""
+        if scene_by_id(scene_id) is None:
+>           raise KeyError(f"scène inconnue : {scene_id}")
+E           KeyError: 'scène inconnue : f9_realiste_socle'
+
+g1_recon/scene_registry.py:310: KeyError
+=================================== FAILURES ===================================
+_____________________ test_raycast_equals_gl_first_render ______________________
+
+    def test_raycast_equals_gl_first_render():
+        """À pose figée, le raycast reproduit la profondeur GL métrique.
+    
+        Le backend est créé avec le mode GL forcé AVANT toute construction :
+        le premier rendu GL du processus est le seul fiable sur ce driver.
+        La vérité du test est la reprojection du sol (z_map = 0), pas le
+        premier rendu lui-même.
+        """
+>       node = _make_backend({"G1_DEPTH_RAYCAST": "0"},
+                             scene="f9_realiste_socle")
+
+test/test_depth_raycast.py:181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/test_depth_raycast.py:61: in _make_backend
+    scene_registry.save_scene_selection(scene)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+scene_id = 'f9_realiste_socle'
+
+    def save_scene_selection(scene_id: str):
+        """Enregistre le choix de l'opérateur (refus d'un identifiant inconnu)."""
+        if scene_by_id(scene_id) is None:
+>           raise KeyError(f"scène inconnue : {scene_id}")
+E           KeyError: 'scène inconnue : f9_realiste_socle'
+
+g1_recon/scene_registry.py:310: KeyError
+=========================== short test summary info ============================
+FAILED test/test_depth_raycast.py::test_raycast_equals_gl_first_render - KeyE...
+ERROR test/test_depth_raycast.py::test_ray_fan_filter_matches_render_option
+ERROR test/test_depth_raycast.py::test_raycast_reacts_to_robot_motion - KeyEr...
+ERROR test/test_depth_raycast.py::test_raycast_reacts_to_object_motion - KeyE...
+ERROR test/test_depth_raycast.py::test_auto_mode_detects_frozen_depth - KeyEr...
+ERROR test/test_depth_raycast.py::test_env_forces_mode - KeyError: 'scène inc...
+1 failed, 5 errors in 1.04s
