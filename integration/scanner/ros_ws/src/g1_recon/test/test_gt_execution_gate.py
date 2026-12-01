@@ -61,8 +61,12 @@ def test_camera_click_and_object_goal_do_not_use_default_scene_data():
         and any(call in ast.walk(node) for call in nav_calls)
         for node in ast.walk(scan)
     )
-    assert "live RGB-D occupancy grid is not connected" in \
-        ast.get_source_segment(scan_source, scan)
+    # Le message de refus est réparti sur deux littéraux sources adjacents :
+    # remplacer les guillemets par des espaces PUIS normaliser les blancs,
+    # sinon les tokens « " » isolés laissent un double espace.
+    scan_text = " ".join(
+        ast.get_source_segment(scan_source, scan).replace('"', " ").split())
+    assert "live RGB-D occupancy grid is not connected" in scan_text
 
 
 def test_gt_scene_helpers_require_explicit_opt_in():

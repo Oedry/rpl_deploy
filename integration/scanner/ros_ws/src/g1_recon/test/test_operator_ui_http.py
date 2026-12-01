@@ -296,6 +296,24 @@ def _wait_displayed(base_url, timeout=20.0):
     raise AssertionError("frame never displayed again after (re)start")
 
 
+def _wait_perception_ready(base_url, timeout=10.0):
+    """Lot 1 fail-closed : /zone/validate et /selection/propose refusent
+    tant que la première ingestion RGB-D n'est pas terminée. L'ingestion
+    est asynchrone (thread exécuteur) : attendre frames_ingested > 0
+    évite une course de harness (constaté nuit test 2026-12-01)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            perception = _get_json(base_url + "/environment/map").get(
+                "perception") or {}
+            if perception.get("frames_ingested", 0) > 0:
+                return
+        except Exception:
+            pass
+        time.sleep(0.1)
+    raise AssertionError("perception never ingested a frame")
+
+
 @pytest.fixture()
 def ui_app(tmp_path, monkeypatch):
     rclpy.try_shutdown()
@@ -310,6 +328,7 @@ def ui_app(tmp_path, monkeypatch):
     base_url = f"http://127.0.0.1:{server.server_address[1]}"
     sim.publish_frame()
     _wait_displayed(base_url)
+    _wait_perception_ready(base_url)
     yield base_url, sim, walker
     walker.close()
     server.shutdown()
@@ -982,6 +1001,10 @@ def test_scene_select_resets_perception_grid(ui_app, monkeypatch):
     base_url, _sim, _walker = ui_app
     node = this._LAST_NODE
     assert node is not None
+    # Lot 1 : la sélection de scène est une fonctionnalité de diagnostic GT.
+    # On active le flag sur le nœud de test pour couvrir la logique de reset
+    # (la désactivation par défaut est couverte par test_gt_execution_gate).
+    monkeypatch.setattr(node, "gt_debug", True)
     # carte « polluée » : cellules occupées + compteurs de l'ancienne scène
     node._perception.grid.hit[160, 160] = 9
     node._perception.grid.miss[100, 100] = 7

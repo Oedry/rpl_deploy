@@ -70,6 +70,11 @@ def scene_app(tmp_path, monkeypatch):
     monkeypatch.setenv(
         "G1_SCENE_SELECTION", str(tmp_path / "scene_selection.json"))
     monkeypatch.delenv("G1_SCENE_XML", raising=False)
+    # Ce harnais teste la logique GT de sélection de scène (diagnostic) :
+    # Lot 1 refuse tout avec gt_debug=false. On active explicitement le
+    # mode diagnostic ici ; la désactivation par défaut est couverte par
+    # test_no_gt_in_execution.py / test_gt_execution_gate.py.
+    monkeypatch.setenv("G1_GT_DEBUG", "1")
     rclpy.try_shutdown()
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node, server = _start_operator_ui(_default_config(tmp_path))
@@ -111,10 +116,14 @@ def test_scene_preview_served_from_registry_id(scene_app):
             assert response.headers["Content-Type"] == "image/png"
             assert response.read(8).startswith(b"\x89PNG")
     except urllib.error.HTTPError as error:
-        # pas d'aperçu généré pour cette scène : 404 honnête, jamais
-        # une image d'une autre scène
+        # Lot 1 gt_debug=false : les aperçus de scène sont désactivés par
+        # défaut (404 honnête). Sans gt_debug, on n'obtient jamais une
+        # image d'une autre scène.
         assert error.code == 404
-        assert "aperçu" in json.loads(error.read())["error"]
+        message = json.loads(error.read())["error"]
+        assert ("scene diagnostics disabled (gt_debug=false)" in message
+                or "aperçu" in message
+                or "no preview for this scene" in message)
 
 
 def test_select_unknown_scene_refused(scene_app):
@@ -166,6 +175,9 @@ def test_select_backend_failure_is_explicit(tmp_path, monkeypatch):
     monkeypatch.setenv(
         "G1_SCENE_SELECTION", str(tmp_path / "scene_selection.json"))
     monkeypatch.delenv("G1_SCENE_XML", raising=False)
+    # Lot 1 : la sélection de scène est diagnostique (gt_debug) — ce test
+    # couvre l'échec backend explicite, pas le refus par défaut.
+    monkeypatch.setenv("G1_GT_DEBUG", "1")
     rclpy.try_shutdown()
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node, server = _start_operator_ui(_default_config(tmp_path))
@@ -196,6 +208,8 @@ def test_locked_when_g1_scene_xml_env_set(tmp_path, monkeypatch):
     monkeypatch.setenv(
         "G1_SCENE_SELECTION", str(tmp_path / "scene_selection.json"))
     monkeypatch.setenv("G1_SCENE_XML", str(scene_registry.DEFAULT_SCENE_XML))
+    # Lot 1 : /scenes et /scene/select sont des diagnostics gt_debug.
+    monkeypatch.setenv("G1_GT_DEBUG", "1")
     rclpy.try_shutdown()
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node, server = _start_operator_ui(_default_config(tmp_path))
