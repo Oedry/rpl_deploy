@@ -1,143 +1,74 @@
 # 03 — Contexte, architecture et choix de conception
 
-Document de référence pour reprendre le projet dans une autre discussion.
+Document de référence permettant de comprendre l'organisation du code, les flux de données et les choix techniques du projet.
 
-## 1. Qu'est-ce que c'est
+## 1. Objectif du projet
+Le projet réalise le déploiement **sim2sim dans MuJoCo** d'une politique de locomotion bipède par apprentissage par renforcement (**RPL / Holosoma**) sur le robot humanoïde **Unitree G1 (43 degrés de liberté)**, couplée à un système de **téléopération du haut du corps** en temps réel :
+- **Locomotion et équilibre :** pilotés à la manette et stabilisés par un réseau de neurones ONNX (29 DDL du corps).
+- **Bras (épaules et coudes) :** pilotés par webcam via MediaPipe dans un plan parallèle au torse.
+- **Mains (poignets et doigts Dex3-1) :** pilotées par un capteur infrarouge Ultraleap / Leap Motion via ROS 2.
+- **Environnement :** station de métro interactive (`rico_scene`) intégrant des objets physiques manipulables (`<freejoint>`).
 
-Déploiement **sim2sim MuJoCo** de la policy RPL ([amazon-far/RPL](https://github.com/amazon-far/RPL))
-sur le robot Unitree **G1**, via le harness de téléop manette
-`deploy_mujoco_pad.py` (pygame/SDL) du repo `unitree_rl_gym`. La policy est un
-**student ONNX** distillé depuis le teacher Holosoma, avec perception depth
-(2 caméras tête) — contrat répliqué à l'identique depuis `RPL/rpl_sim2sim`.
+## 2. Rôle détaillé des fichiers (`deploy/deploy_mujoco/`)
 
-## 2. Contrat de la policy (ne pas casser)
+| Fichier / Dossier | Rôle et responsabilité |
+|---|---|
+| `run_sim.py` | **Orchestrateur principal.** Charge la scène MuJoCo et la configuration YAML, instancie `JointArbiter` et les contrôleurs (`LocomotionController`, `ManipBrasController`, `HandsLeapController`), gère la bascule temporisée de 3 s sur la touche `B`, exécute la boucle physique à 500 Hz (`pd_control`) et appelle les contrôleurs à 50 Hz. |
+| `arbiter.py` | **`JointArbiter`.** Fusionne sans conflit les consignes des trois modules dans `body_target` (29 DDL corps) et `hand_targets` (14 DDL doigts) selon l'état du verrou `lock_arms_for_manip`. |
+| `rpl_lane.py` | **`RplLane`.** Encapsule l'inférence ONNX de la politique RPL, construit les tenseurs d'observation proprioceptive et de caméras de profondeur, applique le masque des bras (`mask_arms_obs`), gère le verrou `crouch ≠ walk` et initialise la pose du robot au spawn (`spawn()`). |
+| `controllers/locomotion.py` | **`LocomotionController`.** Lit les axes/boutons de la manette Xbox (`pygame`), gère le frein de station, le gardien d'obstacles via caméra tête, la hauteur d'accroupissement (`cmd_height`) et appelle `RplLane.step()`. |
+| `controllers/manip_bras.py` | **`ManipBrasController`.** Souscrit aux topics ROS 2 `/arm_pose/{left,right}/joints`, verrouille `shoulder_roll` et `shoulder_yaw` pour garder les bras parallèles au torse, synchronise la posture initiale via `sync_from_qpos()` et limite la vitesse articulaire (`1,8 rad/s`). |
+| `controllers/hands_leap.py` | **`HandsLeapController`.** Souscrit aux topics `/leap_motion/{left,right}/{fingers,wrist_pose}`, gère la calibration ouverte/fermée/neutre (`O`/`F`/`N`) et pilote les 6 DDL de poignets et 14 DDL de doigts Dex3-1. |
+| `arm_ros_publisher.py` | **Nœud ROS 2 externe (Webcam).** Détecte le squelette 2D via `mediapipe.tasks.python.vision.PoseLandmarker` et reconstruit l'élévation d'épaule et la flexion du coude par géométrie 2D + Pythagore à partir des mensurations réelles (`41 / 28 / 25 cm`). |
+| `leap_ros_publisher.py` | **Nœud ROS 2 externe (Leap Motion).** Interroge le service Ultraleap via `leapc-python-bindings` et publie les positions de doigts et orientations de poignets sur ROS 2. |
+| `utils/math_tools.py` | Fonctions mathématiques utilitaires : contrôleur PD (`pd_control`), conversions de quaternions et lissage. |
+| `configs/rpl_lane_43dof.yaml` | Paramètres physiques et de contrôle du G1 43 DDL : gains `kps`/`kds`, angles par défaut, pas de temps (`0.002 s`), décimation (`10`), bornes de hauteur et chemin du modèle ONNX. |
+| `policies/rpl_holosoma_model_19999.onnx` | Politique student de locomotion bipède entraînée avec RPL / Holosoma (29 actions). |
+| `scene/` | Modèles XML du robot (`g1_43dof_freebase_local.xml`), terrains RPL (`rpl_terrain_*.xml`), scènes métro Rico (`rico_scene_g1_43dof_canette_mobile.xml`, `*_static.xml`), maillages 3D (`assets/`) et textures. |
+| `dev/` | Scripts autonomes de diagnostic, tests headless EGL (`test_crouch_and_locomotion_headless.py`) et démonstrations (`demo_crouch_scan_viewer.py`). |
 
-- ONNX `policies/rpl_holosoma_model_19999.onnx` : entrées `actor_obs_lower_body`
-  `[1,5761]` + `actor_obs_upper_body` `[1,575]`, sortie `actions` `[1,29]`.
-- Obs acteur = 115 termes (ordre `inference_presets.py`) × historique 5 → 575 ;
-  perception = 2 caméras depth 240×135 → redimensionnées 48×27, clip [0.1, 2.0] m,
-  normalisées, delay 1 frame, push tous les 5 ticks → 2×2592×2 = 5184 ;
-  commande lin vel 2 → total lower = 575+5184+2 = **5761**.
-- Boucle **50 Hz** = 500 Hz physique (`simulation_dt: 0.002`) × `control_decimation: 10`.
-- Action : `q_target = STAND + 0.25 * action`, clip ±100, PD avec `RPL_KP`/`RPL_KD`
-  (29 valeurs, ordre XML), `vy` forcé à 0, spawn au sol `z=0.78`, policy active dès t=0.
-- **La policy ne pilote que 29 DDL** (sortie [1,29]) — les degrés de liberté des
-  mains ne sont jamais vus ni commandés.
-- **Extensions optionnelles de `RplLane.step`** (rétrocompatibles, défauts = prod) :
-  `base_height` (m, clampé `[min_cmd_height, max_cmd_height]`, obs = h×2.0),
-  `waist_dofs` (3, [yaw, roll, pitch], yaw clampé ±`max_waist_yaw`), `stand`
-  (0/1 forcé ; `None` = auto-walk one-way historique). **Verrou crouch ≠ walk** :
-  si `h < default_cmd_height − 0.05` ou `|waist_yaw| > 0.10` → `stand=0` forcé et
-  `vx/wz` annulés. Bornes dans `configs/rpl_lane_43dof.yaml`
-  (`default_cmd_height: 0.75`, `min_cmd_height: 0.40`, `max_cmd_height: 0.80`,
-  `max_waist_yaw: 0.50` ; repli sûr si absentes). Validé headless : crouch
-  stable jusqu'à h=0,30 m (z≈0,31), chute à 0,25 ; SCAN waist ±0,5 rad stable
-  accroupi (caméras fixées sur `torso_link`, aucun DOF de cou). Voir
-  `docs/02_COMMANDES.md` pour les commandes des scripts de test/démo.
+## 3. Flux de données et fréquences d'exécution
 
-## 3. Architecture du package
+Le simulateur fonctionne sur deux cadences imbriquées :
 
-```
-unitree_rl_gym/
-├── legged_gym/__init__.py        # fournit LEGGED_GYM_ROOT_DIR (PYTHONPATH=../..)
-└── deploy/deploy_mujoco/
-    ├── run_sim.py                # POINT D'ENTRÉE UNIQUE (--only locomotion|hands|all)
-    ├── arbiter.py                # JointArbiter : fusion locomotion / verrou bras / mains
-    ├── controllers/
-    │   ├── locomotion.py         # manette + frein + gardien + policy RPL (manip_lock)
-    │   └── hands_leap.py         # Leap Motion (ROS 2) : 14 doigts + 6 poignets
-    ├── utils/math_tools.py       # pd_control, quat, slew...
-    ├── leap_ros_publisher.py     # publisher ROS 2 /leap_motion/* (terminal 1)
-    ├── rpl_lane.py               # classe RplLane : contrat ONNX + obs + depth
-    │                             #   + step(base_height, waist_dofs, stand) optionnels
-    ├── dev/                      # scripts perso de test/démo (pad, headless, zqsd, export...)
-    ├── configs/rpl_lane.yaml         # robot 29 dof, scène rpl_terrain_29dof.xml
-    ├── configs/rpl_lane_43dof.yaml   # robot 43 dof, scène rpl_terrain_43dof.xml
-    ├── policies/*.onnx           # rpl_holosoma_model_19999.onnx (+ variante original)
-    ├── scene/
-    │   ├── g1_29dof_freebase_local.xml   # robot 29 dof SEUL (pas de sol) — include only
-    │   ├── g1_43dof_freebase_local.xml   # robot 43 dof SEUL (mains 3 doigts) — include only
-    │   ├── rpl_terrain_29dof.xml / rpl_terrain_43dof.xml   # floor + obstacles RPL (scènes principales)
-    │   ├── rico_scene_g1_static.xml / rico_scene_g1_43dof_static.xml  # métro « rico » (variantes rapides)
-    │   ├── assets/ (visuel, collision, g1_meshes 72 Mo + mains), textures/
-    │   └── make_static_scene.py
-    └── docs/ (01 installation, 02 commandes, 03 ce document), README.md, PORT_CONTRACT.md
-```
+1. **Boucle de contrôle à 50 Hz (`dt = 0,02 s`, toutes les 10 étapes physiques) :**
+   - `LocomotionController.step()` $\rightarrow$ calcule `target_dof_pos` (29 DDL) via la policy ONNX $\rightarrow$ `JointArbiter.update_locomotion()`.
+   - `ManipBrasController.step()` $\rightarrow$ lit les angles épaules/coudes depuis ROS 2 $\rightarrow$ `JointArbiter.update_arms()` (écrase les 8 DDL des bras uniquement si `B ON`).
+   - `HandsLeapController.step()` $\rightarrow$ lit poignets/doigts depuis ROS 2 $\rightarrow$ `JointArbiter.update_hands()` (écrase les 6 DDL des poignets et les 14 DDL des doigts uniquement si `B ON`).
+2. **Boucle physique MuJoCo à 500 Hz (`simulation_dt = 0,002 s`) :**
+   - Les 29 articulations du corps sont commandées en couple via un régulateur PD (`pd_control`) à partir de `arbiter.body_target`.
+   - Les 14 articulations des doigts Dex3-1 sont commandées en position (ou en couple PD selon le type d'actionneur) à partir de `arbiter.hand_targets`.
+   - `mujoco.mj_step(m, d)` avance la physique.
 
-Flux : `PAD_CONFIG` → yaml → `xml_path` (scène) + `policy_path` (ONNX) → harness
-charge le modèle MuJoCo, spawn au sol, boucle 50 Hz : manette → cmd →
-`rpl_lane.step()` (obs + inférence ONNX 1 thread) → `target_dof_pos` → PD → `mj_step`.
+## 4. Contrat de la policy RL (RPL ONNX)
+- **Entrées :**
+  - `actor_obs_lower_body` `[1, 5761]` : historique de 5 pas d'observation proprioceptive (`5 × 115 = 575`) + 2 caméras de profondeur `48×27` sur 2 pas (`5184`) + commande de vitesse linéaire (`2`).
+  - `actor_obs_upper_body` `[1, 575]` : historique proprioceptif haut du corps.
+- **Sortie :** `actions` `[1, 29]`, convertie en consigne articulaire par `q_target = STAND + 0.25 * action`.
+- **Périmètre :** la policy ne voit ni ne commande les 14 articulations des doigts.
+- **Extensions intégrées dans `RplLane.step()` :** support optionnel de `base_height` (hauteur du bassin), `waist_dofs` (`[yaw, roll, pitch]`, permettant le balayage caméra latéral puisque le G1 n'a pas de moteur de cou) et `stand` (`0` = stance statique, `1` = marche).
 
-## 4. Invariants techniques (manipulation mains + locomotion)
+## 5. Choix de conception et invariants critiques
 
-1. **Discordance 29 vs 43 DDL** : la policy RPL pilote 29 DDL ; le modèle 43 dof
-   intercale les 14 joints des mains dans l'arbre XML → jamais de slices fixes
-   (`qpos[7:36]`) : remapping **par nom** (`BODY_JOINT_NAMES` → `qposadr`/`dofadr`/`rpl_act`).
-2. **Boucle 100 % physique** : aucun contrôleur n'écrit dans `qpos`/`qvel` pendant
-   la sim (seule exception : `--only hands` fige la racine). Toutes les commandes
-   passent par `data.ctrl` (PD 500 Hz).
-3. **Arbitrage bras/poignets (`JointArbiter`)** : épaules/coudes verrouillés en
-   `ARM_MANIP_POSE` quand le module mains est actif (touche `B`) ; poignets overridés
-   par Leap si `wrist_enabled` (`W`) et main détectée ; doigts (14) 100 % Leap.
-4. **Verrou manipulation** : bras verrouillés → `manip_lock` → `target_cmd=0` et
-   `stand=0` : le robot reste en stance (pas de déplacement, pas de bascule), seul
-   l'accroupissement (flèches ↑/↓, manette Y/LB, `base_height`) est actif. **Plus
-   `mask_arms_obs`** : les 14 DDL des bras (UPPER_IDX) sont masqués dans l'obs ONNX
-   (dof_pos + last_action à 0) → la policy ne réagit plus aux mouvements de bras et
-   le bassin reste droit pendant la manipulation (mesuré : pitch +0,02 rad stable
-   avec poignets à −0,6 rad).
-5. **RTF scène métro ≈ 0,35** : limiteurs de vitesse des doigts calculés sur
-   l'horloge murale (`time.monotonic()`), caméra tête `PAD_HEAD_CAM=0` par défaut.
+### 1. Remapping par nom (29 vs 43 DDL) et préservation des `<freejoint>` (`qpos0[7:]`)
+- Dans le modèle XML 43 DDL, les 7 articulations de chaque main sont intercalées entre les bras dans l'arbre cinématique. Tout accès par tranches fixes (`qpos[7:36]`) tombe sur les mauvais joints : `run_sim.py` et `RplLane` résolvent donc systématiquement les indices `qposadr`, `dofadr` et `rpl_act` **par nom** (`BODY_JOINT_NAMES`).
+- Dans une scène contenant des objets mobiles (`rico_scene_g1_43dof_canette_mobile.xml`), `m.nq` dépasse `50` car chaque objet mobile possède un `<freejoint>` à partir de `qpos[50:]`. Lors du spawn du robot, `RplLane.spawn()` exécute `d.qpos[7:] = self.m.qpos0[7:]` (et jamais `= 0.0`) afin de conserver les positions initiales de tous les objets de la scène.
 
-## 5. Choix de conception importants (et pourquoi)
+### 2. Suivi des bras planaire (parallèle au torse) + reconstruction 2D/Pythagore sans calibration
+- **Problème résolu :** l'estimation de profondeur `Z` d'une webcam monoculaire et les rotations `shoulder_roll` / `shoulder_yaw` génèrent du bruit et des croisements de bras devant le torse.
+- **Solution retenue :**
+  - Verrouillage mécanique logiciel de `shoulder_roll` (`±0,08 rad`) et `shoulder_yaw` (`0,0 rad`) dans `ManipBrasController` : les bras évoluent uniquement dans le plan sagittal parallèle au buste.
+  - Suppression complète de la calibration manuelle dans `arm_ros_publisher.py` : l'échelle `cm/px` est recalculée à chaque image depuis la largeur d'épaules réelle (`41,0 cm`, corrigée du lacet du buste), et l'avancée sagittale $\Delta z = \sqrt{\max(0, L^2 - \Delta y^2)}$ est déduite par Pythagore à partir des longueurs réelles du bras (`28,0 cm`) et de l'avant-bras (`25,0 cm`) projetées sur l'axe vertical du torse.
 
-1. **Scènes en "wrapper" avec `<include>`** : le robot (`g1_*_freebase_local.xml`)
-   est inclus EN PREMIER dans une scène qui apporte le sol/obstacles
-   (`rpl_terrain_*.xml`, `rico_scene_g1_*_static.xml`). Leçon apprise : le modèle
-   robot seul n'a **pas de floor** → chute dans le vide si utilisé directement.
-2. **43 DDL via remapping PAR NOM** : dans le XML 43 dof, les 7 joints de chaque
-   main sont intercalés dans l'ordre XML (main gauche entre bras gauche et droit),
-   donc les slices `qpos[7:36]` tombent sur les mauvais joints. Solution :
-   `BODY_JOINT_NAMES` (29 noms, ordre contrat RPL) dans `rpl_lane.py` +
-   `QPOSADR`/`DOFADR`/`RPL_ACT` dans `deploy_mujoco_pad.py` (PD et ctrl par nom
-   d'actuator via `actuator_trnid`). Rétrocompatible 29 dof (fallback slices quand
-   `m.njnt == 30`, ctrl identique à l'ancien `[0]*6 + tau`).
-3. **Masse des mains = contrat d'entraînement** : le modèle Holosoma/RPL
-   d'origine n'a que `rubber_hand` (2,5 kg/main). Dans le XML 43 dof, les 14 doigts
-   gardent leurs joints/moteurs mais à **0,01 kg** (geoms `density="0"`), le gant
-   `rubber_hand` garde son `<inertial mass="2.5">` mais **plus de geom** (une seule
-   main visible = les 3 doigts : thumb/middle/index, 7 dof/main). Ne pas cumuler
-   les deux masses (~2,8 kg/main) → instable.
-4. **`camera_name: head_camera` dans les yaml rpl** : la scène RPL n'a pas
-   `d435i_rgb` (défaut du code) → sans ça, le stream [CAM] et le **gardien
-   d'escalier** sont désactivés et le robot fonce dans les obstacles.
-5. **Package autonome** : meshes copiés en vrais fichiers (l'ancien
-   `deploy_mujoco.zip` contenait un symlink cassé), `legged_gym/__init__.py`
-   embarqué pour `LEGGED_GYM_ROOT_DIR`, `requirements.txt` + roue CPU torch.
-6. **1 thread CPU** (`OMP_NUM_THREADS=1 ORT_NUM_THREADS=1`) : inférence ONNX
-   mesurée ~1,5 ms, boucle 50 Hz stable.
-7. **Manette requise au démarrage** (le script quitte sinon) + groupe `input`
-   (`sudo usermod -aG input <user>`), sinon SDL voit 0 joystick malgré `/dev/input/js0`.
+### 3. Temporisation de 3 secondes et synchronisation `sync_from_qpos()`
+- Lors du passage du mode locomotion au mode manipulation (`B`), un écart important peut exister entre la position courante des bras en marche et la posture de l'opérateur devant la caméra.
+- Le décompte de **3 secondes** laisse le temps à l'opérateur de placer ses bras, puis `sync_from_qpos()` initialise les consignes cibles sur l'état articulaire réel du robot (`d.qpos`) au moment exact de la bascule. La rampe de vitesse (`1,8 rad/s`) assure ensuite une transition progressive qui ne déstabilise pas l'équilibre bipède.
 
-## 6. Fichiers modifiés par rapport à l'upstream (merge Merge_global → racine)
-- `run_sim.py` (ex `Merge_global/run_sim.py`) : point d'entrée unique, chemins adaptés.
-- `arbiter.py`, `controllers/`, `utils/`, `leap_ros_publisher.py` : remontés de `Merge_global/`.
-- `rpl_lane.py` : version unique (racine) — `step(base_height, waist_dofs, stand)`
-  optionnels + verrou crouch ≠ walk ; `Merge_global/rpl_lane.py` supprimé (son
-  `force_stance` est couvert par `stand=0`).
-- `controllers/locomotion.py` : `manip_lock` + `cmd_height`/`nudge_height()` (verrou
-  manipulation : stance seule + accroupissement via flèches ↑/↓).
-- `dev/` : scripts perso (pad, zqsd, test headless, démo viewer, export, joystick).
-- nouveaux : `configs/rpl_lane*.yaml`, `scene/`, `policies/rpl_*.onnx`, `docs/`.
+### 4. Masquage des bras dans l'observation (`mask_arms_obs`) et masse des mains
+- **Masque d'observation :** lorsque `B ON` est actif, les 14 DDL des bras sont remis à zéro dans l'observation envoyée au réseau ONNX (`mask_arms_obs = True`) pour éviter que la policy ne compense inutilement les gestes de téléopération en faisant basculer le bassin.
+- **Inertie des mains :** la policy ayant été entraînée avec des mains rigides `rubber_hand` de `2,5 kg`, le modèle 43 DDL conserve cette inertie sur `rubber_hand` (sans géométrie de collision) tout en affectant une masse négligeable (`0,01 kg`, `density="0"`) aux 14 phalanges articulées afin de préserver la stabilité dynamique.
+- **Boucle 100 % physique :** aucun contrôleur n'écrit directement dans `d.qpos` ou `d.qvel` pendant la simulation (à l'exception du figement de racine en mode `--only hands` ou `--only arms`).
 
-## 7. Limites connues
-- Policy figée à 29 actions : mains non pilotées (ctrl=0) en sim comme sur le robot réel.
-- Variantes de mains du robot physique (3 ou 5 doigts) sans impact en sim (seule la masse compte).
-- Accroupissement (`command_base_height`) : testé stable jusqu'à h=0,30 m
-  (z pelvis ≈ 0,31 m) ; chute à 0,25 m. Utiliser `min_cmd_height: 0.40` en
-  opération (marge), jamais sous 0,35. Aucun DOF de cou : le SCAN passe par
-  `command_waist_dofs[0]` (caméras fixées sur `torso_link`).
-- Validation faite en statique (xmllint, py_compile, cohérence noms/meshes) ; les runs
-  de référence sont les logs `~/rpl_pad.log` / `~/rpl_metro.log` (robot 29 dof, stable)
-  et `/tmp/test_crouch_headless_log.csv` / `/tmp/demo_crouch_scan_log.csv` (43 dof,
-  crouch+SCAN headless).
+## 6. Limites connues
+- **Hémisphère avant :** la reconstruction 2D + Pythagore contraint l'avancée des bras vers l'avant du buste ($\Delta z \ge 0$) et suppose l'opérateur globalement face à la caméra.
+- **Accroupissement :** stable jusqu'à `h = 0,30 m` (`z` pelvis ≈ `0,31 m`), chute observée à `0,25 m` ; conserver la limite opérationnelle `min_cmd_height: 0.40`.

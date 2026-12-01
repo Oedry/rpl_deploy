@@ -1,68 +1,104 @@
-# 01 — Installation depuis zéro (package `deploy_mujoco_rpl.zip`)
+# 01 — Installation et configuration de l'environnement
 
-## Prérequis
-- Linux (testé sur Ubuntu), Python **3.10**, ~6 Go de disque libre, une manette Xbox en USB.
-- Le package fait ~58 Mo ; une fois dézippé ~118 Mo.
+Ce document couvre uniquement la préparation de la machine, des dossiers, de l'environnement Python et des dépendances matérielles/logicielles (ROS 2, Ultraleap, MediaPipe, manette). Pour le lancement et l'utilisation, voir `02_COMMANDES.md`.
 
-## 1. Dézipper
-```bash
-unzip deploy_mujoco_rpl.zip -d ~/rpl_deploy
-cd ~/rpl_deploy
-ls        # attendu : LISEZMOI.md  requirements.txt  docs/  unitree_rl_gym/
+## 1. Prérequis système et matériel
+- **Système d'exploitation :** Linux (testé sur Ubuntu 22.04), **Python 3.10**, ~6 Go d'espace disque libre.
+- **Matériel requis pour le mode complet :**
+  - Une **manette Xbox** en USB.
+  - Une **webcam** USB ou intégrée (suivi des bras).
+  - Un capteur **Ultraleap / Leap Motion** en USB (suivi des poignets et des doigts).
+
+## 2. Arborescence du dépôt `unitree`
+Le projet réside dans `~/unitree/unitree_rl_gym` et le dossier de travail principal est `deploy/deploy_mujoco` :
+
+```text
+~/unitree/unitree_rl_gym/
+├── legged_gym/__init__.py              # Fournit LEGGED_GYM_ROOT_DIR
+└── deploy/deploy_mujoco/               # Dossier de travail principal
+    ├── run_sim.py
+    ├── arbiter.py
+    ├── rpl_lane.py
+    ├── arm_ros_publisher.py
+    ├── leap_ros_publisher.py
+    ├── controllers/
+    ├── configs/
+    ├── policies/
+    ├── scene/
+    └── docs/
 ```
 
-## 2. Environnement Python
-```bash
-sudo apt install python3-venv python3-pip     # si "ensurepip is not available"
+## 3. Environnement virtuel Python (`venv`) et paquets
+Créer et activer un environnement virtuel dédié dans `~/unitree/unitree_rl_gym/deploy/deploy_mujoco` :
+
+```zsh
+sudo apt update
+sudo apt install -y python3-venv python3-pip
+
+cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
 python3 -m venv venv
 source venv/bin/activate
+
 pip install --upgrade pip
 pip install -r requirements.txt
-pip install torch --index-url https://download.pytorch.org/whl/cpu   # roue CPU (plus légère)
-```
-Vérification :
-```bash
-python -c "import mujoco, onnxruntime, pygame, cv2, yaml, torch; print('deps OK', mujoco.__version__)"
-# attendu : deps OK 3.17.0
+pip install torch --index-url [https://download.pytorch.org/whl/cpu](https://download.pytorch.org/whl/cpu)
+pip install mediapipe
 ```
 
-## 3. Manette (obligatoire)
-Le script quitte si aucune manette n'est détectée.
-```bash
-ls /dev/input/js*                              # ex. /dev/input/js0
-sudo usermod -aG input $USER                   # droits de lecture sur /dev/input/*
-# puis logout/login (ou "newgrp input" dans le terminal courant)
-python -c "import pygame; pygame.init(); pygame.joystick.init(); print(pygame.joystick.get_count())"
-# attendu : 1 (ou plus)
+Vérifier que toutes les bibliothèques Python s'importent correctement :
+
+```zsh
+python -c "import mujoco, onnxruntime, pygame, cv2, yaml, torch, mediapipe; print('Dépendances Python OK — MuJoCo', mujoco.__version__)"
 ```
 
-## 4. Premier lancement (test, scène terrain, robot 43 dof)
-Activez d'abord l'environnement Python (`source venv/bin/activate` après le §2,
-ou `source ~/unitree_env/bin/activate` si vous utilisez l'env conda) — sinon
-`python` n'existe pas dans un shell nu :
-```bash
-cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
-PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
-# (lancé depuis deploy_mujoco ; PYTHONPATH=../.. résout legged_gym à la racine du dépôt)
-```
-`run_sim.py` est le **point d'entrée unique** : `--only locomotion` (manette seule),
-`--only hands` (mains seules, racine figée), `all` (défaut : locomotion + mains).
-Signes que ça marche au démarrage :
-```
-[SCRIPT] Mode   : locomotion
-[SCRIPT] Config : .../configs/rpl_lane_43dof.yaml
-[SCRIPT] Scène  : .../scene/rpl_terrain_43dof.xml
-[SCRIPT] Modèle 43 DDL > 29 : remapping par nom des 29 joints corps.
-[PAD] Xbox Series X Controller — 6 axes, 12 boutons
-```
-Voir `02_COMMANDES.md` pour toutes les variantes, `03_CONTEXTE_ARCHITECTURE.md` pour le pourquoi.
+## 4. Permissions de la manette Xbox
+L'utilisateur Linux doit appartenir au groupe `input` pour que `pygame`/SDL puisse lire `/dev/input/js*` :
 
-## 5. Mode manipulation des mains (Leap Motion + ROS 2) — optionnel
-Pour le mode `all` / `--only hands` (`controllers/hands_leap.py`, `leap_ros_publisher.py`) :
-- **ROS 2 Humble** installé dans `/opt/ros/humble` (`source /opt/ros/humble/setup.bash` avant de lancer).
-- **SDK Ultraleap** (Gemini v5.x) : service `leapd` démarré (`sudo systemctl start <service-leap>`, vérifier avec `leapctl devices`), bibliothèque `libLeapC.so.6` présente.
-- **Binding Python** `leapc-python-bindings` compilé dans le venv (cloner le dépôt officiel Ultraleap, `pip install .` dans le venv ; correctif GCC récent pour `bool` déjà défini dans `LeapC.h` si besoin).
-- Terminal 1 : `python leap_ros_publisher.py` (publie `/leap_motion/{left,right}/{fingers,wrist_pose}`).
-- Terminal 2 : `python run_sim.py configs/rpl_lane_43dof.yaml` (mode `all`).
-Sans capteur Leap ni ROS 2, lancer avec `--only locomotion` : aucune dépendance ROS.
+```zsh
+ls /dev/input/js*                  # Attendu : /dev/input/js0 (ou similaire)
+sudo usermod -aG input $USER
+```
+*(Fermer puis rouvrir la session Linux — ou exécuter `newgrp input` — pour appliquer l'ajout au groupe.)*
+
+Vérification de la détection SDL :
+
+```zsh
+python -c "import pygame; pygame.init(); pygame.joystick.init(); print('Manettes détectées :', pygame.joystick.get_count())"
+```
+
+## 5. Installation de ROS 2 Humble
+Les nœuds de téléopération (`arm_ros_publisher.py`, `leap_ros_publisher.py`, `manip_bras.py`, `hands_leap.py`) requièrent **ROS 2 Humble** (`rclpy`, `std_msgs`, `geometry_msgs`) installé dans `/opt/ros/humble` :
+
+```zsh
+sudo apt install -y ros-humble-desktop python3-rclpy python3-std-msgs python3-geometry-msgs
+```
+
+Dans chaque terminal utilisant ROS 2, charger l'environnement :
+```zsh
+source /opt/ros/humble/setup.zsh    # ou setup.bash sous Bash
+```
+
+## 6. SDK Ultraleap et bindings Python (`leapc-python-bindings`)
+1. **Service système Ultraleap (Gemini v5.x) :**
+   - Installer le paquet Ultraleap Gemini (`ultraleap-hand-tracking-service` et `libLeapC.so.6`).
+   - Activer le démon :
+     ```zsh
+     sudo systemctl enable --now ultraleap-hand-tracking-service
+     ```
+2. **Bindings Python dans le `venv` :**
+   - Cloner le dépôt officiel `leapc-python-bindings` dans `~/leapc-python-bindings` et l'installer dans l'environnement virtuel :
+     ```zsh
+     source ~/unitree/unitree_rl_gym/deploy/deploy_mujoco/venv/bin/activate
+     cd ~/leapc-python-bindings
+     pip install .
+     ```
+   - *(Si la compilation échoue sur un compilateur GCC récent à cause d'une redéfinition de `bool` dans `LeapC.h`, appliquer le correctif C standard `<stdbool.h>` avant `pip install .`)*
+
+## 7. Modèle MediaPipe Tasks et mensurations opérateur
+- **Modèle de pose :** `arm_ros_publisher.py` utilise l'API `mediapipe.tasks.python.vision.PoseLandmarker` et charge `pose_landmarker_lite.task` depuis `deploy_mujoco/` (téléchargé automatiquement au premier démarrage si absent, ou configurable via `POSE_MODEL_PATH`).
+- **Mensurations physiques :** la reconstruction géométrique des bras s'appuie sur les longueurs réelles de l'opérateur (en centimètres, d'axe articulaire à axe articulaire), définies en tête de `arm_ros_publisher.py` :
+  ```python
+  LARGEUR_EPAULES_CM = 41.0       # Centre épaule gauche <-> centre épaule droite
+  LONGUEUR_BRAS_CM = 28.0         # Centre épaule <-> centre coude
+  LONGUEUR_AVANT_BRAS_CM = 25.0   # Centre coude <-> pli du poignet
+  ```

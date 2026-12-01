@@ -1,179 +1,156 @@
-# 02 — Commandes de lancement et options
+# 02 — Exécution et comportements du système
 
-Toujours se lancer depuis `deploy/deploy_mujoco` (les chemins `configs/`, `scene/`,
-`policies/` sont relatifs à ce dossier, ou résolus via `LEGGED_GYM_ROOT_DIR`), avec
-un environnement Python actif (`source venv/bin/activate` ou `source ~/unitree_env/bin/activate`) :
+Ce document décrit les procédures de lancement, les commandes interactives et les comportements dynamiques du simulateur.
 
-```bash
+## 1. Lancement complet en 4 terminaux (scène métro avec objets mobiles)
+
+Ouvrir 4 terminaux distincts :
+
+**Terminal 1 — Service Ultraleap et visualiseur (réveil des LEDs infrarouges) :**
+```zsh
+sudo systemctl restart ultraleap-hand-tracking-service
+source ~/unitree/unitree_rl_gym/deploy/deploy_mujoco/venv/bin/activate
+python ~/leapc-python-bindings/examples/visualiser.py
+```
+*(Les LEDs infrarouges du Leap Motion restent éteintes tant qu'un client n'ouvre pas le flux ; vérifier que les mains apparaissent dans le visualiseur.)*
+
+**Terminal 2 — Publisher ROS 2 Leap Motion (poignets et 3 doigts) :**
+```zsh
 cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
+source venv/bin/activate
+source /opt/ros/humble/setup.zsh
+python leap_ros_publisher.py
 ```
 
-## Point d'entrée principal : `run_sim.py`
+**Terminal 3 — Publisher ROS 2 Webcam MediaPipe (épaules et coudes) :**
+```zsh
+cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
+source venv/bin/activate
+source /opt/ros/humble/setup.zsh
+python arm_ros_publisher.py
+```
 
-```bash
-# locomotion manette seule (équivalent de l'ancien deploy_mujoco_pad.py)
-PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
-# mode complet : locomotion + mains Leap Motion (ROS 2 requis)
-PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml            # = --only all
-# scène métro rico 43 dof (spawn auto 32,0) : défaut quand la config est 43dof
-PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml --only all
-# variante explicite :
+**Terminal 4 — Simulation MuJoCo :**
+```zsh
+cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
+source venv/bin/activate
+source /opt/ros/humble/setup.zsh
+PAD_SCENE=scene/rico_scene_g1_43dof_canette_mobile.xml PAD_SPAWN_XY="32,0" python run_sim.py
+```
+
+## 2. Variantes de lancement de `run_sim.py`
+
+Toujours exécuter depuis `~/unitree/unitree_rl_gym/deploy/deploy_mujoco` avec `venv` activé :
+
+```zsh
+# Mode complet : locomotion RL + bras webcam + mains Leap Motion (--only all par défaut)
+PAD_SCENE=scene/rico_scene_g1_43dof_canette_mobile.xml PAD_SPAWN_XY="32,0" \
+  python run_sim.py
+
+# Locomotion manette seule (aucune dépendance ROS 2)
+python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
+
+# Scène métro statique (sans objets mobiles)
 PAD_SCENE=scene/rico_scene_g1_43dof_static.xml PAD_SPAWN_XY="32,0" \
-  PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml
+  python run_sim.py configs/rpl_lane_43dof.yaml
+
+# Bras seuls ou mains seules (racine du robot figée en l'air à PAD_SPAWN_XY)
+PAD_SCENE=scene/rico_scene_g1_43dof_canette_mobile.xml PAD_SPAWN_XY="35.15,1.42" \
+  python run_sim.py --only arms
 ```
+
+### Choix des scènes et repères de spawn
+| Scène / Repère | Valeur | Description |
+|---|---|---|
+| Scène objets mobiles | `PAD_SCENE=scene/rico_scene_g1_43dof_canette_mobile.xml` | Métro Rico 43 DDL avec objets manipulables (`<freejoint>`). |
+| Scène statique | `PAD_SCENE=scene/rico_scene_g1_43dof_static.xml` | Métro Rico 43 DDL sans objets mobiles. |
+| Terrain RPL | `configs/rpl_lane_43dof.yaml` (sans `PAD_SCENE`) | Sol plat + escaliers, pierres et pente (`scene/rpl_terrain_43dof.xml`). |
+| Centre du hall | `PAD_SPAWN_XY="32,0"` | Spawn par défaut dès que `"rico_scene"` est dans le nom du XML. |
+| Poste sac rigide | `PAD_SPAWN_XY="35.15,1.42"` | Repère `Poste_manipulation` devant le banc du sac rigide. |
+| Départ quai | `PAD_SPAWN_XY="-12.5,5.6"` | Repère `Depart_facile` sur le quai. |
+
+*(Ne jamais utiliser `rico_scene_g1.xml` complet, ~40× trop lent avec un RTF ≈ 0,025, ni charger `g1_43dof_freebase_local.xml` seul qui ne contient pas de sol.)*
+
+## 3. Comportements du système en exécution
+
+### A. Bascule temporisée de 3 secondes (`B`) et transition sans à-coup
+- L'appui sur **`B`** (fenêtre MuJoCo active) déclenche un **compte à rebours de 3 secondes** affiché dans le terminal (`[MODE] Passage en ... dans 3s — mets-toi en place...`, puis `3... 2... 1...`).
+- Un second appui sur **`B`** pendant le décompte annule le changement de mode.
+- À la fin des 3 secondes lors du passage en **Mode Manipulation (`B ON`)**, `arbiter.arm_targets` et `ManipBrasController.sync_from_qpos()` s'initialisent sur les angles réels actuels du robot (`d.qpos`), puis convergent vers la consigne webcam via un filtre EMA (`alpha = 0.45`) et un limiteur de vitesse (`1,8 rad/s`) afin d'éviter tout mouvement brusque.
+
+### B. Suivi direct des bras parallèle au buste (sans calibration)
+- **Aucune calibration (`Q` / `A`) n'est nécessaire :** dès le démarrage de `arm_ros_publisher.py`, les angles sont calculés en continu et publiés sur `/arm_pose/{left,right}/joints`.
+- **Planarité stricte :** seuls `shoulder_pitch` (élévation avant/arrière) et `elbow_joint` (flexion du coude) suivent l'opérateur. `shoulder_roll` (`+0,08 rad` à gauche, `-0,08 rad` à droite) et `shoulder_yaw` (`0,0 rad`) restent figés pour maintenir les bras parallèles au torse et éliminer les croisements de bras.
+- **Positionnement recommandé :** se placer globalement face à la webcam avec les deux épaules visibles dans le cadre.
+
+### C. Mode Manipulation (`B ON`) vs Mode Mobile (`B OFF`)
+- **Mode Manipulation (`B ON`, actif par défaut si `--only all` / `arms` / `hands`) :**
+  - `LocomotionController.manip_lock = True` force les vitesses de déplacement à zéro (`target_cmd = 0`, `stand = 0`) : le robot reste en équilibre stationnaire sur place avec frein de station.
+  - `RplLane.mask_arms_obs = True` masque les 14 DDL des bras dans l'observation envoyée à la policy ONNX : la policy ne réagit pas aux mouvements des bras et maintient le bassin droit.
+  - Seul l'**accroupissement** (`Y` / `LB` sur manette ou flèches `↑` / `↓` au clavier) reste actif.
+- **Mode Mobile (`B OFF`) :**
+  - La manette pilote la marche (`vx`, `wz`), la policy RL gère l'équilibre et le balancier naturel des bras/poignets, et les consignes webcam/Leap sont ignorées.
+
+### D. Verrou d'accroupissement (`crouch ≠ walk`)
+- Tant que la hauteur cible du bassin est inférieure à `0,70 m` ou que `|waist_yaw| > 0,10 rad`, `RplLane.step()` force `stand = 0` et annule les commandes de déplacement `vx` et `wz`.
+
+## 4. Contrôles clavier et mapping manette
 
 ### Clavier (fenêtre 3D MuJoCo active)
-
 | Touche | Action |
 |---|---|
-| **`B`** | Verrouille/libère les **bras** (épaules+coudes, posture `ARM_MANIP_POSE`). Quand verrouillés → **mode manipulation** : locomotion verrouillée (voir ci-dessous) |
-| **Flèche `↑` / `↓`** | Hauteur cible du bassin (accroupissement), ±0,02 m par appui, bornes `min_cmd_height`/`max_cmd_height` (0,40–0,80 m) |
-| **`L` / `M`** | Simulent les **boutons manette Y / LB** (crouch −5 cm / +5 cm) — pour tester sans manette (`PAD_ALLOW_NO_PAD=1`). Non réservées par le viewer MuJoCo |
-| **`W`** | Active/coupe le pilotage Leap des **poignets** (3 doigts restent actifs) |
-| **`O` / `F` / `N`** | Calibration Leap : mains ouvertes / poings fermés / poignets neutres |
+| **`B`** | Déclenche le compte à rebours de **3 secondes** avant bascule entre Mode Manipulation (`B ON`) et Mode Mobile (`B OFF`), ou annule le décompte en cours. |
+| **Flèche `↑` / `↓`** | Ajuste la hauteur cible du bassin (`±0,02 m`, bornes `0,40–0,80 m`). |
+| **`L` / `M`** | Simule les boutons manette `Y` (−5 cm) / `LB` (+5 cm) en mode manipulation (utile avec `PAD_ALLOW_NO_PAD=1`). |
+| **`W`** | Active ou désactive le suivi Leap Motion des **poignets** (les 3 doigts restent actifs). |
+| **`O` / `F` / `N`** | Calibration Leap Motion : mains ouvertes (`O`) / poings fermés (`F`) / poignets neutres (`N`). |
 
-### Mode manipulation stabilisé (verrou locomotion)
+### Manette Xbox Series X
+- **Stick gauche haut/bas :** avancer/reculer (`vx ∈ [-1.0, +1.0] m/s`, rampe `3 m/s²`).
+- **Stick droit gauche/droite :** rotation sur place (`wz ∈ [-1.0, +1.0] rad/s`).
+- **D-pad :** consignes fixes (`+0,5 / -0,4 m/s`, `±0,4` latéral).
+- **`L2` ou `A` :** arrêt doux · **`X` :** frein de station anti-dérive (actif par défaut).
+- **`Y` (bouton 3) / `LB` (bouton 4) :** accroupissement `−5 cm` / remontée `+5 cm` (actifs uniquement en mode manipulation `B ON`).
+- **`RB` :** outrepasse le gardien d'obstacles · **`Start` :** quitte la simulation.
 
-Quand les bras sont verrouillés (`B`, ON par défaut quand le module mains est actif) :
-`LocomotionController.manip_lock=True` → `target_cmd` forcé à 0 (la manette est
-ignorée pour le déplacement) et la policy appelée avec `stand=0` (`RplLane.step`) :
-le robot reste en **stance** sur place, aucune bascule arrière pendant la
-manipulation fine. Seul l'**accroupissement** reste commandable : manette
-**`Y` = −5 cm / `LB` = +5 cm** (edge-triggered, ignorés hors mode manip) ou
-flèches `↑`/`↓` au clavier. Le verrou crouch≠walk de `RplLane.step` s'applique aussi :
-sous 0,70 m, stand forcé à 0 et `vx/wz` annulés. `B` à nouveau libère bras **et**
-locomotion.
+## 5. Variables d'environnement
 
-> Note penché arrière : en mode manipulation (`B`), les **14 DDL des bras sont masqués
-> dans l'obs de la policy** (`RplLane.mask_arms_obs=True`) : la policy les croit en pose
-> nominale et ne réagit plus à leurs mouvements → le **bassin reste droit même quand les
-> bras/poignets bougent** (mesuré : poignets à −0,6 rad → pitch +0,019 rad stable, vs
-> −0,050 sans masque). Les vrais bras continuent de bouger librement (Leap via l'arbiter).
-> Limite : la policy ne compense pas le vrai couple des bras — mouvements très amples/
-> rapides des bras → résiduel ; s'accroupir (`L`/`M`) élargit alors la base d'appui.
-> Le log `[LOCO]` affiche `pitch=` en direct. Hors mode manip, aucun masque (prod inchangé).
-
-## Variante historique : téléop manette seule (`dev/deploy_mujoco_pad.py`)
-Les scripts de test/démo personnels vivent dans `dev/` :
-
-## Choisir le robot (mains) et l'environnement
-
-| Robot | Config | Scène par défaut (dans le yaml) | Métro « rico » |
-|---|---|---|---|
-| G1 **29 dof** (gant, masse contrat) | `configs/rpl_lane.yaml` | `scene/rpl_terrain_29dof.xml` | `PAD_SCENE=scene/rico_scene_g1_static.xml` |
-| G1 **43 dof** (2 mains **3 doigts**, 7 dof/main) | `configs/rpl_lane_43dof.yaml` | `scene/rpl_terrain_43dof.xml` | `PAD_SCENE=scene/rico_scene_g1_43dof_static.xml` |
-
-### Terrain RPL (défaut, sol + obstacles : escaliers, pierres, pente) — via `dev/deploy_mujoco_pad.py`
-```bash
-# 43 dof (mains 3 doigts)
-PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane_43dof.yaml OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  python dev/deploy_mujoco_pad.py
-# 29 dof
-PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  python dev/deploy_mujoco_pad.py
-```
-
-### Métro « rico » (spawn au centre du hall : PAD_SPAWN_XY="32,0")
-```bash
-# 43 dof + métro
-PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane_43dof.yaml \
-  PAD_SCENE=scene/rico_scene_g1_43dof_static.xml PAD_SPAWN_XY="32,0" \
-  OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 python dev/deploy_mujoco_pad.py
-# 29 dof + métro
-PYTHONPATH=../.. PAD_CONFIG=configs/rpl_lane.yaml \
-  PAD_SCENE=scene/rico_scene_g1_static.xml PAD_SPAWN_XY="32,0" \
-  OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 python dev/deploy_mujoco_pad.py
-```
-> Toujours utiliser la variante `*_static` (RTF≈0,35). La scène complète
-> `rico_scene_g1.xml` est ~40× trop lente (RTF≈0,025).
-
-## Variables d'environnement utiles
-
-| Variable | Effet |
+| Variable | Rôle |
 |---|---|
-| `PAD_CONFIG=<yaml>` | fichier de config (relatif à `configs/` ou absolu) |
-| `PAD_SCENE=<xml>` | surcharge la scène du yaml (relatif au dossier du script) |
-| `PAD_SPAWN_XY="x,y"` | point de spawn (lane rpl ; défaut `spawn_xy` du yaml) |
-| `PAD_CAM_VIEW=0` | désactive la fenêtre stream caméra tête |
-| `PAD_STAIR_TEST=1` + `PAD_TEST_VX=0.6` | pilotage auto constant (test sans toucher la manette) |
-| `SDL_VIDEODRIVER=x11` / `PAD_NO_SDL_DUMMY=1` | si les axes restent figés à 0 (piège SDL « dummy ») |
-| `PAD_ALLOW_NO_PAD=1` | aucune manette requise : pad factice (cmd=0), le robot reste en **stance debout** (frein de station actif) |
-| `PAD_MANIP_LOCK=1` | force le **mode manipulation** (bras verrouillés + `manip_lock`) même sans module mains : stance seule + crouch `L`/`M`/`↑`/`↓` actifs — pour tester sans manette ni Leap |
-| `OMP_NUM_THREADS=1`, `ORT_NUM_THREADS=1` | 1 thread CPU : boucle policy 50 Hz stable |
+| `PAD_CONFIG=<yaml>` | Fichier YAML de configuration (défaut : `configs/rpl_lane_43dof.yaml`). |
+| `PAD_SCENE=<xml>` | Chemin vers le fichier XML de scène MuJoCo (relatif à `deploy_mujoco/` ou absolu). |
+| `PAD_SPAWN_XY="x,y"` | Coordonnées de spawn au sol (défaut `32,0` sur `rico_scene`, sinon `spawn_xy` du YAML). |
+| `ARM_CAM_INDEX=<int>` | Index de la caméra OpenCV utilisée par `arm_ros_publisher.py` (défaut `0`). |
+| `POSE_MODEL_PATH=<path>` | Chemin explicite vers `pose_landmarker_lite.task`. |
+| `PAD_HEAD_CAM=1` | Active le rendu de la caméra tête et le gardien d'escaliers (désactivé par défaut pour préserver les FPS). |
+| `PAD_ALLOW_NO_PAD=1` | Autorise le lancement sans manette physique (`cmd = 0`, robot en stance debout). |
+| `PAD_MANIP_LOCK=1` | Force le verrou manipulation (stance + crouch) même sans module bras/mains. |
+| `SDL_VIDEODRIVER=x11` / `PAD_NO_SDL_DUMMY=1` | À utiliser si les axes de la manette restent bloqués à `0`. |
+| `OMP_NUM_THREADS=1`, `ORT_NUM_THREADS=1` | Limite le nombre de threads CPU pour stabiliser la boucle 50 Hz. |
 
-## Mapping manette (Xbox Series X vérifié)
-- Stick gauche haut/bas : avancer/reculer (`vx` ∈ ±1.0 m/s, rampe 3 m/s²)
-- Stick gauche gauche/droite : strafe `vy` (coupé en lane rpl, `max_cmd[1]=0`)
-- Stick droit gauche/droite : yaw `wz` (±1.0 rad/s)
-- **L2** ou **A** : arrêt doux · **X** : frein de station anti-dérive (ON par défaut)
-- **RB** : outrepasse le gardien d'obstacles · **Start** : quitter
-- **Y (bouton 3) = s'accroupir −5 cm · LB (bouton 4) = remonter +5 cm** — uniquement
-  en **mode manipulation** (bras verrouillés, touche `B`) ; ignorés quand le robot marche
-- D-pad : cibles fixes (+0.5 / −0.4 m/s, ±0.4 latéral)
+## 6. Tests automatisés crouch/SCAN et dépannage rapide
 
-## Crouch + SCAN sans manette (headless et viewer interactif)
-
-La lane RPL accepte désormais des commandes optionnelles de **hauteur**
-(`command_base_height`, échelle 2.0) et de **taille** (`command_waist_dofs`,
-[yaw, roll, pitch]) via `RplLane.step(d, cmd, base_height=..., waist_dofs=...,
-stand=...)` — sans ces arguments, le comportement est strictement celui de la
-téléop manette (hauteur figée 0,75 m, waist 0, auto-walk one-way).
-Bornes dans `configs/rpl_lane_43dof.yaml` : `default_cmd_height: 0.75`,
-`min_cmd_height: 0.40`, `max_cmd_height: 0.80`, `max_waist_yaw: 0.50`
-(repli sûr `config.get` si absentes). **Verrou crouch ≠ walk** intégré à
-`RplLane.step` : tant que `h < 0.70 m` ou `|waist_yaw| > 0.10 rad`, `stand=0`
-forcé et `vx/wz` annulés.
-
-### Test automatisé headless (sans écran, EGL) — `dev/test_crouch_and_locomotion_headless.py`
-```bash
-cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
+### Scripts de validation sans manette (`dev/`)
+```zsh
+# Test headless EGL (paliers de hauteur + balayage waist_yaw)
 MUJOCO_GL=egl OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  ~/unitree_env/bin/python dev/test_crouch_and_locomotion_headless.py \
+  ./venv/bin/python dev/test_crouch_and_locomotion_headless.py \
   --mode both --config configs/rpl_lane_43dof.yaml --crouch-min 0.45 --log /tmp/log_crouch045.csv
-# --mode dry-run (tenseurs/sensibilité ONNX seul) | --mode sim | --crouch-min 0.40/0.35/0.30
-```
-Séquence : P1 stance → P2 walk fwd/back/yaw → P3 crouch par paliers + SCAN
-(waist ±0,5 rad) + remontée → P4 test du verrou (marche refusée tant que h<0,70).
-Log CSV : consigne, actions (min/max/sat/NaN), x/y/z, roll/pitch/yaw, contacts
-pieds, auto-collisions mains, `waist_yaw_q`.
 
-### Démo visuelle interactive (viewer MuJoCo, sans manette) — `dev/demo_crouch_scan_viewer.py`
-```bash
-cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
+# Démo visuelle interactive
 DISPLAY=:1 OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
-  ~/unitree_env/bin/python dev/demo_crouch_scan_viewer.py \
+  ./venv/bin/python dev/demo_crouch_scan_viewer.py \
   --config configs/rpl_lane_43dof.yaml --auto
-# options : --crouch-min 0.45 | --loop | --headless (sans écran) | --log /tmp/demo.csv
-# touches (sans --auto) : 1=stance 2=walk 3=crouch 4=SCAN 5=remontée 6=test verrou
-#                         r=séquence auto  l=boucle  q=quitte
 ```
-> Piège : `import mujoco` seul ne charge pas `mujoco.viewer` → le script fait
-> `import mujoco.viewer` explicitement. Si le viewer échoue au lancement GL :
-> `MUJOCO_GL=glfw` (ou `egl`) avec `DISPLAY=:1`.
 
-### Limites mesurées (sim MuJoCo 43 dof, paliers de 0,05 m, maintien 3 s)
-| `h_cmd` | z pelvis min | chute | |action|max | verdict |
-|---|---|---|---|---|---|
-| 0,50 | 0,494 m | non | 5,6 | stable |
-| 0,45 | 0,441 m | non | 6,2 | stable |
-| 0,40 | 0,391 m | non | 6,9 | **recommandé** |
-| 0,35 | 0,348 m | non | 7,4 | OK |
-| 0,30 | 0,313 m | non | 7,9 | plancher physique |
-| 0,25 | ~0,30 m | **oui** | 8,1 | chute + auto-collision main |
+| `h_cmd` | `z` pelvis min | Chute | Verdict |
+|---|---|---|---|
+| `0,50 m` | `0,494 m` | Non | Stable |
+| `0,40 m` | `0,391 m` | Non | Plancher opérationnel recommandé |
+| `0,30 m` | `0,313 m` | Non | Plancher physique limite |
+| `0,25 m` | `~0,30 m` | **Oui** | Chute + auto-collision main |
 
-SCAN validé en crouch : `waist_yaw_q` suit ±0,50 rad, z/pitch stables, pieds au
-sol (≥2 contacts), dérive < 1 cm, 0 auto-collision main. La tête n'a **pas de
-moteur de cou** : les 3 caméras sont fixées sur `torso_link` → le balayage passe
-par `command_waist_dofs[0]` (yaw de taille), pas par un joint de cou.
-
-## Dépannage rapide
-- `[PAD] ERREUR : aucune manette détectée` malgré `/dev/input/js0` → `sudo usermod -aG input $USER` + reconnexion.
-- Axes à 0 → `SDL_VIDEODRIVER=x11` (ou `PAD_NO_SDL_DUMMY=1`).
-- `The camera "d435i_rgb" does not exist` → normal hors scène caméra ; les yaml rpl
-  mettent déjà `camera_name: head_camera` (sinon le gardien d'escalier est off).
-- Robot qui tombe dans le vide → mauvaise scène : ne jamais utiliser
-  `g1_29dof_freebase_local.xml` / `g1_43dof_freebase_local.xml` directement
-  (pas de sol) ; passer par `rpl_terrain_*.xml` ou `PAD_SCENE=rico_scene_g1_*_static.xml`.
-- Robot instable en 43 dof → vérifier que `scene/g1_43dof_freebase_local.xml` est
-  bien la version patchée (doigts 0,01 kg, gant `rubber_hand` sans geom, masse 2,5 kg).
+### Dépannage rapide
+- **LEDs infrarouges du Leap Motion éteintes / visualiseur vide :** redémarrer `ultraleap-hand-tracking-service` puis relancer `visualiser.py` pour ouvrir le flux USB.
+- **Objets mobiles téléportés en `(0, 0, 0)` :** vérifier que `RplLane.spawn()` dans `rpl_lane.py` exécute `d.qpos[7:] = self.m.qpos0[7:]` (et non `= 0.0`).
+- **Le robot ne suit pas les bras :** vérifier dans le terminal de `run_sim.py` que les logs affichent `[BRAS] G[ACT]` (et non `G[FIG]`, qui indique qu'aucun message ROS n'est reçu) et que le mode manipulation (`B ON`) est actif.
