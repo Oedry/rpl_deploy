@@ -192,3 +192,36 @@ m5_mission_fsm.py:137-138,168-172: every transition to ERROR fills detail (from 
 - test/test_no_gt_in_execution.py — 2 passed (AST GT-isolation scan + helper opt-in raises).
 - test/test_night_lot1_failclosed.py — 12 passed (fail-closed function/HTTP, safety_geometry overrides, literal-grep guard).
 Verdict Step 2: PASS (tests only; NO production code modified).
+
+## Step 3 - Planning/geometry property tests (synthetic grids)
+
+File: test/test_night_planning_geometry.py — 5 passed, 3 xfailed (FINDING). Constants from scan.yaml (read-only): min_depth 0.28, vfov 43.0, hfov 55.418, pitch_down 0.8308, base_to_camera [0.05366, 0.01753, 0.47387], standing 0.793. Grids 16 m / 0.05 m.
+
+### 3.1 Viewpoint ring radius — FINDING (correctness/safety)
+- Formula (viewpoint_planner.py:88-89,165): candidate = bounding_radius_m + min_depth_m, +5 cm steps (max 200) until FOV fit valid. NO robot-radius term.
+- Measured (container): clicked object bounding radius 0.03 m -> ring radius = 0.46 m (0.31 start + 3 FOV steps). Required >= 0.03 + 0.55 = 0.58 m. FAIL as xfail FINDING: 0.46 < 0.58. Matches the known past failure (ring of 12 views centered on clicked point at radius < robot radius).
+
+### 3.2 Long wall 5 cm behind the object — FINDING (safety)
+- Raw ring (12 viewpoints, r=0.46): viewpoints INSIDE occupied cells = 0; within 0.55 m of occupied cells = 12/12 (wall 6 m at 5 cm behind object).
+- Planned route: plan_avoiding_route ABORTS with ValueError "obstacle clearance covers the whole orbit ring" — the wall's capped clearance circles (r<=1.2 + 0.97) engulf the entire 0.46 m ring. Scan impossible near a wall; no omission/sliding happens (abortion instead).
+- xfail FINDING test asserts no planned viewpoint within robot radius of occupied cells.
+
+### 3.3 Free space — PASS
+12 viewpoints on a free ring: route planned, 12 ordered waypoints. Success threshold unchanged: scan_manager.py:794 "minimum_fraction=11.0 / 12.0" and :956 "coverage_ratio >= 11.0 / 12.0"; coverage_fraction(set(range(11))) == 11/12 >= threshold, set(range(10)) < threshold.
+
+### 3.4 Unknown space — PASS
+Waypoint (2.0, 2.0) in never-observed cells: classify()==CODE_UNKNOWN; safety_report([...]) -> ok=False with [(2.0,2.0)] in unknown_waypoints; observed waypoint (-3,0) not flagged. Unknown never treated as free (perception.py:519-534).
+
+### 3.5 Motion primitives — PASS (report)
+- CmdVelMotionAdapter always publishes (vx, 0.0, wz): vy is always 0 (cmd_vel_adapter.py:91). unicycle_command returns a 2-tuple (vx, wz) — no vy exists.
+- Generated closed-loop route (93 commands to a 45° target): max |wz| while vx>0 = 0.637 rad/s (bound: vx>0 requires |heading_error| <= 20°, wz = clamp(2.0*heading_error, max_wz) -> <= 0.698 rad/s). Simultaneous vx+wz IS allowed by the code.
+
+### 3.6 Obstacles as circles — FINDING (safety)
+- perception.py:101 OBSTACLE_MAX_R_M = 1.2; obstacles() (perception.py:493-516) caps radius at 1.2 m, one circle per CONNECTED component.
+- 6 m wall -> ONE connected component -> ONE circle r=1.2 m centered mid-wall: 2.4 m of the 6 m covered, 3.6 m UNCOVERED (1.8 m beyond each cap on both sides... measured: uncovered = 6 - 2*1.2 = 3.6 m). xfail FINDING: capped circle does not cover the wall; planner can cut through the wall ends.
+
+### FINDINGS (Step 3 summary)
+- FINDING-3.1 (correction): orbit radius ignores robot radius (0.46 m measured vs 0.58 m required) — viewpoint_planner.py:88.
+- FINDING-3.2 (safety): with a wall behind the object, plan_avoiding_route aborts ("obstacle clearance covers the whole orbit ring"); scan impossible — scan_route.py:232+.
+- FINDING-3.6 (safety): obstacle circle radius cap 1.2 m leaves 3.6 m of a 6 m wall uncovered by its clearance circle — perception.py:101,512.
+Verdict Step 3: PASS (5 passed, 3 xfailed FINDINGs; no production change).

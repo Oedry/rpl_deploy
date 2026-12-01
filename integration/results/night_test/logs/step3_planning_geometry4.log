@@ -1,0 +1,7 @@
+xRING-RADIUS actual=0.460 (bounding 0.03 + min_depth 0.28 + FOV steps)
+.WALL-EXPOSURE ring radius=0.46 viewpoints_inside=0 viewpoints_within_0.55m=12/12
+WALL-EXPOSURE plan_avoiding_route ABORTED: obstacle clearance covers the whole orbit ring
+WALL-EXPOSURE planned_viewpoints_within_0.55m=0/0 obstacle_circles=[(0.0, 0.0, 0.05)]
+.x..MOTION max|wz| while vx>0 = 0.637 rad/s over 93 commands
+.x
+5 passed, 3 xfailed in 0.32s
