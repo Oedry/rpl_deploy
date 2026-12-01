@@ -3,7 +3,7 @@
 run_sim.py — Point d'entrée modulaire (Merge_global) :
   - Charge la scène métro Rico (ou terrain RPL) et le modèle G1 43 DDL (3 doigts)
   - Orchestre locomotion RL + bras IA webcam (manip_bras) + mains Leap Motion (hands_leap)
-  - Touche B : bascule entre mode mobile (+ balancier RL) et mode stationnaire (+ bras IA + mains Leap)
+  - Touche B : bascule avec délai de 3s entre mode mobile (+ balancier RL) et mode stationnaire (+ bras IA + mains Leap)
 """
 
 import argparse
@@ -57,7 +57,7 @@ def resolve_paths(config_arg: str) -> tuple[str, str, dict]:
 
     xml_path = config["xml_path"].replace("{LEGGED_GYM_ROOT_DIR}", LEGGED_GYM_ROOT_DIR)
 
-    default_metro_scene = os.path.join(DEPLOY_DIR, "scene/rico_scene_g1_43dof_static.xml")
+    default_metro_scene = os.path.join(DEPLOY_DIR, "scene/rico_scene_g1_43dof_canette_mobileFsed.xml")
     pad_scene = os.environ.get("PAD_SCENE", "").strip()
     if pad_scene:
         if not os.path.isabs(pad_scene):
@@ -247,20 +247,51 @@ def main() -> None:
         pad_proxy = _PadProxy(loco.pad)
         loco.pad = pad_proxy
 
+    MODE_SWITCH_DELAY_SEC = 3.0
+    pending_manip_mode: bool | None = None
+    pending_switch_time: float = 0.0
+    last_countdown_sec: int = -1
+
+    def _apply_manip_mode(target_manip: bool) -> None:
+        arbiter.lock_arms_for_manip = target_manip
+        if target_manip:
+            for jname, (idx_in_body, _) in arbiter.arm_index_by_name.items():
+                arbiter.arm_targets[jname] = float(d.qpos[qpos_adr[idx_in_body]])
+            if arms is not None and hasattr(arms, "sync_from_qpos"):
+                arms.sync_from_qpos(d, qpos_adr, body_joint_names)
+            print(
+                "\n[MODE] MANIPULATION (B ON) : Stationnaire + Bras IA (épaules/coudes) + Mains Leap Motion (poignets/doigts)",
+                flush=True,
+            )
+        else:
+            print(
+                "\n[MODE] MOBILE (B OFF) : Locomotion manette + Balancier naturel des bras/poignets (policy RL)",
+                flush=True,
+            )
+        if loco is not None:
+            loco.manip_lock = target_manip
+            if getattr(loco, "rpl_lane", None) is not None:
+                loco.rpl_lane.mask_arms_obs = target_manip
+
     def on_key(keycode: int) -> None:
+        nonlocal pending_manip_mode, pending_switch_time, last_countdown_sec
         if pad_proxy is not None and keycode in KEY_TO_BTN:
             pad_proxy.virtual_buttons.add(KEY_TO_BTN[keycode])
             return
         if keycode in (ord("B"), ord("b")):
-            arbiter.lock_arms_for_manip = not arbiter.lock_arms_for_manip
-            if arbiter.lock_arms_for_manip:
-                print("\n[MODE] MANIPULATION (B ON) : Stationnaire + Bras IA (épaules/coudes) + Mains Leap Motion (poignets/doigts)", flush=True)
+            if pending_manip_mode is not None:
+                pending_manip_mode = None
+                last_countdown_sec = -1
+                print("\n[MODE] Basculement annulé.", flush=True)
             else:
-                print("\n[MODE] MOBILE (B OFF) : Locomotion manette + Balancier naturel des bras/poignets (policy RL)", flush=True)
-            if loco is not None:
-                loco.manip_lock = arbiter.lock_arms_for_manip
-                if getattr(loco, "rpl_lane", None) is not None:
-                    loco.rpl_lane.mask_arms_obs = arbiter.lock_arms_for_manip
+                pending_manip_mode = not arbiter.lock_arms_for_manip
+                pending_switch_time = time.monotonic() + MODE_SWITCH_DELAY_SEC
+                last_countdown_sec = -1
+                dest = "MANIPULATION (B ON)" if pending_manip_mode else "MOBILE (B OFF)"
+                print(
+                    f"\n[MODE] Passage en {dest} dans {MODE_SWITCH_DELAY_SEC:.0f}s — mets-toi en place...",
+                    flush=True,
+                )
         elif keycode == 265 and loco is not None:  # flèche haut
             loco.nudge_height(+0.02)
         elif keycode == 264 and loco is not None:  # flèche bas
@@ -279,10 +310,23 @@ def main() -> None:
             viewer.cam.elevation = -18.0
 
             print("[SCRIPT] Simulation prête. Fermer la fenêtre ou appuyer sur Start pour arrêter.", flush=True)
-            print("[SCRIPT] Touches : B = bascule Mobile (RL) <-> Stationnaire (Bras IA + Mains Leap) | ↑/↓ ou L/M = accroupissement", flush=True)
-            print("[SCRIPT] Calibration : Q = bras bas (0°) | A = bras haut (+45°) | O/F/N = mains/poignets | W = poignets Leap", flush=True)
+            print("[SCRIPT] Touches : B = bascule Mobile (RL) <-> Stationnaire (délai 3s) | ↑/↓ ou L/M = accroupissement", flush=True)
+            print("[SCRIPT] Mains Leap : O = ouvert | F = fermé | N = neutre | W = poignets Leap", flush=True)
             while viewer.is_running():
                 step_start = time.time()
+
+                if pending_manip_mode is not None:
+                    remaining = pending_switch_time - time.monotonic()
+                    if remaining <= 0.0:
+                        target_mode = pending_manip_mode
+                        pending_manip_mode = None
+                        last_countdown_sec = -1
+                        _apply_manip_mode(target_mode)
+                    else:
+                        sec_left = int(remaining - 1e-6) + 1
+                        if sec_left != last_countdown_sec:
+                            last_countdown_sec = sec_left
+                            print(f"[MODE] Basculement dans {sec_left}...", flush=True)
 
                 if fixed_root_qpos is not None:
                     d.qpos[0:7] = fixed_root_qpos

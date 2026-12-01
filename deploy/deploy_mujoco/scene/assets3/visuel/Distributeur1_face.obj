@@ -1,0 +1,12 @@
+# converti depuis /Scene/Mobilier/Distributeur1/Distributeur1_face
+v 23.38 6.998 0.2
+v 24.22 6.998 0.2
+v 24.22 6.998 1.7
+v 23.38 6.998 1.7
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vn 0 -1 0
+f 1/1/1 2/2/1 3/3/1
+f 1/1/1 3/3/1 4/4/1

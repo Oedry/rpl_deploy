@@ -15,7 +15,7 @@ import numpy as np
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
-from std_msgs.msg import Float64MultiArray, String
+from std_msgs.msg import Float64MultiArray
 
 
 LEFT_ARM_JOINTS = [
@@ -31,20 +31,26 @@ RIGHT_ARM_JOINTS = [
     "right_elbow_joint",
 ]
 
-# Posture neutre d'attente (bras horizontaux devant le buste, coudes légèrement fléchis)
+# Verrouillage latéral maintenant les bras strictement parallèles au buste
+FIXED_SHOULDER_ROLL = {
+    "left": 0.08,
+    "right": -0.08,
+}
+FIXED_SHOULDER_YAW = 0.0
+
+# Posture d'attente avant réception caméra (bras le long du corps, coudes à 90°)
 NEUTRAL_ARM_TARGETS = {
-    "left":  [-0.5 * math.pi, 0.05, 0.0, 0.20],
-    "right": [-0.5 * math.pi, -0.05, 0.0, 0.20],
+    "left":  [0.0, FIXED_SHOULDER_ROLL["left"], FIXED_SHOULDER_YAW, 0.0],
+    "right": [0.0, FIXED_SHOULDER_ROLL["right"], FIXED_SHOULDER_YAW, 0.0],
 }
 
-# Lissage et limiteur de vitesse (2,5 kg par main : préserve l'équilibre stationnaire RL)
-ARM_EMA_ALPHA = 0.50
-MAX_ARM_RATE = 2.5          # rad/s (horloge réelle)
+ARM_EMA_ALPHA = 0.65
+MAX_ARM_RATE = 4.0          # rad/s
 SIGNAL_WARN_SEC = 0.40
 
 
 class ArmPoseSubscriber(Node):
-    """Nœud ROS 2 écoutant /arm_pose/{left,right}/joints et relayant la calibration A / Q."""
+    """Nœud ROS 2 écoutant /arm_pose/{left,right}/joints en suivi direct."""
 
     def __init__(self):
         super().__init__("mujoco_manip_bras_controller")
@@ -55,7 +61,6 @@ class ArmPoseSubscriber(Node):
         }
         self.last_seen = {"left": 0.0, "right": 0.0}
 
-        self.pub_cal = self.create_publisher(String, "/arm_pose/calibrate", 10)
         self.create_subscription(
             Float64MultiArray, "/arm_pose/left/joints", lambda msg: self._on_arm("left", msg), 10
         )
@@ -63,18 +68,19 @@ class ArmPoseSubscriber(Node):
             Float64MultiArray, "/arm_pose/right/joints", lambda msg: self._on_arm("right", msg), 10
         )
 
-    def send_calibration(self, mode: str) -> None:
-        self.pub_cal.publish(String(data=mode))
-        label = "HAUTE (+45°)" if mode == "high" else "BASSE (0° horizontal)"
-        print(f"\n[BRAS-CAL] Demande de calibration {label} envoyée (3s)...", flush=True)
-
     def _on_arm(self, side: str, msg: Float64MultiArray) -> None:
         if len(msg.data) < 4:
             return
         now = time.monotonic()
+
+        planar_target = (
+            float(msg.data[0]),
+            FIXED_SHOULDER_ROLL[side],
+            FIXED_SHOULDER_YAW,
+            float(msg.data[3]),
+        )
         for i in range(4):
-            val = float(msg.data[i])
-            self.targets[side][i] += ARM_EMA_ALPHA * (val - self.targets[side][i])
+            self.targets[side][i] += ARM_EMA_ALPHA * (planar_target[i] - self.targets[side][i])
         self.last_seen[side] = now
 
     def get_state(self):
@@ -98,11 +104,7 @@ def _clamp_to_joint_range(model: mujoco.MjModel, jnt_id: int, value: float) -> f
 
 
 class ManipBrasController:
-    """
-    Contrôleur modulaire des épaules et coudes (8 DDL) via MediaPipe Pose (ROS 2).
-    Utilise un spin non bloquant dans step() pour ne pas concurrencer le thread ROS
-    de HandsLeapController.
-    """
+    """Contrôleur direct des épaules (pitch) et coudes (flexion), bras parallèles au corps."""
 
     def __init__(self, model: mujoco.MjModel):
         self.model = model
@@ -125,16 +127,10 @@ class ManipBrasController:
         self._executor = SingleThreadedExecutor()
         self._executor.add_node(self.ros_node)
 
-        print("[BRAS] En écoute sur /arm_pose/{left,right}/joints...", flush=True)
-        print("[BRAS] Touches : 'Q' cal. basse (0°) | 'A' cal. haute (+45°)", flush=True)
+        print("[BRAS] Mode suivi direct parallèle au corps actif (pitch épaule + flexion coude).", flush=True)
 
     def on_key(self, keycode: int) -> None:
-        if keycode in (ord("A"), ord("a")):
-            self.ros_node.send_calibration("high")
-            self._executor.spin_once(timeout_sec=0.0)
-        elif keycode in (ord("Q"), ord("q")):
-            self.ros_node.send_calibration("low")
-            self._executor.spin_once(timeout_sec=0.0)
+        pass
 
     def step(self, log: bool = False) -> dict[str, float]:
         self._executor.spin_once(timeout_sec=0.0)
@@ -159,11 +155,11 @@ class ManipBrasController:
                     )
 
         if log:
-            l_deg = [round(math.degrees(v), 1) for v in self.smoothed_arms["left"]]
-            r_deg = [round(math.degrees(v), 1) for v in self.smoothed_arms["right"]]
+            l_p, l_e = math.degrees(self.smoothed_arms["left"][0]), math.degrees(self.smoothed_arms["left"][3])
+            r_p, r_e = math.degrees(self.smoothed_arms["right"][0]), math.degrees(self.smoothed_arms["right"][3])
             l_st = "ACT" if active["left"] else "FIG"
             r_st = "ACT" if active["right"] else "FIG"
-            print(f"[BRAS] G[{l_st}]:{l_deg} | D[{r_st}]:{r_deg}", flush=True)
+            print(f"[BRAS] G[{l_st}]: pitch={l_p:.1f}° coude={l_e:.1f}° | D[{r_st}]: pitch={r_p:.1f}° coude={r_e:.1f}°", flush=True)
 
         return arm_targets
 

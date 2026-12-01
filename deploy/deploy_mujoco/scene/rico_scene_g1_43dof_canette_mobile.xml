@@ -1,0 +1,7 @@
+<mujoco model="rico_scene_g1_43dof_canette_mobile">
+  <!-- Robot G1 29 dof + 2 mains 3 doigts Dex3-1 (g1_43dof_freebase_local.xml) inclus EN PREMIER
+       (freebase qpos[0:7], joints qpos[7:50], actionneurs 0..42) + scène métro avec props mobiles
+       (freejoints à partir de qpos[50], actionneur test_tirette à l'index 43). -->
+  <include file="g1_43dof_freebase_local.xml"/>
+  <include file="rico_scene_sac_rigide.xml"/>
+</mujoco>

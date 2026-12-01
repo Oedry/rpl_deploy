@@ -128,7 +128,7 @@ class RplLane:
         Le robot doit être le 1er body du modèle : freebase en qpos[0:7], joints en qpos[7:36]
         (slices bornés -> compatible scènes multi-objets, ex. scène métro avec PAD_SCENE)."""
         d.qpos[0:7] = (float(spawn_xy[0]), float(spawn_xy[1]), float(spawn_z), 1.0, 0.0, 0.0, 0.0)
-        d.qpos[7:] = 0.0  # joints hors contrat (ex. mains 43 dof) remis à zéro
+        d.qpos[7:] = self.m.qpos0[7:]  # préserve la position initiale des objets mobiles de la scène (qpos[50:])
         d.qpos[self.qposadr] = self.default_angles
         d.qvel[:] = 0.0
         d.ctrl[:] = 0.0
