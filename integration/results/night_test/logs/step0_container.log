@@ -1,0 +1,13 @@
+== docker ps ==
+g1_scanner Up About an hour
+== processes ==
+root         735  0.0  0.0   7832  1460 ?        Ss   21:25   0:00 bash -c source /opt/ros/humble/setup.bash && source /tmp/g1_scanner_ros_ws/install/setup.bash &&      cd /rpl && python3 -m g1_recon.scan_manager > /tmp/g1_scanmgr.log 2>&1
+root         774 10.8  0.2 909084 37528 ?        Sl   21:25   7:17 python3 -m g1_recon.scan_manager
+root         811  0.0  0.0   7832  1576 ?        Ss   21:25   0:00 bash -c source /opt/ros/humble/setup.bash && source /tmp/g1_scanner_ros_ws/install/setup.bash &&      cd /rpl && python3 integration/ros2/m5_mission_node.py      --config integration/config/mission_m5.yaml > /tmp/g1_mission.log 2>&1
+root         838 12.9  5.4 1505688 848064 ?      Sl   21:25   8:44 python3 integration/ros2/m5_mission_node.py --config integration/config/mission_m5.yaml
+root         858  0.0  0.0   7832  1640 ?        Ss   21:25   0:00 bash -c source /opt/ros/humble/setup.bash && source /tmp/g1_scanner_ros_ws/install/setup.bash &&      cd /rpl && python3 -m g1_recon.operator_ui > /tmp/g1_ui.log 2>&1
+root         879 16.2  2.0 2775348 315992 ?      SLl  21:25  10:57 python3 -m g1_recon.operator_ui
+ps_exit=0
+== status ==
+{"displayed_stamp_ns": 882155999993, "coverage": {"sectors_covered": 0, "sectors_total": 12}, "action": "aborted", "last_scan_result": {"state": "abandonn\u00e9", "success": false, "message": ""}, "zone": {"state": "idle", "detail": ""}, "scene": {"id": "rico", "name": "RICO", "source": "env", "locked": true}, "robot_pose": [33.1542, 1.449, 2.6633], "pelvis_position_xyz_map": [33.1542, 1.449, 0.7663], "robot_heading_xy": [32.2664, 1.9093], "width": 1280, "height": 720, "camera": {"state": "direct", "live": true, "age_s": 0.79, "stamp_ns": 882155999993}, "perception_pipeline": {"received": {"rg
+curl_exit=0

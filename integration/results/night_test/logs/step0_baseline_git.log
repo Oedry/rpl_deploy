@@ -1,0 +1,87 @@
+== branch ==
+dev/3d_reconstruction
+== status --short ==
+ M README_TEST_FULL_SYSTEM.md
+ M deploy/deploy_mujoco/controllers/hands_leap.py
+ M deploy/deploy_mujoco/run_sim.py
+ M integration/config/cyclonedds.xml
+ M integration/config/integrated_session.yaml
+ M integration/ros2/m3_bridge.py
+ M integration/ros2/m5_mission_fsm.py
+ M integration/ros2/test_m3_verify.py
+ M integration/ros2/test_m5_fsm.py
+ M integration/scanner/config/operator_ui.yaml
+ M integration/scanner/config/recon.yaml
+ M integration/scanner/config/scan.yaml
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/console_page.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/environment_map.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/object_scan_planner.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/operator_ui.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/perception.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/reconstruct.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/scan_manager.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/scan_route.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/scene_registry.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/v3_nav.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/zone_adaptive.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/zone_follow.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/zone_reconstruct.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/zone_route.py
+ M integration/scanner/ros_ws/src/g1_recon/g1_recon/zone_traj_opt.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_environment_map.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_nbv_planner.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_object_scan_planner.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_operator_ui_http.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_perception.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_perception_http.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_reconstruct_tf.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_scene_http.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_scene_registry.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_v3_scenes.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_v4_scenes.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_v53_poi_obstacle.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_zone_adaptive_launch.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_zone_route.py
+ M integration/scanner/ros_ws/src/g1_recon/test/test_zone_traj_opt.py
+ M scripts/start_g1_scanner.sh
+ M scripts/stop_g1_scanner.sh
+?? integration/docs/
+?? integration/ros2/test_scan_safety_config.py
+?? integration/scanner/ros_ws/src/g1_recon/g1_recon/gt_debug.py
+?? integration/scanner/ros_ws/src/g1_recon/g1_recon/safety_geometry.py
+?? integration/scanner/ros_ws/src/g1_recon/test/test_gt_execution_gate.py
+?? integration/scanner/ros_ws/src/g1_recon/test/test_safety_geometry.py
+?? integration/tools/measure_g1_attitude.py
+?? integration/tools/replay_rico_scan_plan.py
+?? scripts/check_g1_scanner_http.py
+== diff --stat ==
+ .../ros_ws/src/g1_recon/g1_recon/operator_ui.py    | 602 ++++++++++++++++-----
+ .../ros_ws/src/g1_recon/g1_recon/perception.py     | 380 ++++++++++++-
+ .../ros_ws/src/g1_recon/g1_recon/reconstruct.py    | 144 +++--
+ .../ros_ws/src/g1_recon/g1_recon/scan_manager.py   | 106 ++--
+ .../ros_ws/src/g1_recon/g1_recon/scan_route.py     |   4 +-
+ .../ros_ws/src/g1_recon/g1_recon/scene_registry.py |  29 +
+ .../scanner/ros_ws/src/g1_recon/g1_recon/v3_nav.py |  22 +-
+ .../ros_ws/src/g1_recon/g1_recon/zone_adaptive.py  |  20 +-
+ .../ros_ws/src/g1_recon/g1_recon/zone_follow.py    |  38 +-
+ .../src/g1_recon/g1_recon/zone_reconstruct.py      |   8 +-
+ .../ros_ws/src/g1_recon/g1_recon/zone_route.py     |  26 +-
+ .../ros_ws/src/g1_recon/g1_recon/zone_traj_opt.py  |   4 +-
+ .../src/g1_recon/test/test_environment_map.py      |  59 +-
+ .../ros_ws/src/g1_recon/test/test_nbv_planner.py   |   3 +-
+ .../src/g1_recon/test/test_object_scan_planner.py  |  11 +-
+ .../src/g1_recon/test/test_operator_ui_http.py     | 133 ++++-
+ .../ros_ws/src/g1_recon/test/test_perception.py    | 281 +++++++++-
+ .../src/g1_recon/test/test_perception_http.py      |  26 +-
+ .../src/g1_recon/test/test_reconstruct_tf.py       |  29 +-
+ .../ros_ws/src/g1_recon/test/test_scene_http.py    |  19 +-
+ .../src/g1_recon/test/test_scene_registry.py       |  12 +
+ .../ros_ws/src/g1_recon/test/test_v3_scenes.py     |   7 +-
+ .../ros_ws/src/g1_recon/test/test_v4_scenes.py     |   8 +-
+ .../src/g1_recon/test/test_v53_poi_obstacle.py     |  16 +-
+ .../src/g1_recon/test/test_zone_adaptive_launch.py |   6 +-
+ .../ros_ws/src/g1_recon/test/test_zone_route.py    |   5 +-
+ .../ros_ws/src/g1_recon/test/test_zone_traj_opt.py |   9 +-
+ scripts/start_g1_scanner.sh                        | 177 ++++--
+ scripts/stop_g1_scanner.sh                         |  61 ++-
+ 44 files changed, 2351 insertions(+), 506 deletions(-)
