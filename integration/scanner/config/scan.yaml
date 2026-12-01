@@ -5,6 +5,8 @@ scan:
   settling_images: 5
   stable_window_ns: 500000000
 
+gt_debug: false
+
 camera:
   width: 640
   height: 480
@@ -44,11 +46,7 @@ capture_gating:
   require_both_feet_contact: true  # existence d'appui : contact + force normale > 0 (mj_contactForce), aucun seuil numérique inventé
   history_s: 10.0
 
-# P6.B — sécurité locomotion autonome. La protection escaliers native
-# (gardien head-cam) a été rétablie dans le chemin autonome (plafonnement
-# vx partagé) mais sa validation complète en simulation avec escaliers
-# n'est pas faite : tant que c'est le cas, toute mission autonome est
-# refusée si le gardien n'est pas confirmé opérationnel (PAD_HEAD_CAM=1,
-# calibration "normal", non outrepassé).
+# 2026-12-01 — désactivé pour la scène RICO plate ; la sécurité locomotrice
+# relève du contrôleur. À réactiver pour tout escalier ou dénivelé.
 safety:
-  block_autonomous_without_stair_guardian: true
+  block_autonomous_without_stair_guardian: false

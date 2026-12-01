@@ -91,16 +91,17 @@ def scene_app(tmp_path, monkeypatch):
     rclpy.try_shutdown()
 
 
-def test_scenes_lists_registry_entries(scene_app):
+def test_scenes_lists_only_rico(scene_app, monkeypatch):
+    monkeypatch.setenv("G1_SCENE_XML", str(scene_registry.RICO_SCENE_XML))
     payload = _get_json(scene_app["url"] + "/scenes")
-    ids = [entry["id"] for entry in payload["scenes"]]
-    assert "box_simple" in ids and "f1_sol" in ids and "n1_socle" in ids
-    for entry in payload["scenes"]:
-        assert entry["name"] and entry["description"]
-        assert entry["difficulty"] in (1, 2, 3)
-        assert entry["xml"]  # le chemin n'est JAMAIS fourni par le navigateur
-    assert payload["locked"] is False
-    assert payload["current_id"] == "box_simple"
+    assert len(payload["scenes"]) == 1
+    entry = payload["scenes"][0]
+    assert entry["id"] == "rico"
+    assert entry["name"] == "RICO"
+    assert entry["xml"] == str(scene_registry.RICO_SCENE_XML)
+    assert payload["locked"] is True
+    assert payload["current_id"] == "rico"
+    assert payload["current_name"] == "RICO"
 
 
 def test_scene_preview_served_from_registry_id(scene_app):

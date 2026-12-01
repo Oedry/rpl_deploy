@@ -13,6 +13,7 @@ Scénarios :
   reconnexion propre qui rétablit le service (échoue avant le correctif) ;
 - SIGTERM/SIGINT tuent vraiment le processus UI (plus d'orphelin sur 8090).
 """
+import copy
 import json
 import math
 import os
@@ -253,16 +254,18 @@ def _post_zone_like_page(base_url, rect, poi=(320.0, 240.0)):
 
 
 _LAST_NODE = None  # accès au noeud pour les tests qui patchent le planificateur
+_LAST_SERVER = None
 
 
 def _start_operator_ui(config_path):
     """In-process UI: node + HTTP server + executor, like main() does."""
-    global _LAST_NODE
+    global _LAST_NODE, _LAST_SERVER
     node = OperatorUI(config_path=config_path)
     _LAST_NODE = node
     from http.server import ThreadingHTTPServer
     server = ThreadingHTTPServer(
         (node.cfg["host"], 0), node.make_handler())
+    _LAST_SERVER = server
     server.daemon_threads = True
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
@@ -338,6 +341,134 @@ def test_zone_chain_small_refusal_then_valid(ui_app, monkeypatch):
     code, body = _post_zone_like_page(base_url, VALID_RECT)
     assert code == 200, body
     assert body["ok"] is True
+
+
+def test_status_is_json_and_listens_only_on_loopback(ui_app):
+    base_url, _sim, _walker = ui_app
+    assert _LAST_SERVER.server_address[0] == "127.0.0.1"
+    with urllib.request.urlopen(base_url + "/status", timeout=5) as response:
+        assert response.status == 200
+        assert response.headers.get_content_type() == "application/json"
+        status = json.loads(response.read())
+    assert status["displayed_stamp_ns"] == FRAME_STAMP_NS
+    assert status["camera"]["live"] is True
+    assert status["camera"]["stamp_ns"] == status["displayed_stamp_ns"]
+    assert status["last_scan_result"] is None
+
+
+def test_status_exposes_object_scan_outcome(ui_app):
+    base_url, _sim, _walker = ui_app
+    message = (
+        "autonomous mission blocked: stair guardian not confirmed")
+    _LAST_NODE.set_scan_outcome("abandonné", False, message)
+
+    status = _get_json(base_url + "/status")
+    assert status["last_scan_result"] == {
+        "state": "abandonné",
+        "success": False,
+        "message": message,
+    }
+
+
+def test_camera_click_http_proposes_small_zone_around_measured_point(
+        ui_app, monkeypatch):
+    from g1_recon import operator_selection
+
+    base_url, _sim, _walker = ui_app
+    monkeypatch.setattr(
+        operator_selection, "reject_bare_floor_click", lambda _point: None)
+    status = _get_json(base_url + "/status")
+    code, click = _post_json(base_url + "/click", {
+        "x": 400, "y": 240,
+        "stamp_ns": status["displayed_stamp_ns"],
+        "dry_run": True,
+    })
+    assert code == 200 and click["dry_run"]
+    code, proposal = _post_json(base_url + "/selection/propose", {
+        "point_map": click["point_map"][:2],
+    })
+    assert code == 200 and proposal["proposed"]
+    assert proposal["proposal_center_xy"] == pytest.approx(
+        click["point_map"][:2], abs=1e-3)
+    assert proposal["size_xy_m"] == pytest.approx([1.5, 1.5], abs=1e-3)
+    assert proposal["polygon_map"]
+
+
+def test_camera_tf_history_does_not_evict_image_frames(ui_app):
+    base_url, _sim, _walker = ui_app
+    for offset in range(40):
+        transform = TransformStamped()
+        stamp = FRAME_STAMP_NS + (offset + 1) * 10_000_000
+        transform.header.stamp.sec = stamp // 10**9
+        transform.header.stamp.nanosec = stamp % 10**9
+        transform.header.frame_id = "map"
+        transform.child_frame_id = "camera_color_optical_frame"
+        transform.transform.rotation.w = 1.0
+        _LAST_NODE.on_tf(TFMessage(transforms=[transform]))
+
+    next_color = copy.deepcopy(_LAST_NODE._frames[FRAME_STAMP_NS]["color"])
+    next_color.header.stamp.nanosec += 500_000_000
+    _LAST_NODE.on_color(next_color)
+
+    status = _get_json(base_url + "/status")
+    assert status["displayed_stamp_ns"] == FRAME_STAMP_NS
+    assert status["camera"]["live"] is True
+    assert _LAST_NODE.latest_displayed()[0] == FRAME_STAMP_NS
+    _LAST_NODE._touch_displayed(FRAME_STAMP_NS - 1)
+    assert _LAST_NODE.camera_status()["stamp_ns"] == FRAME_STAMP_NS
+
+
+def test_precision_scales_only_manual_http_commands(ui_app):
+    base_url, _sim, _walker = ui_app
+    probe = Node("operator_drive_precision_probe")
+    received = []
+    probe.create_subscription(
+        Twist, "/cmd_vel_manual",
+        lambda msg: received.append((msg.linear.x, msg.angular.z)), 10)
+    executor = SingleThreadedExecutor()
+    executor.add_node(probe)
+
+    def publish_and_receive(vx, wz):
+        index = len(received)
+        code, body = _post_json(
+            base_url + "/drive", {"vx": vx, "wz": wz})
+        assert code == 200 and body.get("ok") is True
+        deadline = time.monotonic() + 3.0
+        while len(received) <= index and time.monotonic() < deadline:
+            executor.spin_once(timeout_sec=0.1)
+        assert len(received) > index, "no /cmd_vel_manual message received"
+        return received[index]
+
+    try:
+        deadline = time.monotonic() + 3.0
+        while probe.count_publishers("/cmd_vel_manual") == 0 \
+                and time.monotonic() < deadline:
+            executor.spin_once(timeout_sec=0.1)
+        assert probe.count_publishers("/cmd_vel_manual") > 0
+
+        assert _post_json(base_url + "/precision", {"enabled": False})[0] == 200
+        normal = publish_and_receive(0.3, 0.2)
+        assert math.isclose(normal[0], 0.3, abs_tol=1e-9)
+        assert math.isclose(normal[1], 0.2, abs_tol=1e-9)
+
+        code, precision = _post_json(
+            base_url + "/precision", {"enabled": True})
+        assert code == 200 and precision["precision"] is True
+        assert math.isclose(precision["scale"], 0.3, abs_tol=1e-9)
+        scaled = publish_and_receive(0.3, 0.2)
+        assert math.isclose(scaled[0], 0.09, abs_tol=1e-9)
+        assert math.isclose(scaled[1], 0.06, abs_tol=1e-9)
+
+        assert _post_json(base_url + "/precision", {"enabled": False})[0] == 200
+        normal_again = publish_and_receive(0.3, 0.2)
+        assert math.isclose(normal_again[0], 0.3, abs_tol=1e-9)
+        assert math.isclose(normal_again[1], 0.2, abs_tol=1e-9)
+    finally:
+        try:
+            _post_json(base_url + "/precision", {"enabled": False})
+        finally:
+            executor.shutdown()
+            probe.destroy_node()
 
 
 def test_polygon_really_published_and_poi(ui_app, monkeypatch):

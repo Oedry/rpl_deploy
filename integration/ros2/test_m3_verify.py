@@ -36,9 +36,13 @@ from rosgraph_msgs.msg import Clock
 
 SCENE = os.environ.get(
     "M3_SCENE",
-    os.path.join(os.path.dirname(__file__), "..", "mujoco", "generated",
-                 "rpl_terrain_29dof_m3.xml"),
+    os.environ.get(
+        "G1_SCENE_XML",
+        os.path.join(os.path.dirname(__file__), "..", "mujoco", "generated",
+                     "rpl_terrain_29dof_m3.xml"),
+    ),
 )
+RICO_43DOF = "rico_scene_g1_43dof_static.xml" in os.path.basename(SCENE)
 
 
 def mat9_to_R(m9) -> np.ndarray:
@@ -53,12 +57,20 @@ def main() -> int:
     d = mujoco.MjData(m)
     # même pose que le banc cloué du harnais (sinon les poses de référence
     # seraient celles du qpos0 par défaut, ex. pelvis 2.5,-2,1.893)
-    d.qpos[0:3] = [0.0, 0.0, 0.793]
+    spawn = [32.0, 0.0, 0.78] if RICO_43DOF else [0.0, 0.0, 0.793]
+    d.qpos[0:3] = spawn
     d.qpos[3:7] = [1.0, 0.0, 0.0, 0.0]
     mujoco.mj_forward(m, d)
-    # référence : poses attendues (banc cloué : pelvis 0,0,0.793, STAND)
+    # RICO reprend la tête caméra du modèle 43 DoF à la place du rig D435.
     cam_color = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "d435_color")
+    if cam_color < 0:
+        cam_color = mujoco.mj_name2id(
+            m, mujoco.mjtObj.mjOBJ_CAMERA, "head_camera")
+    if cam_color < 0:
+        raise RuntimeError("aucune caméra couleur d435_color/head_camera")
     cam_depth = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "d435_depth")
+    if cam_depth < 0:
+        cam_depth = cam_color
 
     rclpy.init()
     node = Node("m3_verify")
@@ -122,10 +134,16 @@ def main() -> int:
     if js and clk:
         check("joint_states: stamp sim (0 à t simulé, pas wallclock)",
               js[-1].header.stamp.sec < 1000, f"sec={js[-1].header.stamp.sec}")
-        check("joint_states: 29 joints", len(js[-1].name) == 29,
+        expected_joints = 43 if "43dof" in os.path.basename(SCENE) else 29
+        check(f"joint_states: {expected_joints} joints",
+              len(js[-1].name) == expected_joints,
               f"{len(js[-1].name)}")
         check("joint_states: noms XML réels",
               js[-1].name[0] == "left_hip_pitch_joint", js[-1].name[0])
+        if expected_joints == 43:
+            hands = [name for name in js[-1].name if "_hand_" in name]
+            check("joint_states: 14 joints de mains", len(hands) == 14,
+                  f"{len(hands)}")
 
     # 3. TF
     tf_all = [t for trs in got["tf"] for t in trs]
@@ -140,9 +158,12 @@ def main() -> int:
               and t.child_frame_id == "pelvis"]
     if pelvis:
         p = pelvis[-1].transform
-        check("tf: pelvis ≈ banc (0,0,0.793)",
-              abs(p.translation.x) < 1e-3 and abs(p.translation.y) < 1e-3
-              and abs(p.translation.z - 0.793) < 5e-3,
+        tol = 0.05 if RICO_43DOF else 1e-3
+        z_tol = 0.05 if RICO_43DOF else 5e-3
+        check("tf: pelvis ≈ pose de spawn",
+              abs(p.translation.x - spawn[0]) < tol
+              and abs(p.translation.y - spawn[1]) < tol
+              and abs(p.translation.z - spawn[2]) < z_tol,
               f"({p.translation.x:.4f},{p.translation.y:.4f},{p.translation.z:.4f})")
     # comparaison d435_link vs MuJoCo direct
     d435 = [t for t in tf_all if t.header.frame_id == "pelvis"
@@ -154,16 +175,28 @@ def main() -> int:
         from m3_bridge import relative_transform
         bp = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "pelvis")
         bt = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "torso_link")
-        bd = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "d435_mount")
-        p1, q1 = relative_transform(d.xpos[bp], d.xquat[bp], d.xpos[bt], d.xquat[bt])
-        p2, q2 = relative_transform(d.xpos[bt], d.xquat[bt], d.xpos[bd], d.xquat[bd])
-        # composition approximative par points : comparer au TF reçu
-        ref = p1 + p2  # translation composée (chain quasi-alignée)
         p, q = d435[-1].transform.translation, d435[-1].transform.rotation
-        check("tf: d435_link == chaîne MuJoCo directe (±1 mm)",
-              abs(p.x - ref[0]) < 1e-3 and abs(p.y - ref[1]) < 1e-3
-              and abs(p.z - ref[2]) < 1e-3,
-              f"tf=({p.x:.4f},{p.y:.4f},{p.z:.4f}) ref=({ref[0]:.4f},{ref[1]:.4f},{ref[2]:.4f})")
+        if RICO_43DOF:
+            torso = [t for t in tf_all if t.header.frame_id == "pelvis"
+                     and t.child_frame_id == "torso_link"]
+            ref = torso[-1].transform.translation if torso else None
+            check("tf: d435_link alias du support head_camera",
+                  ref is not None
+                  and abs(p.x - ref.x) < 1e-3
+                  and abs(p.y - ref.y) < 1e-3
+                  and abs(p.z - ref.z) < 1e-3,
+                  "torso_link" if ref is not None else "torso_link absent")
+        else:
+            bd = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "d435_mount")
+            p1, q1 = relative_transform(
+                d.xpos[bp], d.xquat[bp], d.xpos[bt], d.xquat[bt])
+            p2, q2 = relative_transform(
+                d.xpos[bt], d.xquat[bt], d.xpos[bd], d.xquat[bd])
+            ref = p1 + p2
+            check("tf: d435_link == chaîne MuJoCo directe (±1 mm)",
+                  abs(p.x - ref[0]) < 1e-3 and abs(p.y - ref[1]) < 1e-3
+                  and abs(p.z - ref[2]) < 1e-3,
+                  f"tf=({p.x:.4f},{p.y:.4f},{p.z:.4f}) ref=({ref[0]:.4f},{ref[1]:.4f},{ref[2]:.4f})")
 
     # 4. IMU (banc quasi statique)
     imu = got["imu"]

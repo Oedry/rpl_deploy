@@ -27,6 +27,9 @@ DEFAULT_SCENE_XML = str(PACKAGE_DIR.parent / "models" / "g1_pipeline_test.xml")
 V3_SCENES_DIR = REPO_ROOT / "data" / "v3_scenes"
 V4_SCENES_DIR = REPO_ROOT / "data" / "v4_scenes"
 PREVIEWS_DIR = REPO_ROOT / "data" / "scene_previews"
+RICO_SCENE_ID = "rico"
+RICO_SCENE_XML = PACKAGE_DIR.parents[5] / \
+    "deploy" / "deploy_mujoco" / "scene" / "rico_scene_g1_43dof_static.xml"
 
 
 def selection_path():
@@ -181,6 +184,21 @@ def _entry_for_xml(xml_path: Path, source: str):
     }
 
 
+def _rico_entry():
+    return {
+        "id": RICO_SCENE_ID,
+        "name": "RICO",
+        "description": "Scène de métro RICO avec G1 43 DoF et mains Dex3-1.",
+        "difficulty": 3,
+        "elements": ["station de métro", "G1 43 DoF", "mains Dex3-1"],
+        "category": "RICO",
+        "xml": str(RICO_SCENE_XML),
+        "preview": None,
+        "has_ground_truth": False,
+        "source": "repo",
+    }
+
+
 def _composed_scene_on_disk(name: str):
     """Chemin du XML d'une scène composée, en la recomposant si absente.
 
@@ -237,10 +255,19 @@ def available_scenes():
     return sorted(entries, key=order_key)
 
 
+def selectable_scenes():
+    """Seule scène proposée dans le poste opérateur G1 Scanner."""
+    if not RICO_SCENE_XML.is_file():
+        raise FileNotFoundError(f"Scène RICO introuvable : {RICO_SCENE_XML}")
+    return [_rico_entry()]
+
+
 def scene_by_id(scene_id: str):
     """Entrée du registre pour un identifiant, ou None si inconnue."""
     if not scene_id:
         return None
+    if scene_id == RICO_SCENE_ID:
+        return _rico_entry() if RICO_SCENE_XML.is_file() else None
     for entry in available_scenes():
         if entry["id"] == scene_id:
             return entry
@@ -258,6 +285,8 @@ def scene_xml_for_id(scene_id: str) -> str:
 def id_for_xml(xml_path) -> str | None:
     """Identifiant du registre pour un chemin XML résolu (ou None)."""
     resolved = str(Path(xml_path).resolve())
+    if resolved == str(RICO_SCENE_XML.resolve()):
+        return RICO_SCENE_ID
     for entry in available_scenes():
         if str(Path(entry["xml"]).resolve()) == resolved:
             return entry["id"]

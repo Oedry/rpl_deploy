@@ -33,10 +33,8 @@ from g1_recon.operator_selection import (
     SelectionError,
     estimate_ground_plane,
     median_depth,
-    pixel_to_map,
-    reject_bare_floor_click,
-    robust_click_depth,
 )
+from g1_recon.perception import click_point_from_depth
 from g1_recon.zone_selection import (
     ZoneSelectionError,
     estimate_zone_ground_plane,
@@ -184,22 +182,65 @@ class OperatorUI(Node):
         self.cfg = yaml.safe_load(
             __import__("pathlib").Path(config_path).read_text()
         )["operator_ui"]
+        from g1_recon.gt_debug import enabled as gt_debug_enabled
+        self.gt_debug = gt_debug_enabled(self.cfg.get("gt_debug", False))
+        ui_port = os.environ.get("G1_OPERATOR_UI_PORT")
+        if ui_port is not None:
+            self.cfg["port"] = int(ui_port)
         self._lock = threading.Lock()
         self._frames = {}          # stamp_ns -> dict of image/depth/tf rows
         self._order = []
+        self._perception_input_counts = {
+            "rgb": 0, "depth": 0, "camera_info": 0,
+            "camera_tf": 0, "pelvis_tf": 0,
+        }
+        self._camera_tf_cache = {}
+        self._camera_tf_cache_limit = max(
+            128, int(self.cfg["image_buffer"]) * 16)
+        self._camera_tf_tolerance_ns = int(
+            self.cfg.get("camera_tf_tolerance_ns", 60_000_000))
+        if self._camera_tf_tolerance_ns < 0:
+            raise ValueError("camera_tf_tolerance_ns must be non-negative")
         self._latest_camera_info = None
         self._displayed_stamp_ns = None
         self._displayed_stamp_wall = None  # fraîcheur flux (horloge murale)
         self._coverage_events = []
         self._action_state = "idle"
+        self._last_scan_result = None
         self._active_goal = None
         self._selected = None      # {point, radius}
         self._robot_pose = None    # V4.2: (x, y, yaw) from map->pelvis TF
+        self._pelvis_position_xyz_map = None
         # V4.3: cartographie capteurs (occupancy grid RGB-D + BEV).
         # La GT MuJoCo n'entre JAMAIS ici — environment_map reste la
         # référence étiquetée pour les tests.
-        from g1_recon.perception import PerceptionEngine
-        self._perception = PerceptionEngine()
+        from g1_recon.perception import (
+            DEPTH_MAX_M,
+            DEPTH_MIN_M,
+            GRID_EXTENT_M,
+            GRID_ORIGIN_XY,
+            GRID_RES_M,
+            Z_FLOOR_M,
+            Z_HEAD_M,
+            OccupancyGrid,
+            PerceptionEngine,
+        )
+        grid_cfg = self.cfg.get("perception_grid") or {}
+        if not isinstance(grid_cfg, dict):
+            raise ValueError("perception_grid must be a mapping")
+        self._perception = PerceptionEngine(
+            grid=OccupancyGrid(
+                extent_m=grid_cfg.get("extent_m", GRID_EXTENT_M),
+                res_m=grid_cfg.get("resolution_m", GRID_RES_M),
+                origin_xy=grid_cfg.get("origin_xy_m", GRID_ORIGIN_XY),
+                z_floor_m=grid_cfg.get("floor_max_height_m", Z_FLOOR_M),
+                z_obstacle_max_m=grid_cfg.get(
+                    "obstacle_max_height_m", Z_HEAD_M),
+                origin_mode=grid_cfg.get("origin_mode", "fixed"),
+            ),
+            depth_min_m=grid_cfg.get("depth_min_m", DEPTH_MIN_M),
+            depth_max_m=grid_cfg.get("depth_max_m", DEPTH_MAX_M),
+        )
         self.sub_color = self.create_subscription(
             Image, "/camera/color/image_raw", self.on_color, QoSProfile(depth=30)
         )
@@ -254,8 +295,11 @@ class OperatorUI(Node):
         # PROVISIONAL scale, not a characterised physical limit.
         self._precision = False
         self._precision_scale = 0.3
-        from g1_recon import scene_registry
-        self._scenes_cache = scene_registry.available_scenes()
+        if self.gt_debug:
+            from g1_recon import scene_registry
+            self._scenes_cache = scene_registry.available_scenes()
+        else:
+            self._scenes_cache = []
         self._zone_state = {"state": "idle", "detail": ""}
         self._zone_active = False
         # V4.8 lot 7 : plans préparés par /zone/validate (ou /zone/prepare),
@@ -267,8 +311,18 @@ class OperatorUI(Node):
 
     # -- subscriptions ----------------------------------------------------
     def on_camera_info(self, message):
+        pending = []
         with self._lock:
+            self._perception_input_counts["camera_info"] += 1
             self._latest_camera_info = message
+            pending = [
+                (stamp, frame)
+                for stamp, frame in self._frames.items()
+                if {"color", "depth", "tf"}.issubset(frame)
+                and not frame.get("_fed")
+            ]
+        for stamp, frame in pending:
+            self._on_frame_part(stamp, frame, "camera_info")
 
     def on_event(self, message):
         with self._lock:
@@ -277,13 +331,33 @@ class OperatorUI(Node):
     def on_depth(self, message):
         stamp = message.header.stamp.sec * 10**9 + message.header.stamp.nanosec
         with self._lock:
+            self._perception_input_counts["depth"] += 1
             frame = self._frames.setdefault(stamp, {})
             frame["depth"] = message
+            self._attach_nearest_camera_tf_locked(stamp, frame)
+            self._remember_image_frame_locked()
         self._on_frame_part(stamp, frame, "depth")
 
+    def _attach_nearest_camera_tf_locked(self, stamp, frame):
+        if "tf" in frame or not self._camera_tf_cache:
+            return False
+        tf_stamp = min(
+            self._camera_tf_cache,
+            key=lambda candidate: abs(candidate - stamp),
+        )
+        if abs(tf_stamp - stamp) > self._camera_tf_tolerance_ns:
+            return False
+        frame["tf"] = self._camera_tf_cache[tf_stamp]
+        frame["tf_stamp_ns"] = tf_stamp
+        frame["tf_parent_frame_id"] = "map"
+        frame["tf_child_frame_id"] = "camera_color_optical_frame"
+        return True
+
     def on_tf(self, message):
+        completed = []
         for transform in message.transforms:
-            if transform.child_frame_id == "camera_color_optical_frame":
+            if transform.header.frame_id == "map" \
+                    and transform.child_frame_id == "camera_color_optical_frame":
                 stamp = transform.header.stamp.sec * 10**9 \
                     + transform.header.stamp.nanosec
                 matrix = quaternion_matrix((
@@ -298,10 +372,20 @@ class OperatorUI(Node):
                     transform.transform.translation.z,
                 )
                 with self._lock:
-                    frame = self._frames.setdefault(stamp, {})
-                    frame["tf"] = matrix
-                self._on_frame_part(stamp, frame, "tf")
-            elif transform.child_frame_id == "pelvis":
+                    self._perception_input_counts["camera_tf"] += 1
+                    self._camera_tf_cache[stamp] = matrix
+                    while len(self._camera_tf_cache) > \
+                            self._camera_tf_cache_limit:
+                        self._camera_tf_cache.pop(
+                            next(iter(self._camera_tf_cache)))
+                    for image_stamp, frame in self._frames.items():
+                        if "color" not in frame or "depth" not in frame:
+                            continue
+                        if self._attach_nearest_camera_tf_locked(
+                                image_stamp, frame):
+                            completed.append((image_stamp, frame))
+            elif transform.header.frame_id == "map" \
+                    and transform.child_frame_id == "pelvis":
                 # V4.2: live robot pose for the top-down console map (the
                 # backend publishes map->pelvis every frame).
                 t = transform.transform
@@ -311,12 +395,18 @@ class OperatorUI(Node):
                     1.0 - 2.0 * (t.rotation.y ** 2 + t.rotation.z ** 2),
                 )
                 with self._lock:
+                    self._perception_input_counts["pelvis_tf"] += 1
                     self._robot_pose = (float(t.translation.x),
                                         float(t.translation.y),
                                         float(yaw))
+                    self._pelvis_position_xyz_map = (
+                        float(t.translation.x), float(t.translation.y),
+                        float(t.translation.z))
+        for stamp, frame in completed:
+            self._on_frame_part(stamp, frame, "tf")
 
     def _on_frame_part(self, stamp, frame, kind):
-        """V4.3: complétion color+depth+tf indépendante de l'ordre d'arrivée.
+        """Complète color+depth puis associe la TF la plus proche disponible.
 
         La profondeur (1,2 Mo) se réassemble plus lentement que la couleur :
         si l'état « affiché » n'était posé que par on_color, une frame dont
@@ -326,62 +416,130 @@ class OperatorUI(Node):
         """
         complete_frame = None
         with self._lock:
-            if "depth" in frame and "tf" in frame and "color" in frame:
+            if self._frames.get(stamp) is frame and \
+                    "depth" in frame and "tf" in frame and "color" in frame:
                 self._touch_displayed(stamp)
-                complete_frame = dict(frame)
+                if self._latest_camera_info is not None \
+                        and not frame.get("_fed"):
+                    frame["_fed"] = True
+                    complete_frame = dict(frame)
         if complete_frame is not None:
-            # hors verrou ; une seule fois par frame grâce au marqueur
-            if frame.get("_fed"):
-                return
-            frame["_fed"] = True
+            # Hors verrou : le marqueur est posé sous verrou pour éviter
+            # une double ingestion si les callbacks ROS sont concurrents.
             self._feed_perception(stamp, complete_frame)
 
     def _feed_perception(self, stamp_ns, frame):
-        """V4.3: une frame complète (color+depth+tf, même stamp) -> grille.
+        """Une paire RGB-depth au même stamp et sa TF map la plus proche -> grille.
 
         Reprojection profondeur->map (conventions TSDF) + intégration
-        occupancy. La synchro stamp-exacte est garantie par on_color : la
-        frame n'est ingérée que si color+depth+tf partagent le MÊME stamp
-        (jamais la dernière pose seule).
+        occupancy. M3 synchronise color et depth; sa pose caméra est publiée
+        séparément et associée dans la fenêtre configurée.
         """
         try:
             with self._lock:
                 info = self._latest_camera_info
                 pose = self._robot_pose
+                pelvis_xyz = self._pelvis_position_xyz_map
             depth_msg = frame.get("depth")
             tf = frame.get("tf")
             if info is None or depth_msg is None or tf is None:
                 return
-            depth = np.frombuffer(depth_msg.data, dtype=np.float32).reshape(
-                depth_msg.height, depth_msg.width)
+            color_msg = frame.get("color")
+            from g1_recon.perception import decode_depth_image
+            depth = decode_depth_image(
+                depth_msg.data, depth_msg.height, depth_msg.width,
+                depth_msg.step, depth_msg.encoding, depth_msg.is_bigendian)
             k = np.asarray(info.k, dtype=np.float64)
             color = None
-            cm = frame.get("color")
-            if cm is not None:
-                color = np.frombuffer(cm.data, dtype=np.uint8).reshape(
-                    cm.height, cm.width, 3)
+            if color_msg is not None:
+                color = np.frombuffer(color_msg.data, dtype=np.uint8).reshape(
+                    color_msg.height, color_msg.width, 3)
             if pose is not None:
                 robot_xy_yaw = pose
             else:
                 robot_xy_yaw = (float(tf[0, 3]), float(tf[1, 3]), 0.0)
+
+            def message_stamp_ns(message):
+                header_stamp = message.header.stamp
+                return header_stamp.sec * 10**9 + header_stamp.nanosec
+
+            color_stamp_ns = (
+                message_stamp_ns(color_msg) if color_msg is not None else None)
+            depth_stamp_ns = message_stamp_ns(depth_msg)
+            info_stamp_ns = message_stamp_ns(info)
+            tf_stamp_ns = frame.get("tf_stamp_ns")
+            image_stamp_ns = (
+                color_stamp_ns if color_stamp_ns is not None
+                else depth_stamp_ns)
+            source_frame_id = depth_msg.header.frame_id
+            tf_parent_frame_id = frame.get("tf_parent_frame_id")
+            tf_child_frame_id = frame.get("tf_child_frame_id")
+            frame_metadata = {
+                "depth_encoding": depth_msg.encoding,
+                "depth_units": (
+                    "m" if depth_msg.encoding == "32FC1" else "unknown"),
+                "depth_measurement": "axial_z_m",
+                "depth_is_bigendian": bool(depth_msg.is_bigendian),
+                "depth_step_bytes": int(depth_msg.step),
+                "depth_data_bytes": len(depth_msg.data),
+                "depth_decoded_dtype": str(depth.dtype),
+                "depth_frame_id": source_frame_id,
+                "color_frame_id": (
+                    color_msg.header.frame_id if color_msg is not None
+                    else None),
+                "camera_info_frame_id": info.header.frame_id,
+                "tf_parent_frame_id": tf_parent_frame_id,
+                "tf_child_frame_id": tf_child_frame_id,
+                "target_frame_id": tf_parent_frame_id,
+                "image_stamp_ns": int(image_stamp_ns),
+                "rgb_depth_delta_ns": (
+                    None if color_stamp_ns is None else
+                    int(depth_stamp_ns - color_stamp_ns)),
+                "camera_info_image_delta_ns":
+                    int(info_stamp_ns - image_stamp_ns),
+                "tf_image_delta_ns": (
+                    None if tf_stamp_ns is None else
+                    int(tf_stamp_ns - image_stamp_ns)),
+                "camera_tf_tolerance_ns": self._camera_tf_tolerance_ns,
+                "depth_width": int(depth_msg.width),
+                "depth_height": int(depth_msg.height),
+                "intrinsics_fx_fy_cx_cy": [
+                    float(k[0]), float(k[4]), float(k[2]), float(k[5])],
+                "pelvis_pose_map": (
+                    None if pose is None else
+                    [round(float(v), 6) for v in pose]),
+                "pelvis_position_xyz_map": (
+                    None if pelvis_xyz is None else
+                    [round(float(v), 6) for v in pelvis_xyz]),
+            }
+            if pose is not None:
+                frame_metadata["camera_pelvis_xy_distance_m"] = round(
+                    float(np.hypot(tf[0, 3] - pose[0],
+                                   tf[1, 3] - pose[1])), 6)
             self._perception.ingest_rgbd(
                 depth, (k[0], k[4], k[2], k[5]), tf, robot_xy_yaw,
-                stamp_ns / 1e9, color=color)
+                stamp_ns / 1e9, color=color,
+                frame_metadata=frame_metadata)
         except Exception as error:  # la perception ne casse jamais l'UI
             self.get_logger().warn(f"perception: {error!r}", throttle_duration_sec=5.0)
 
     def on_color(self, message):
         stamp = message.header.stamp.sec * 10**9 + message.header.stamp.nanosec
         with self._lock:
+            self._perception_input_counts["rgb"] += 1
             frame = self._frames.setdefault(stamp, {})
             frame["color"] = message
-            self._order = sorted(self._frames)
-            while len(self._order) > int(self.cfg["image_buffer"]):
-                self._frames.pop(self._order.pop(0), None)
+            self._attach_nearest_camera_tf_locked(stamp, frame)
+            self._remember_image_frame_locked()
             self._latest_color = message
         # V4.3: complétion + perception hors verrou (ordre d'arrivée
         # quelconque, jamais de blocage du flux UI).
         self._on_frame_part(stamp, frame, "color")
+
+    def _remember_image_frame_locked(self):
+        self._order = sorted(self._frames)
+        while len(self._order) > int(self.cfg["image_buffer"]):
+            self._frames.pop(self._order.pop(0), None)
 
     def latest_displayed(self):
         """Newest frame that has color+depth+tf together."""
@@ -391,6 +549,28 @@ class OperatorUI(Node):
                 if "color" in frame and "depth" in frame and "tf" in frame:
                     return stamp, frame
         return None, None
+
+    def perception_pipeline_status(self):
+        """Buffer/callback counters to distinguish missing inputs from rejects."""
+        with self._lock:
+            counts = dict(self._perception_input_counts)
+            frames = list(self._frames.values())
+            return {
+                "received": counts,
+                "pending_rgb_without_depth": sum(
+                    "color" in frame and "depth" not in frame
+                    for frame in frames),
+                "pending_rgbd_without_camera_tf": sum(
+                    "color" in frame and "depth" in frame
+                    and "tf" not in frame for frame in frames),
+                "pending_rgbd_tf_without_camera_info": sum(
+                    "color" in frame and "depth" in frame and "tf" in frame
+                    and self._latest_camera_info is None
+                    for frame in frames),
+                "camera_info_available": self._latest_camera_info is not None,
+                "pelvis_pose_available": self._robot_pose is not None,
+                "camera_tf_tolerance_ns": self._camera_tf_tolerance_ns,
+            }
 
     def _touch_displayed(self, stamp):
         """V4.3: pose le stamp affiché + horodatage MURAL du changement.
@@ -403,7 +583,7 @@ class OperatorUI(Node):
             return
         if self._displayed_stamp_ns is None or stamp > self._displayed_stamp_ns:
             self._displayed_stamp_wall = time.monotonic()
-        self._displayed_stamp_ns = stamp
+            self._displayed_stamp_ns = stamp
 
     def camera_status(self):
         """V4.3: état du flux caméra pour l'UI (direct/figé/indisponible)."""
@@ -443,18 +623,30 @@ class OperatorUI(Node):
                     with node._lock:
                         info = node._latest_camera_info
                         robot_pose = node._robot_pose
+                        pelvis_xyz = node._pelvis_position_xyz_map
+                    from g1_recon.perception import heading_endpoint_xy
                     return self._send(200, json.dumps({
                         "displayed_stamp_ns": stamp,
                         "coverage": node.coverage_status(),
                         "action": node.action_state(),
+                        "last_scan_result": node.last_scan_result(),
                         "zone": node.zone_state(),
                         "scene": node.scene_status(),
                         "robot_pose": (None if robot_pose is None else
                                        [round(float(v), 4)
                                         for v in robot_pose]),
+                        "pelvis_position_xyz_map": (
+                            None if pelvis_xyz is None else
+                            [round(float(v), 4) for v in pelvis_xyz]),
+                        "robot_heading_xy": (
+                            None if robot_pose is None else
+                            [round(float(v), 4) for v in
+                             heading_endpoint_xy(robot_pose)]),
                         "width": info.width if info else 0,
                         "height": info.height if info else 0,
                         "camera": node.camera_status(),
+                        "perception_pipeline":
+                            node.perception_pipeline_status(),
                         "precision": bool(node._precision),
                     }), "application/json")
                 if self.path == "/environment/map":
@@ -551,8 +743,12 @@ class OperatorUI(Node):
                     return
                 if self.path == "/scenes":
                     # V4: registre des environnements (cartes de sélection)
+                    if not node.gt_debug:
+                        return self._send(404, json.dumps(
+                            {"error": "scene diagnostics disabled (gt_debug=false)"}))
                     from g1_recon import scene_registry
                     node._scenes_cache = scene_registry.available_scenes()
+                    selectable = scene_registry.selectable_scenes()
                     xml, source = scene_registry.current_scene_xml()
                     current_id = scene_registry.id_for_xml(xml)
                     entry = scene_registry.scene_by_id(current_id) \
@@ -563,11 +759,14 @@ class OperatorUI(Node):
                         "current_id": current_id,
                         "current_name":
                             entry["name"] if entry else str(xml),
-                        "scenes": node._scenes_cache,
+                        "scenes": selectable,
                     }), "application/json")
                 if self.path.startswith("/scene/preview"):
                     # V4: aperçu PNG d'un environnement (id du registre,
                     # jamais un chemin du navigateur)
+                    if not node.gt_debug:
+                        return self._send(404, json.dumps(
+                            {"error": "scene diagnostics disabled (gt_debug=false)"}))
                     from urllib.parse import parse_qs, urlparse
                     from g1_recon import scene_registry
                     query = parse_qs(urlparse(self.path).query)
@@ -906,20 +1105,33 @@ class OperatorUI(Node):
 
     def scene_status(self):
         """Scène active (cache registre), pour /status et l'en-tête."""
-        from g1_recon import scene_registry
-        xml, source = scene_registry.current_scene_xml()
-        real = os.path.realpath(xml)
-        entry = next((e for e in self._scenes_cache
-                      if os.path.realpath(e["xml"]) == real), None)
+        if self.gt_debug:
+            from g1_recon import scene_registry
+            xml, source = scene_registry.current_scene_xml()
+            current_id = scene_registry.id_for_xml(xml)
+            entry = scene_registry.scene_by_id(current_id) \
+                if current_id else None
+            return {
+                "id": entry["id"] if entry else None,
+                "name": entry["name"] if entry else str(xml),
+                "source": source,
+                "locked": bool(os.environ.get("G1_SCENE_XML")),
+            }
         return {
-            "id": entry["id"] if entry else None,
-            "name": entry["name"] if entry else str(xml),
-            "source": source,
-            "locked": bool(os.environ.get("G1_SCENE_XML")),
+            "id": None,
+            "name": None,
+            "source": "rgbd",
+            "locked": False,
         }
 
     # -- sélection d'environnement (V4) ------------------------------------
     def handle_scene_select(self, request):
+        if not self.gt_debug:
+            raise SelectionError(
+                "scene selection is disabled (gt_debug=false)")
+        return self._handle_scene_select_gt(request)
+
+    def _handle_scene_select_gt(self, request):
         """Change l'environnement MuJoCo via le registre (jamais un chemin).
 
         Refus (409) si une action est en cours ou si la session est
@@ -982,6 +1194,9 @@ class OperatorUI(Node):
             with self._lock:
                 self._frames.clear()
                 self._order = []
+                self._camera_tf_cache.clear()
+                self._displayed_stamp_ns = None
+                self._displayed_stamp_wall = None
             self._perception.reset()
             self.get_logger().info(
                 "scène %s : carte de perception réinitialisée" % scene_id)
@@ -1000,6 +1215,10 @@ class OperatorUI(Node):
         # bare-floor ambiguity is possible, so the depth gate is skipped.
         point_map = request.get("point_map")
         if point_map:
+            if not self.gt_debug:
+                raise SelectionError(
+                    "map-coordinate target selection is disabled "
+                    "(gt_debug=false); use a live camera click")
             point = np.asarray([float(point_map[0]), float(point_map[1]),
                                 float(point_map[2])
                                 if len(point_map) > 2 else 0.05])
@@ -1053,15 +1272,14 @@ class OperatorUI(Node):
         # clicks are rejected with an explicit reason instead of planning an
         # object scan around a phantom point (measured failure 2026-11-27:
         # click on bare floor 0.79 m from the object -> empty crop).
-        depth_value = robust_click_depth(
-            depth, x, y, window=int(self.cfg["selection_window"]))
-        if depth_value is None:
-            raise SelectionError(
-                f"no valid depth around pixel ({int(x)},{int(y)})")
         k = np.asarray(info.k, dtype=np.float64)
         intrinsics = (k[0], k[4], k[2], k[5])
-        point = pixel_to_map(x, y, depth_value, intrinsics, frame["tf"])
-        reject_bare_floor_click(point)
+        grid_cfg = self.cfg.get("perception_grid", {})
+        point, depth_value = click_point_from_depth(
+            depth, x, y, intrinsics, frame["tf"],
+            window=int(self.cfg["selection_window"]),
+            z_min_m=float(grid_cfg.get("depth_min_m", 0.15)),
+            z_max_m=float(grid_cfg.get("depth_max_m", 8.0)))
         radius = float(request.get("radius",
                                    self.cfg["default_radius_m"]))
         if request.get("dry_run"):
@@ -1227,21 +1445,42 @@ class OperatorUI(Node):
     # -- V4.2: top-down console map + pure feasibility validation -----------
     def environment_map(self):
         """Real geometry of the active scene for the orthographic view."""
-        from g1_recon import scene_registry
         from g1_recon.environment_map import (
-            CLEARANCE_M, CAM_HEIGHT_M, CAM_PITCH_RAD, CAM_VFOV_DEG,
+            CAM_HEIGHT_M, CAM_PITCH_RAD, CAM_VFOV_DEG,
             LANE_OVERLAP, camera_ground_footprint, lane_spacing_m,
-            map_bounds, scene_objects,
+            map_bounds,
         )
-        xml, source = scene_registry.current_scene_xml()
-        current_id = scene_registry.id_for_xml(xml)
-        entry = scene_registry.scene_by_id(current_id) if current_id else None
-        objects, target, has_gt = scene_objects(xml)
+        from g1_recon.safety_geometry import (
+            CLEARANCE_M, ROBOT_RADIUS_M, SAFETY_MARGIN_M)
+        if self.gt_debug:
+            from g1_recon import scene_registry
+            from g1_recon.environment_map import scene_objects
+            xml, source = scene_registry.current_scene_xml()
+            current_id = scene_registry.id_for_xml(xml)
+            entry = scene_registry.scene_by_id(current_id) \
+                if current_id else None
+            objects, target, has_gt = scene_objects(xml, gt_debug=True)
+            scene = {
+                "id": current_id,
+                "name": entry["name"] if entry else str(xml),
+                "locked": bool(os.environ.get("G1_SCENE_XML")),
+                "source": source,
+            }
+        else:
+            objects, target, has_gt = [], None, False
+            scene = {
+                "id": None,
+                "name": "RGB-D sensor map",
+                "locked": False,
+                "source": "rgbd",
+            }
         far_plane = self._far_plane()
         d_near, d_far, half_width = camera_ground_footprint(
             CAM_HEIGHT_M, CAM_PITCH_RAD, CAM_VFOV_DEG, far_plane)
         with self._lock:
             robot_pose = self._robot_pose
+            pelvis_xyz = self._pelvis_position_xyz_map
+        from g1_recon.perception import heading_endpoint_xy
         # V4.3: horloge = stamp de la dernière frame affichée (temps de simu,
         # même référence que les stamps de la grille).
         stamp, _frame = self.latest_displayed()
@@ -1249,19 +1488,15 @@ class OperatorUI(Node):
         perception = self._perception.status(now_s) if now_s is not None else {
             "source": "indisponible", "fresh": False, "frames_seen": 0,
             "frames_ingested": 0, "frames_rejected_move": 0,
-            "last_error": None, "map": None}
+            "last_error": None, "diagnostics": None, "map": None}
         return {
-            "scene": {
-                "id": current_id,
-                "name": entry["name"] if entry else str(xml),
-                "locked": bool(os.environ.get("G1_SCENE_XML")),
-                "source": source,
-            },
+            "scene": scene,
             # V4.3: la carte OPÉRATIONNELLE est perception["map"] (capteurs).
             # objects/target ci-dessous = ground truth MuJoCo, reléguée au
             # rôle de RÉFÉRENCE étiquetée (tests/diagnostic) — le frontend ne
             # la dessine que sur demande explicite.
             "perception": perception,
+            "perception_pipeline": self.perception_pipeline_status(),
             "reference": {
                 "label": "référence MuJoCo (tests, jamais la carte "
                          "opérationnelle)",
@@ -1274,6 +1509,13 @@ class OperatorUI(Node):
             "target": target,
             "robot_pose": (None if robot_pose is None else
                            [round(float(v), 4) for v in robot_pose]),
+            "pelvis_position_xyz_map": (
+                None if pelvis_xyz is None else
+                [round(float(v), 4) for v in pelvis_xyz]),
+            "robot_heading_xy": (
+                None if robot_pose is None else
+                [round(float(v), 4) for v in
+                 heading_endpoint_xy(robot_pose)]),
             "far_plane_m": far_plane,
             "camera": {
                 "height_m": CAM_HEIGHT_M,
@@ -1284,6 +1526,8 @@ class OperatorUI(Node):
                               "half_width_m": round(half_width, 4)},
             },
             "clearance_m": round(CLEARANCE_M, 4),
+            "robot_radius_m": round(ROBOT_RADIUS_M, 4),
+            "safety_margin_m": round(SAFETY_MARGIN_M, 4),
             "lane_overlap": LANE_OVERLAP,
             "lane_spacing_m": round(lane_spacing_m(half_width, LANE_OVERLAP), 4),
             "min_zone_m": 1.0,
@@ -1292,18 +1536,20 @@ class OperatorUI(Node):
         }
 
     def _planning_obstacles(self):
-        """V4.3: obstacles du planificateur — capteurs si disponibles.
+        """Obstacle source for plans; ground truth is opt-in diagnostics only.
 
         Contrat identique [(x, y, r_physique)] ; la marge 0,42 m reste
-        appliquée par plan_zone_follow. Sans carte capteur, repli GT
-        EXPLICITEMENT étiqueté (jamais silencieux).
+        appliquée par plan_zone_follow. Without a live sensor map, the
+        normal execution path returns no usable map and fails closed.
         """
         stamp, _frame = self.latest_displayed()
         now_s = (stamp / 1e9) if stamp else 0.0
         if self._perception.ready(now_s):
             return self._perception.obstacles(now_s), "capteurs_rgbd"
-        from g1_recon.zone_follow import obstacle_provider
-        return obstacle_provider(), "ground_truth_fallback"
+        if self.gt_debug:
+            from g1_recon.zone_follow import obstacle_provider
+            return obstacle_provider(gt_debug=True), "ground_truth_fallback"
+        return [], "perception_unavailable"
 
     def _safety_gate(self, plan_result):
         """V4.3: l'inconnu n'est jamais libre — gate sur les allées planifiées.
@@ -1312,7 +1558,16 @@ class OperatorUI(Node):
         observée (dégagement 0,77 m = 0,35 corps + 0,42 m), la sécurité
         n'est pas établie : le lancement est refusé avec un message clair.
         """
-        if plan_result.get("obstacle_source") != "capteurs_rgbd":
+        source = plan_result.get("obstacle_source")
+        if source == "perception_unavailable":
+            return False, {
+                "ok": False,
+                "code": "perception_unavailable",
+                "message": (
+                    "Scan refused: no sufficiently fresh RGB-D occupancy "
+                    "map is available; unknown space is not free."),
+            }
+        if source != "capteurs_rgbd":
             return True, None
         waypoints = [wp[:2] for lane in (plan_result.get("lanes") or [])
                      for wp in lane]
@@ -1392,12 +1647,12 @@ class OperatorUI(Node):
             # prévisualisation montre le parcours réellement exécutable ; un
             # avertissement n'apparaît que si un détour est impossible.
             try:
-                from g1_recon.zone_route import ROBOT_RADIUS_M, SAFETY_MARGIN_M
+                from g1_recon.safety_geometry import CLEARANCE_M
                 from g1_recon.zone_traj_opt import repair_lanes, route_safety
-                # cercles depuis la SURFACE (r + 0,77), convention unifiée
+                # cercles depuis la surface, convention unifiée
                 # V4.7 : même géométrie que les planificateurs et que les
                 # cercles dessinés à l'opérateur (clearance_m).
-                circles = [(x, y, r + ROBOT_RADIUS_M + SAFETY_MARGIN_M)
+                circles = [(x, y, r + CLEARANCE_M)
                            for x, y, r in obstacles]
                 start = request.get("start_pose") or self._robot_pose_snapshot()
                 lanes = result.get("lanes") or []
@@ -1431,7 +1686,8 @@ class OperatorUI(Node):
                     result["code"] = "unsafe_route"
                     result["message"] = (
                         "Route refused: a link between two waypoints "
-                        "cannot be detoured safely (0.77 m clearance). "
+                        f"cannot be detoured safely ({CLEARANCE_M:.2f} m "
+                        "clearance). "
                         "Widen or move the selection.")
                     result["unsafe_transitions"] = len(unsafe) + unrepaired
                     return result
@@ -1463,13 +1719,15 @@ class OperatorUI(Node):
         /zone reprend ce plan (identifié par plan_id), revérifie la scène,
         la pose et la sécurité, puis l'exécute sans recalcul.
         """
-        from g1_recon import scene_registry
         plan_id = "zp_%d" % time.time_ns()
-        xml, _src = scene_registry.current_scene_xml()
+        scene_xml = None
+        if self.gt_debug:
+            from g1_recon import scene_registry
+            scene_xml, _src = scene_registry.current_scene_xml()
         self._zone_plans[plan_id] = {
             "plan_id": plan_id,
             "created": time.time(),
-            "scene_xml": xml,
+            "scene_xml": scene_xml,
             "obstacles": [(float(o[0]), float(o[1]), float(o[2]))
                           for o in obstacles],
             "obstacle_source": obstacle_source,
@@ -1492,20 +1750,21 @@ class OperatorUI(Node):
         élément a changé, le plan est invalidé et la préparation est
         redemandée — un plan obsolète n'est jamais exécuté.
         """
-        from g1_recon.zone_route import ROBOT_RADIUS_M, SAFETY_MARGIN_M
+        from g1_recon.safety_geometry import CLEARANCE_M
         from g1_recon.zone_traj_opt import route_safety
         plan = self._zone_plans.get(plan_id)
         if plan is None:
             raise ZoneSelectionError(
                 "plan de scan inconnu ou expiré : préparez à nouveau le "
                 "scan (bouton « Préparer le scan »)")
-        from g1_recon import scene_registry
-        xml, _src = scene_registry.current_scene_xml()
-        if xml != plan["scene_xml"]:
-            self._zone_plans.pop(plan_id, None)
-            raise ZoneSelectionError(
-                "la scène a changé depuis la préparation du scan : le plan "
-                "est invalidé, préparez à nouveau le scan")
+        if self.gt_debug:
+            from g1_recon import scene_registry
+            xml, _src = scene_registry.current_scene_xml()
+            if xml != plan["scene_xml"]:
+                self._zone_plans.pop(plan_id, None)
+                raise ZoneSelectionError(
+                    "la scène a changé depuis la préparation du scan : le "
+                    "plan est invalidé, préparez à nouveau le scan")
         stored = plan["plan"]
         if not stored.get("ok"):
             self._zone_plans.pop(plan_id, None)
@@ -1526,7 +1785,7 @@ class OperatorUI(Node):
         # sécurité : la route COMPLÈTE du plan est revérifiée avec les
         # obstacles actuels (carte capteur fraîche), jamais contournée
         obstacles, obstacle_source = self._planning_obstacles()
-        circles = [(x, y, r + ROBOT_RADIUS_M + SAFETY_MARGIN_M)
+        circles = [(x, y, r + CLEARANCE_M)
                    for x, y, r in obstacles]
         lanes = [[tuple(wp) for wp in lane] for lane in stored["lanes"]]
         if stored.get("reposition"):
@@ -1650,19 +1909,27 @@ class OperatorUI(Node):
         EXISTING planner accepts it (marge 0,42 m) — or honestly reported
         as infeasible. Nothing moves.
         """
-        from g1_recon.environment_map import (
-            footprint_radius, propose_zone_around, scene_objects,
-        )
-        from g1_recon import scene_registry
-        xml, _source = scene_registry.current_scene_xml()
-        objects, target, has_gt = scene_objects(xml)
         name = request.get("object_name")
+        if name and not self.gt_debug:
+            raise SelectionError(
+                "named scene objects are disabled (gt_debug=false); select "
+                "the object from the live camera instead")
+        from g1_recon.environment_map import (
+            footprint_radius, propose_zone_around,
+        )
+        objects, target, has_gt = [], None, False
+        if self.gt_debug:
+            from g1_recon import scene_registry
+            from g1_recon.environment_map import scene_objects
+            xml, _source = scene_registry.current_scene_xml()
+            objects, target, has_gt = scene_objects(xml, gt_debug=True)
         obj = None
         if name:
             obj = next((o for o in objects if o["name"] == name), None)
             if obj is None:
                 raise SelectionError(f"unknown object: {name}")
         xy = request.get("point_map")
+        is_camera_click = xy is not None
         if obj is not None:
             x, y = obj["center_xy_m"]
         elif xy:
@@ -1677,9 +1944,16 @@ class OperatorUI(Node):
         radius = footprint_radius(obj) if obj else 0.2
         # V4.3: mêmes obstacles que la validation (capteurs sinon GT).
         obstacles, obstacle_source = self._planning_obstacles()
+        if obstacle_source == "perception_unavailable":
+            raise SelectionError(
+                "zone proposal refused: live RGB-D occupancy map is "
+                "unavailable; unknown space is not free")
         proposal = propose_zone_around(
             x, y, obj=obj, obstacles=obstacles,
-            far_plane_m=self._far_plane())
+            far_plane_m=self._far_plane(),
+            default_side_m=(
+                self.cfg.get("default_zone_side_m", 1.5)
+                if is_camera_click else None))
         proposal["obstacle_source"] = obstacle_source
         proposal["object"] = (None if obj is None else
                               {"name": obj["name"], "role": obj["role"],
@@ -1844,12 +2118,12 @@ class OperatorUI(Node):
             # waypoints consécutifs est vérifié contre les cercles de
             # dégagement (0,77 m) des obstacles utilisés par le plan. Le
             # gate capteurs (inconnu) reste en place au-dessus.
-            from g1_recon.zone_route import ROBOT_RADIUS_M, SAFETY_MARGIN_M
+            from g1_recon.safety_geometry import CLEARANCE_M
             from g1_recon.zone_traj_opt import repair_lanes, route_safety
-            # cercles depuis la SURFACE (r + 0,77), convention unifiée
+            # cercles depuis la surface, convention unifiée
             # V4.7 : même géométrie que les planificateurs et que les
             # cercles dessinés à l'opérateur (clearance_m).
-            circles = [(x, y, r + ROBOT_RADIUS_M + SAFETY_MARGIN_M)
+            circles = [(x, y, r + CLEARANCE_M)
                        for x, y, r in obstacles]
             # C2 : toute liaison droite traversant un cercle de dégagement
             # reçoit un détour vérifié (arc hors clearance) ; le lancement
@@ -1875,7 +2149,8 @@ class OperatorUI(Node):
             if unsafe_idx or tail_unsafe:
                 raise ZoneSelectionError(
                     "Route refused: a link between two waypoints "
-                    "cannot be detoured safely (0.77 m clearance). "
+                    f"cannot be detoured safely ({CLEARANCE_M:.2f} m "
+                    "clearance). "
                     "Widen or move the selection.")
             response["detour_points"] = detours
             if obstacle_source == "capteurs_rgbd":
@@ -1958,11 +2233,11 @@ class OperatorUI(Node):
         détours insérés sur chaque transition (allées, anneau POI, retour).
         Retourne (ok, lanes, ring, return_wps) ; ok=False si une transition
         ne peut pas être détournée en sécurité — alors AUCUN mouvement."""
-        from g1_recon.zone_route import ROBOT_RADIUS_M, SAFETY_MARGIN_M
+        from g1_recon.safety_geometry import CLEARANCE_M
         from g1_recon.zone_traj_opt import repair_route, route_safety
         obstacles, _source = self._planning_obstacles()
-        # cercles depuis la SURFACE (r + 0,77), convention unifiée V4.7
-        circles = [(x, y, r + ROBOT_RADIUS_M + SAFETY_MARGIN_M)
+        # cercles depuis la surface, convention unifiée V4.7
+        circles = [(x, y, r + CLEARANCE_M)
                    for x, y, r in obstacles]
         prev = (float(start_pose[0]), float(start_pose[1]),
                 float(start_pose[2]) if len(start_pose) > 2 else 0.0)
@@ -2050,10 +2325,12 @@ class OperatorUI(Node):
                 ok_routes, lanes_exec, ring_exec, return_exec = \
                     self._build_execution_routes(start, poi_xy)
             if not ok_routes:
+                from g1_recon.safety_geometry import CLEARANCE_M
                 self._set_zone_state(
                     "échec",
                     "route refused: a transition cannot be detoured "
-                    "safely (0.77 m clearance); no motion was commanded")
+                    f"safely ({CLEARANCE_M:.2f} m clearance); "
+                    "no motion was commanded")
                 return
             lane_count = max(1, len(lanes_exec))
             self._set_zone_state("marche", f"allée 1/{lane_count}")
@@ -2128,7 +2405,7 @@ class OperatorUI(Node):
         import sys
 
         self._set_zone_state("reconstruction", "stopping backend…")
-        subprocess.run(["pkill", "-f", "g1_recon/pipeline_backend"],
+        subprocess.run(["pkill", "-f", "g1_recon[/.]pipeline_backend"],
                        check=False)
         time.sleep(2.0)
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -2197,9 +2474,7 @@ class OperatorUI(Node):
         # unable to move or rescan (observed 2026-11-28 after a failed
         # reconstruction on a stopped zone run).
         subprocess.Popen(
-            [sys.executable,
-             f"{G1_SCANNER_ROOT}/ros_ws/install/g1_recon/lib/g1_recon/"
-             "pipeline_backend"],
+            [sys.executable, "-m", "g1_recon.pipeline_backend"],
             cwd=G1_SCANNER_ROOT,
             env={**_os.environ, "MUJOCO_GL": "egl"},
             stdout=open(f"{G1_SCANNER_ROOT}/data/logs/ui_backend_relaunch_"
@@ -2217,15 +2492,24 @@ class OperatorUI(Node):
         with self._lock:
             zone_active = self._zone_active
         if zone_active:
-            return {"error": "a zone route is in progress (state: "
-                    f"{self.zone_state()['state']}); take manual control "
-                    "with the keyboard keys to interrupt it"}
+            message = ("a zone route is in progress (state: "
+                       f"{self.zone_state()['state']}); take manual control "
+                       "with the keyboard keys to interrupt it")
+            return self._refuse_object_scan(message)
         with self._lock:
             selected = dict(self._selected or {})
         if not selected:
-            return {"error": "no clicked point: POST /click first"}
+            return self._refuse_object_scan(
+                "no clicked point: POST /click first")
+        stamp, _frame = self.latest_displayed()
+        now_s = (stamp / 1e9) if stamp else 0.0
+        if not self._perception.ready(now_s):
+            return self._refuse_object_scan(
+                "Object scan refused: live RGB-D occupancy map is not "
+                "sufficiently fresh/observed; unknown space is not free.")
         if not self.action_client.wait_for_server(timeout_sec=10.0):
-            return {"error": "action server /scan_object unavailable"}
+            return self._refuse_object_scan(
+                "action server /scan_object unavailable")
         goal = ScanObject.Goal()
         goal.object_pose.header.frame_id = "operator_click"
         pose = selected["point"]
@@ -2239,45 +2523,102 @@ class OperatorUI(Node):
         # récent n'est jamais annulé par un ré-armement).
         if time.monotonic() - self._stop_requested_wall > 2.0:
             self.estop_pub.publish(Bool(data=False))
+        self._scan_result = None
         self.set_action_state("scanning")
-        future = self.action_client.send_goal_async(goal)
+        self.set_scan_outcome(
+            "en cours", None, "Waiting for the scan result.")
+        try:
+            future = self.action_client.send_goal_async(goal)
+        except Exception as error:
+            self.set_action_state("aborted")
+            return self._refuse_object_scan(
+                f"{type(error).__name__}: {error}")
 
         def _on_response(response):
-            handle = response.result()
+            try:
+                handle = response.result()
+            except Exception as error:
+                self.set_action_state("aborted")
+                self._refuse_object_scan(
+                    f"{type(error).__name__}: {error}")
+                return
             if not handle.accepted:
                 self.set_action_state("refused")
-                self._scan_result = {
+                message = "goal refused by scan_manager"
+                scan_result = {
                     "accepted": False,
-                    "message": "goal refused by scan_manager",
+                    "success": False,
+                    "state": "abandonné",
+                    "message": message,
                 }
+                self.set_scan_outcome("abandonné", False, message)
+                self._scan_result = scan_result
                 return
             with self._lock:
                 self._active_goal = handle
-            result_future = handle.get_result_async()
-            self._result_future = result_future
-            result_future.add_done_callback(self._on_result)
+            try:
+                result_future = handle.get_result_async()
+                self._result_future = result_future
+                result_future.add_done_callback(self._on_result)
+            except Exception as error:
+                self.set_action_state("aborted")
+                self._refuse_object_scan(
+                    f"{type(error).__name__}: {error}")
 
-        self._scan_result = None
         future.add_done_callback(_on_response)
         deadline = time.monotonic() + float(self.cfg["scan_timeout_s"])
         while self._scan_result is None:
             if time.monotonic() > deadline:
-                return {"error": "scan timeout on action result"}
+                message = ("HTTP wait timed out; the ROS scan outcome is "
+                           "still pending.")
+                self.set_scan_outcome("en cours", None, message)
+                return {
+                    "error": message,
+                    "success": None,
+                    "state": "en cours",
+                    "message": message,
+                }
             time.sleep(0.2)
         return self._scan_result
+
+    def _refuse_object_scan(self, message):
+        result = {
+            "accepted": False,
+            "success": False,
+            "state": "abandonné",
+            "message": str(message),
+            "error": str(message),
+        }
+        self.set_scan_outcome("abandonné", False, result["message"])
+        self._scan_result = result
+        return result
 
     def _on_result(self, future):
         try:
             response = future.result()
             result = response.result
-            self._scan_result = {
+            success = bool(result.success)
+            message = str(result.message or "")
+            scan_result = {
                 "accepted": True,
-                "success": bool(result.success),
+                "success": success,
+                "state": "réussi" if success else "abandonné",
                 "bag_path": result.bag_path,
-                "message": result.message,
+                "message": message,
             }
+            self.set_scan_outcome(
+                scan_result["state"], success, message)
+            self._scan_result = scan_result
         except Exception as error:
-            self._scan_result = {"error": f"{type(error).__name__}: {error}"}
+            message = f"{type(error).__name__}: {error}"
+            scan_result = {
+                "accepted": True,
+                "success": False,
+                "state": "abandonné",
+                "message": message,
+            }
+            self.set_scan_outcome("abandonné", False, message)
+            self._scan_result = scan_result
         finally:
             with self._lock:
                 self._active_goal = None
@@ -2373,6 +2714,21 @@ class OperatorUI(Node):
     def set_action_state(self, state):
         with self._lock:
             self._action_state = state
+
+    def set_scan_outcome(self, state, success, message):
+        if state not in ("en cours", "réussi", "abandonné"):
+            raise ValueError(f"invalid object scan outcome: {state!r}")
+        with self._lock:
+            self._last_scan_result = {
+                "state": state,
+                "success": None if success is None else bool(success),
+                "message": str(message or ""),
+            }
+
+    def last_scan_result(self):
+        with self._lock:
+            return (None if self._last_scan_result is None else
+                    dict(self._last_scan_result))
 
     def action_state(self):
         with self._lock:

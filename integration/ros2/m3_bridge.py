@@ -21,9 +21,8 @@
 #   - horodatage = temps de simulation MuJoCo (aucun mélange avec l'horloge
 #     système) ; les consommateurs doivent activer use_sim_time.
 #
-# Calibration D435i : PROVISOIRE (montage URDF unitree_ros rev_1_0),
-# extrinsèque RGB-depth supposée identité — approximations documentées dans
-# integration/config/integrated_session.yaml et docs/M3_VALIDATION.md.
+# Le rig D435i reste provisoire pour les scènes qui l'embarquent. RICO 43 DoF
+# réutilise head_camera en RGB-D et les résolutions du contrat scanner.
 from __future__ import annotations
 
 import math
@@ -53,7 +52,10 @@ def _load_config() -> dict:
     if CONFIG_PATH.exists():
         with open(CONFIG_PATH) as f:
             full = yaml.safe_load(f) or {}
-        return full.get("m3_bridge", {}) or {}
+        config = dict(full.get("m3_bridge", {}) or {})
+        config["scanner_camera_resolution"] = (
+            full.get("camera", {}).get("resolution", {}) or {})
+        return config
     return {}
 
 
@@ -228,11 +230,29 @@ class M3RosBridge:
         cam_cfg = self._cfg.get("camera", {})
         self._cam_fps = float(cam_cfg.get("fps", 15.0))
         self._depth_max = float(cam_cfg.get("depth_max_m", 10.0))
-        self._cam_color_id = self._require_camera(model, "d435_color")
-        self._cam_depth_id = self._require_camera(model, "d435_depth")
-        # résolutions : le modèle MJCF est la source de vérité
-        self._rgb_wh = tuple(int(v) for v in model.cam_resolution[self._cam_color_id])
-        self._depth_wh = tuple(int(v) for v in model.cam_resolution[self._cam_depth_id])
+        color_camera = self._find_camera(
+            model, ("d435_color", "head_camera"))
+        if color_camera is None:
+            raise RuntimeError(
+                "caméra couleur absente (attendu d435_color ou head_camera)")
+        self._cam_color_id, self._cam_color_name = color_camera
+        depth_camera = self._find_camera(model, ("d435_depth",))
+        if depth_camera is None:
+            self._cam_depth_id = self._cam_color_id
+            self._cam_depth_name = self._cam_color_name
+        else:
+            self._cam_depth_id, self._cam_depth_name = depth_camera
+        # Le rig D435 porte ses résolutions dans le MJCF. Les scènes RICO
+        # n'en portent pas : elles reprennent alors les résolutions du
+        # contrat scanner dans integrated_session.yaml.
+        scanner_resolution = self._cfg.get("scanner_camera_resolution", {})
+        prefer_config = self._cam_color_name == "head_camera"
+        self._rgb_wh = self._camera_resolution(
+            model, self._cam_color_id, scanner_resolution.get("rgb"),
+            prefer_config=prefer_config)
+        self._depth_wh = self._camera_resolution(
+            model, self._cam_depth_id, scanner_resolution.get("depth"),
+            prefer_config=(self._cam_depth_name == "head_camera"))
         lidar_cfg = self._cfg.get("lidar", {})
         self._lidar_enabled = bool(lidar_cfg.get("enabled", False))
         self._lidar_rays = int(lidar_cfg.get("n_rays", 360))
@@ -241,7 +261,11 @@ class M3RosBridge:
         # --- repères / capteurs du modèle
         self._body_pelvis = self._require_body(model, "pelvis")
         self._body_torso = self._require_body(model, "torso_link")
-        self._body_d435 = self._require_body(model, "d435_mount")  # -> d435_link
+        self._body_d435 = mujoco.mj_name2id(
+            model, mujoco.mjtObj.mjOBJ_BODY, "d435_mount")
+        if self._body_d435 < 0:
+            # Compatibilité de frame historique : alias du corps portant la caméra.
+            self._body_d435 = int(model.cam_bodyid[self._cam_color_id])
         self._imu_site_id = self._require_site(model, "imu")
         self._imu_sid = self._require_sensor(model, "imu_quat")
         self._gyro_sid = self._require_sensor(model, "imu_gyro")
@@ -288,6 +312,8 @@ class M3RosBridge:
         self._ray_group = np.zeros(mujoco.mjNGROUP, dtype=np.uint8)
         self._ray_group[0] = 1   # collisions robot + géométrie par défaut
         self._ray_group[2] = 1   # sol et obstacles de la scène RPL (group 2)
+        self._depth_ray_group = self._depth_ray_group_for_camera(
+            self._cam_depth_name, self._ray_group)
         self._multiray_with_normal = None  # signature détectée au 1er appel
 
         # --- rclpy
@@ -361,17 +387,47 @@ class M3RosBridge:
         print(
             f"[M3] pont ROS 2 actif : état {self._state_rate:.0f} Hz, "
             f"caméra cible {self._cam_fps:.0f} Hz (1/{self._capture_every} pas), "
+            f"caméras {self._cam_color_name}/{self._cam_depth_name}, "
             f"RGB {self._rgb_wh[0]}x{self._rgb_wh[1]}, "
             f"depth {self._depth_wh[0]}x{self._depth_wh[1]}, "
             f"lidar={'ON' if self._lidar_enabled else 'OFF'}", flush=True)
 
     # ------------------------------------------------------------- helpers
     @staticmethod
-    def _require_camera(model, name: str) -> int:
-        cid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, name)
-        if cid < 0:
-            raise RuntimeError(f"caméra '{name}' absente du modèle M3")
-        return cid
+    def _find_camera(model, names: tuple[str, ...]) -> tuple[int, str] | None:
+        for name in names:
+            cid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, name)
+            if cid >= 0:
+                return cid, name
+        return None
+
+    @staticmethod
+    def _camera_resolution(
+        model, cam_id: int, configured, *, prefer_config: bool = False,
+    ) -> tuple[int, int]:
+        native = tuple(int(v) for v in model.cam_resolution[cam_id])
+        if not prefer_config and len(native) == 2 and all(v > 0 for v in native):
+            return native
+        if configured is not None:
+            fallback = tuple(int(v) for v in configured)
+            if len(fallback) == 2 and all(v > 0 for v in fallback):
+                return fallback
+        if len(native) == 2 and all(v > 0 for v in native):
+            return native
+        raise RuntimeError(
+            f"résolution caméra invalide pour "
+            f"{mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_CAMERA, cam_id)}")
+
+    @staticmethod
+    def _depth_ray_group_for_camera(
+        camera_name: str, ray_group: np.ndarray,
+    ) -> np.ndarray:
+        group = ray_group.copy()
+        if camera_name == "head_camera":
+            # RICO: robot en groupes 0/1, scène visible/collision en groupes 2/3.
+            group[0] = 0
+            group[3] = 1
+        return group
 
     @staticmethod
     def _require_body(model, name: str) -> int:
@@ -586,7 +642,7 @@ class M3RosBridge:
         kwargs = dict(
             m=self._model, d=data,
             pnt=data.cam_xpos[self._cam_depth_id],
-            vec=vec, geomgroup=self._ray_group, flg_static=1,
+            vec=vec, geomgroup=self._depth_ray_group, flg_static=1,
             bodyexclude=-1, geomid=self._ray_geomid, dist=self._ray_dist,
             nray=self._depth_dirs.shape[0], cutoff=mujoco.mjMAXVAL,
         )
@@ -607,8 +663,10 @@ class M3RosBridge:
         return depth.astype(np.float32)
 
     # --------------------------------------- alignement depth -> couleur (M5b)
-    def _intrinsics(self, cam_id: int) -> tuple[float, float, float, float]:
-        w, h = (int(v) for v in self._model.cam_resolution[cam_id])
+    def _intrinsics(
+        self, cam_id: int, resolution: tuple[int, int],
+    ) -> tuple[float, float, float, float]:
+        w, h = resolution
         f = (h / 2.0) / math.tan(math.radians(
             float(self._model.cam_fovy[cam_id])) / 2.0)
         return f, f, w / 2.0, h / 2.0
@@ -619,8 +677,10 @@ class M3RosBridge:
         Équivalent align_depth_to_color du driver RealSense. Le splat garde la
         profondeur minimale (z-buffer). Retour : 1280x720 float32 (0 = invalide).
         """
-        fx_d, fy_d, cx_d, cy_d = self._intrinsics(self._cam_depth_id)
-        fx_c, fy_c, cx_c, cy_c = self._intrinsics(self._cam_color_id)
+        fx_d, fy_d, cx_d, cy_d = self._intrinsics(
+            self._cam_depth_id, self._depth_wh)
+        fx_c, fy_c, cx_c, cy_c = self._intrinsics(
+            self._cam_color_id, self._rgb_wh)
         w_c, h_c = self._rgb_wh
         # T_color<-depth : pose du repère optique depth dans le repère optique
         # couleur (deux repères optiques ROS, quaternions wxyz)

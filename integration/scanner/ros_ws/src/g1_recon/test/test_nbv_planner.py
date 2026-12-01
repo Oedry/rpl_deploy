@@ -13,6 +13,7 @@ from g1_recon.nbv_planner import (
     select_next_view,
     segment_blocked,
 )
+from g1_recon.safety_geometry import CLEARANCE_M
 
 
 def test_generate_candidates_respects_clearance():
@@ -22,7 +23,7 @@ def test_generate_candidates_respects_clearance():
     assert cands
     for c in cands:
         for ox, oy, _ in obstacles:
-            assert math.hypot(c.x - ox, c.y - oy) >= 0.77 - 1e-6
+            assert math.hypot(c.x - ox, c.y - oy) >= CLEARANCE_M - 1e-6
 
 
 def test_segment_blocked_detects_crossing():

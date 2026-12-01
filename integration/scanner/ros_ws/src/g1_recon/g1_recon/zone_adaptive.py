@@ -43,14 +43,15 @@ import math
 
 from g1_recon.zone_route import (
     LANE_OVERLAP,
-    ROBOT_RADIUS_M,
-    SAFETY_MARGIN_M,
     camera_ground_footprint,
     lane_spacing_m,
     ring_waypoints,
 )
-from g1_recon.zone_traj_opt import (
+from g1_recon.safety_geometry import (
     CLEARANCE_M,
+    ROBOT_RADIUS_M,
+)
+from g1_recon.zone_traj_opt import (
     NAV_STEP_M,
     TRANSITION_SAMPLE_M,
     _assemble_chain,
@@ -73,8 +74,8 @@ ISOLATED_VIEW_CREDIT = 0.5  # une vue isolée compte pour une demi-cellule
 
 
 def clearance_circles(obstacles):
-    """[(x, y, r)] obstacles -> cercles de dégagement (r + 0,77)."""
-    return [(float(x), float(y), float(r) + ROBOT_RADIUS_M + SAFETY_MARGIN_M)
+    """[(x, y, r)] obstacles -> cercles de dégagement."""
+    return [(float(x), float(y), float(r) + CLEARANCE_M)
             for x, y, r in obstacles]
 
 
@@ -555,7 +556,8 @@ def plan_zone_adaptive(polygon_xy, cam_height_m, pitch_down_rad, vfov_deg,
                     "message": (
                         "The robot is in (or nearly in) contact with an "
                         f"obstacle ({hc[0]:.2f}; {hc[1]:.2f} — only "
-                        f"{dist - obst_radius:.2f} m left < 0.35 m). Move "
+                        f"{dist - obst_radius:.2f} m left < "
+                        f"{ROBOT_RADIUS_M:.2f} m). Move "
                         "it back with the keyboard keys: no automatic "
                         "motion will be started from this pose."),
                     "start_pose": [round(start_xy[0], 4),
@@ -725,7 +727,8 @@ def plan_zone_adaptive(polygon_xy, cam_height_m, pitch_down_rad, vfov_deg,
             "message": (
                 "No safe usable route in this selection"
                 + (", not even partial" if partial else "") +
-                ": obstacle clearance circles (obstacle radius + 0.77 m) "
+                f": obstacle clearance circles (obstacle radius + "
+                f"{CLEARANCE_M:.2f} m) "
                 "occupy the whole drivable space. Draw the zone in a free "
                 "part of the map."),
             "obstacles": _obstacles_json(obstacles),
@@ -757,7 +760,8 @@ def plan_zone_adaptive(polygon_xy, cam_height_m, pitch_down_rad, vfov_deg,
                 "The drivable part of this selection is too small "
                 f"({round(100 * kept_ratio)}%, "
                 f"{best['area_m2']:.2f} m2) for a useful scan: obstacle "
-                "clearance circles (obstacle radius + 0.77 m) occupy the "
+                f"clearance circles (obstacle radius + "
+                f"{CLEARANCE_M:.2f} m) occupy the "
                 "rest. Draw a larger zone in a free part of the map."),
             "obstacles": _obstacles_json(obstacles),
             "responsible_obstacles": _responsible_obstacles(candidates,

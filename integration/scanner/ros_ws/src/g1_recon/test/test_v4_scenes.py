@@ -91,7 +91,7 @@ def test_v4_target_rests_on_pedestal(name):
 def test_v4_obstacles_clear_of_target_keepout(name):
     """No obstacle may overlap the target bounding circle: the objects are
     physically separate (the robot must never touch or displace anything).
-    The 0.42 m clearance itself (CLEARANCE_M = 0.35 robot + 0.42) applies
+    The shared robot-radius + safety-margin clearance applies
     to the robot base and is enforced by avoid_point/_sector_route, tested
     in test_v3_scenes.py."""
     _, gt_path = build_v4_scene(name)
@@ -118,11 +118,11 @@ def test_nav_obstacles_from_v4_gt_excludes_target_stack(monkeypatch):
 
     _, gt_path = build_v4_scene("f4_obstacles_multiples")
     monkeypatch.setenv("G1_SCENE_XML", str(gt_path.parent / "scene.xml"))
-    gt = scene_ground_truth()
+    gt = scene_ground_truth(gt_debug=True)
     assert gt is not None
     assert gt["scene"]["name"] == "f4_obstacles_multiples"
 
-    nav = nav_obstacles((0.0, 0.0), 0.12)
+    nav = nav_obstacles((0.0, 0.0), 0.12, gt_debug=True)
     names = set()
     for obj_name, obj in gt["objects"].items():
         if obj["role"] in ("target", "support"):
@@ -134,7 +134,7 @@ def test_nav_obstacles_from_v4_gt_excludes_target_stack(monkeypatch):
     # f2: only target + support -> no navigation obstacle at all
     _, gt2 = build_v4_scene("f2_socle")
     monkeypatch.setenv("G1_SCENE_XML", str(gt2.parent / "scene.xml"))
-    assert nav_obstacles((0.0, 0.0), 0.12) == []
+    assert nav_obstacles((0.0, 0.0), 0.12, gt_debug=True) == []
 
 
 def test_f9_library_target_carries_metadata():

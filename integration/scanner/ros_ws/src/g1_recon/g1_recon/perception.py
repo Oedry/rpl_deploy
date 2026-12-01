@@ -33,6 +33,48 @@ except ImportError:  # scipy est présent dans le conteneur ; garde-fou honnête
 GRID_EXTENT_M = 16.0
 GRID_RES_M = 0.05
 GRID_ORIGIN_XY = (-8.0, -8.0)
+DEPTH_MIN_M = 0.15
+DEPTH_MAX_M = 8.0
+DEPTH_PERCENTILES = (1, 5, 25, 50, 75, 95, 99)
+DEPTH_PERCENTILE_MAX_SAMPLES = 65536
+
+
+def click_point_from_depth(depth, x, y, intrinsics, map_to_camera,
+                           window=7, z_min_m=DEPTH_MIN_M,
+                           z_max_m=DEPTH_MAX_M):
+    """Resolve a clicked pixel to map XYZ, rejecting invalid depth first."""
+    from g1_recon.operator_selection import (
+        SelectionError,
+        pixel_to_map,
+        reject_bare_floor_click,
+        robust_click_depth,
+    )
+
+    depth_value = robust_click_depth(depth, x, y, window=window)
+    if depth_value is None:
+        raise SelectionError(
+            f"no valid depth around pixel ({int(x)},{int(y)})")
+    if not float(z_min_m) <= depth_value <= float(z_max_m):
+        raise SelectionError(
+            f"depth {depth_value:.3f} m outside valid range "
+            f"[{float(z_min_m):.3f}, {float(z_max_m):.3f}] m")
+    point = pixel_to_map(x, y, depth_value, intrinsics, map_to_camera)
+    reject_bare_floor_click(point)
+    return point, depth_value
+
+
+def clicked_zone_polygon(point_xy, side_m):
+    """Return a square map-frame polygon centered on a measured click."""
+    point = np.asarray(point_xy, dtype=np.float64).reshape(-1)
+    side = float(side_m)
+    if point.size < 2 or not np.isfinite(point[:2]).all():
+        raise ValueError("click point must contain finite map-frame x and y")
+    if not math.isfinite(side) or side <= 0.0:
+        raise ValueError("clicked zone side must be finite and positive")
+    x, y = float(point[0]), float(point[1])
+    half = side / 2.0
+    return [[x - half, y - half], [x + half, y - half],
+            [x + half, y + half], [x - half, y + half]]
 
 # Bandes de hauteur pour la navigation du G1 (marcheur, ~1,3 m de haut) :
 # un point sous z_floor marque la cellule LIBRE (rayon au ras du sol) ;
@@ -68,11 +110,102 @@ FREE_COLOR = (250, 251, 252)
 # Reprojection RGB-D -> nuage 3D dans map
 
 
-def reproject_depth(depth, intrinsics, map_to_camera, stride=4,
-                    z_min=0.15, z_max=8.0, color=None):
-    """Pixels de profondeur valides -> points Nx3 dans map (+ couleurs).
+def _xyz_bounds(points):
+    points = np.asarray(points, dtype=np.float64)
+    if points.ndim != 2 or points.shape[0] == 0 or points.shape[1] < 3:
+        return None, None
+    finite = np.isfinite(points[:, :3]).all(axis=1)
+    if not finite.any():
+        return None, None
+    values = points[finite, :3]
+    return ([round(float(v), 6) for v in values.min(axis=0)],
+            [round(float(v), 6) for v in values.max(axis=0)])
 
-    `depth` HxW float32 (mètres, 32FC1) ; `intrinsics` (fx, fy, cx, cy) ;
+
+def decode_depth_image(data, height, width, step, encoding, is_bigendian):
+    """Decode a ROS 32FC1 Image without unit conversion or row-padding loss."""
+    if encoding != "32FC1":
+        raise ValueError(f"unsupported depth image encoding: {encoding!r}")
+    height, width, step = int(height), int(width), int(step)
+    if height < 1 or width < 1:
+        raise ValueError("depth image dimensions must be positive")
+    row_bytes = width * 4
+    if step < row_bytes:
+        raise ValueError(
+            f"depth image step {step} is smaller than row size {row_bytes}")
+    view = memoryview(data)
+    expected_bytes = height * step
+    if len(view) != expected_bytes:
+        raise ValueError(
+            f"depth image has {len(view)} bytes; expected {expected_bytes}")
+    dtype = np.dtype(">f4" if is_bigendian else "<f4")
+    image = np.ndarray(
+        (height, width), dtype=dtype, buffer=view, strides=(step, 4))
+    return image.astype(np.float32, copy=True)
+
+
+def depth_value_statistics(depth, max_samples=DEPTH_PERCENTILE_MAX_SAMPLES):
+    """Full-image counts/range and deterministic sampled finite percentiles."""
+    max_samples = int(max_samples)
+    if max_samples < 1:
+        raise ValueError("max_samples must be positive")
+    values = np.asarray(depth, dtype=np.float32).reshape(-1)
+    finite_mask = np.isfinite(values)
+    finite_values = values[finite_mask]
+    positive_values = finite_values[finite_values > 0.0]
+    stride = max(1, int(math.ceil(values.size / max_samples)))
+    sampled = values[::stride]
+    finite_sample = sampled[np.isfinite(sampled)]
+    positive_sample = finite_sample[finite_sample > 0.0]
+
+    def summarize(population, sample):
+        if population.size == 0:
+            return {
+               "count": 0, "min": None, "max": None,
+               "percentiles": None, "sample_count": 0, "sample_stride": None,
+            }
+        if sample.size == 0:
+            return {
+               "count": int(population.size),
+               "min": round(float(population.min()), 6),
+               "max": round(float(population.max()), 6),
+               "percentiles": None, "sample_count": 0,
+               "sample_stride": stride,
+            }
+        percentile_values = np.percentile(sample, DEPTH_PERCENTILES)
+        return {
+            "count": int(population.size),
+            "min": round(float(population.min()), 6),
+            "max": round(float(population.max()), 6),
+            "percentiles": {
+               f"p{percentile:02d}": round(float(value), 6)
+               for percentile, value in zip(
+                   DEPTH_PERCENTILES, percentile_values)
+            },
+            "sample_count": int(sample.size),
+            "sample_stride": stride,
+        }
+
+    return {
+        "pixel_count": int(values.size),
+        "zero_count": int((values == 0.0).sum()),
+        "nan_count": int(np.isnan(values).sum()),
+        "inf_count": int(np.isinf(values).sum()),
+        "positive_finite_count": int(positive_values.size),
+        "negative_finite_count": int((finite_values < 0.0).sum()),
+        "finite": summarize(finite_values, finite_sample),
+        "positive_finite": summarize(positive_values, positive_sample),
+    }
+
+
+def reproject_depth(depth, intrinsics, map_to_camera, stride=4,
+                   z_min=DEPTH_MIN_M, z_max=DEPTH_MAX_M, color=None,
+                   diagnostics=None):
+    """Axial-Z depth pixels -> points Nx3 in map (+ optional colors).
+
+    `depth` is HxW float32 metres (32FC1); `intrinsics` is
+    (fx, fy, cx, cy). The validity bounds apply to optical-axis Z in metres,
+    not Euclidean ray length.
     `map_to_camera` 4x4 (caméra optique -> map), même convention que la
     reconstruction TSDF (operator_selection.pixel_to_map). Sous-échantillonne
     d'un pas `stride` (économie : 640x480 -> 160x120 points max). Le sol de
@@ -80,6 +213,10 @@ def reproject_depth(depth, intrinsics, map_to_camera, stride=4,
     """
     depth = np.asarray(depth, dtype=np.float64)
     h, w = depth.shape
+    in_range = np.isfinite(depth) & (depth >= z_min) & (depth <= z_max)
+    finite_positive = np.isfinite(depth) & (depth > 0.0)
+    positive_below_min = finite_positive & (depth < z_min)
+    finite_above_max = np.isfinite(depth) & (depth > z_max)
     vs = np.arange(0, h, stride)
     us = np.arange(0, w, stride)
     sub = depth[np.ix_(vs, us)]
@@ -95,11 +232,60 @@ def reproject_depth(depth, intrinsics, map_to_camera, stride=4,
     rot = np.asarray(map_to_camera, dtype=np.float64)[:3, :3]
     tvec = np.asarray(map_to_camera, dtype=np.float64)[:3, 3]
     pts_map = pts_cam @ rot.T + tvec
+    if diagnostics is not None:
+        map_finite = np.isfinite(pts_map).all(axis=1)
+        map_min, map_max = _xyz_bounds(pts_map)
+        depth_values = depth[in_range]
+        diagnostics.update({
+            "depth_filter_z_min_m": float(z_min),
+            "depth_filter_z_max_m": float(z_max),
+            "depth_measurement": "axial_z_m",
+            "depth_raw_stats": depth_value_statistics(depth),
+            "depth_shape_hw": [int(h), int(w)],
+            "depth_pixels_total": int(depth.size),
+            "depth_pixels_finite_positive": int(finite_positive.sum()),
+            "depth_pixels_zero": int((depth == 0.0).sum()),
+            "depth_pixels_nonfinite": int((~np.isfinite(depth)).sum()),
+            "depth_pixels_positive_below_min": int(
+                positive_below_min.sum()),
+            "depth_pixels_in_range": int(in_range.sum()),
+            "depth_pixels_above_max": int(finite_above_max.sum()),
+            "depth_range_valid_min_max_m": (
+                [round(float(depth_values.min()), 6),
+                 round(float(depth_values.max()), 6)]
+                if depth_values.size else None),
+            "depth_sampled_pixels": int(valid.size),
+            "depth_sampled_valid_pixels": int(valid.sum()),
+            "depth_sampled_positive_below_min": int(
+                (np.isfinite(sub) & (sub > 0.0) & (sub < z_min)).sum()),
+            "depth_sampled_above_max": int(
+                (np.isfinite(sub) & (sub > z_max)).sum()),
+            "points_camera": int(len(pts_cam)),
+            "points_after_tf": int(map_finite.sum()),
+            "points_tf_nonfinite": int(len(pts_map) - map_finite.sum()),
+            "points_map_xyz_min": map_min,
+            "points_map_xyz_max": map_max,
+        })
     colors = None
     if color is not None:
         rgb = np.asarray(color, dtype=np.uint8)
         colors = rgb[np.ix_(vs, us)][valid]
     return pts_map, colors
+
+
+def heading_endpoint_xy(robot_pose, length_m=1.0):
+    """Map-frame endpoint in the robot's forward direction, or None."""
+    if robot_pose is None:
+        return None
+    if len(robot_pose) != 3:
+        raise ValueError("robot_pose must be (x, y, yaw)")
+    x, y, yaw = (float(value) for value in robot_pose)
+    length_m = float(length_m)
+    if not all(math.isfinite(value) for value in (x, y, yaw, length_m)) \
+            or length_m <= 0.0:
+        raise ValueError("robot pose and heading length must be finite")
+    return (x + length_m * math.cos(yaw),
+            y + length_m * math.sin(yaw))
 
 
 def reproject_lidar_points(points_map):
@@ -130,10 +316,38 @@ class OccupancyGrid:
     """
 
     def __init__(self, extent_m=GRID_EXTENT_M, res_m=GRID_RES_M,
-                 origin_xy=GRID_ORIGIN_XY):
+                 origin_xy=GRID_ORIGIN_XY, z_floor_m=Z_FLOOR_M,
+                 z_obstacle_max_m=Z_HEAD_M, origin_mode="fixed"):
+        extent_m, res_m = float(extent_m), float(res_m)
+        if not math.isfinite(extent_m) or not math.isfinite(res_m) \
+                or extent_m <= 0.0 or res_m <= 0.0:
+            raise ValueError("grid extent and resolution must be positive")
+        n = int(round(extent_m / res_m))
+        if n < 1 or not math.isclose(n * res_m, extent_m,
+                                    rel_tol=0.0, abs_tol=1e-9):
+            raise ValueError("grid extent must be an integer multiple "
+                             "of its resolution")
+        if len(origin_xy) != 2 or not all(
+                math.isfinite(float(value)) for value in origin_xy):
+            raise ValueError("grid origin must contain two finite values")
+        if origin_mode not in ("fixed", "camera_start"):
+            raise ValueError("origin_mode must be 'fixed' or 'camera_start'")
+        z_floor_m = float(z_floor_m)
+        z_obstacle_max_m = float(z_obstacle_max_m)
+        if not math.isfinite(z_floor_m) \
+                or not math.isfinite(z_obstacle_max_m) \
+                or z_floor_m < 0.0 or z_obstacle_max_m <= z_floor_m:
+            raise ValueError("invalid BEV height bands")
         self.res = float(res_m)
-        self.origin = (float(origin_xy[0]), float(origin_xy[1]))
-        self.n = int(round(extent_m / self.res))
+        self.configured_origin = (float(origin_xy[0]), float(origin_xy[1]))
+        self.origin = self.configured_origin
+        self.origin_mode = origin_mode
+        self.origin_anchor_xy = None
+        self.n = n
+        self.z_floor_m = z_floor_m
+        self.z_obstacle_max_m = z_obstacle_max_m
+        self.generation = 0
+        self.revision = 0
         self.hit = np.zeros((self.n, self.n), dtype=np.uint16)
         self.miss = np.zeros((self.n, self.n), dtype=np.uint16)
         self.last_seen = np.full((self.n, self.n), np.nan, dtype=np.float32)
@@ -142,8 +356,8 @@ class OccupancyGrid:
 
     # -- coordonnées --------------------------------------------------------
     def cell_of(self, x, y):
-        c = int((x - self.origin[0]) / self.res)
-        r = int((y - self.origin[1]) / self.res)
+        c = math.floor((x - self.origin[0]) / self.res)
+        r = math.floor((y - self.origin[1]) / self.res)
         return r, c
 
     def inside(self, x, y):
@@ -153,6 +367,23 @@ class OccupancyGrid:
     def cell_center(self, r, c):
         return (self.origin[0] + (c + 0.5) * self.res,
                 self.origin[1] + (r + 0.5) * self.res)
+
+    def anchor_on_camera(self, x, y):
+        """Centre la grille bornée sur la première pose caméra map réelle."""
+        if self.origin_mode != "camera_start" or self.origin_anchor_xy is not None:
+            return False
+        x, y = float(x), float(y)
+        if not math.isfinite(x) or not math.isfinite(y):
+            raise ValueError("camera map position must be finite")
+        if self.revision or self.hit.any() or self.miss.any():
+            raise RuntimeError("cannot anchor a grid after observations")
+        extent = self.n * self.res
+        center_x = math.floor(x / self.res) * self.res
+        center_y = math.floor(y / self.res) * self.res
+        self.origin = (center_x - extent / 2.0,
+                       center_y - extent / 2.0)
+        self.origin_anchor_xy = (x, y)
+        return True
 
     # -- intégration --------------------------------------------------------
     def integrate(self, points_map, sensor_xy, stamp_s, colors=None):
@@ -166,13 +397,33 @@ class OccupancyGrid:
         """
         pts = np.asarray(points_map, dtype=np.float64)
         if pts.ndim != 2 or pts.shape[1] < 3:
-            return {"occupied": 0, "free": 0}
-        pts = pts[np.isfinite(pts).all(axis=1)]
+            return {
+                "occupied": 0, "free": 0, "points_input": 0,
+                "points_finite": 0, "points_xy_in_bounds": 0,
+                "points_xy_out_of_bounds": 0, "points_below_floor": 0,
+                "points_obstacle_band": 0, "points_above_obstacle_max": 0,
+                "points_below_floor_in_bounds": 0,
+                "points_obstacle_band_in_bounds": 0,
+                "points_above_obstacle_max_in_bounds": 0,
+            }
+        points_input = len(pts)
+        finite_mask = np.isfinite(pts[:, :3]).all(axis=1)
+        pts = pts[finite_mask]
+        if colors is not None:
+            colors = np.asarray(colors)[finite_mask]
         z = pts[:, 2]
         stamp_s = float(stamp_s)
         n_new = 0
 
-        occ_mask = (z >= Z_FLOOR_M) & (z <= Z_HEAD_M)
+        occ_mask = (z >= self.z_floor_m) & (z <= self.z_obstacle_max_m)
+        floor_mask = z < self.z_floor_m
+        above_mask = z > self.z_obstacle_max_m
+        inside_xy = (
+            (pts[:, 0] >= self.origin[0])
+            & (pts[:, 0] < self.origin[0] + self.n * self.res)
+            & (pts[:, 1] >= self.origin[1])
+            & (pts[:, 1] < self.origin[1] + self.n * self.res)
+        )
         if occ_mask.any():
             occ = pts[occ_mask]
             rs = ((occ[:, 1] - self.origin[1]) / self.res).astype(np.int64)
@@ -194,7 +445,7 @@ class OccupancyGrid:
         # AU-DESSUS d'obstacles bas et les déclarerait « libres » à tort
         # (faux négatif = danger). Une cellule n'est libre que si son sol
         # a été observé (tout obstacle au-dessus l'aurait occultée).
-        floor_mask = z < Z_FLOOR_M
+        n_free = 0
         if floor_mask.any():
             fl = pts[floor_mask]
             rs = ((fl[:, 1] - self.origin[1]) / self.res).astype(np.int64)
@@ -202,8 +453,27 @@ class OccupancyGrid:
             ok = (rs >= 0) & (rs < self.n) & (cs >= 0) & (cs < self.n)
             np.add.at(self.miss, (rs[ok], cs[ok]), 1)
             np.fmax.at(self.last_seen, (rs[ok], cs[ok]), stamp_s)
+            n_free = int(ok.sum())
 
-        return {"occupied": n_new, "free": int(floor_mask.sum())}
+        if n_new or n_free:
+            self.revision += 1
+        return {
+            "occupied": n_new,
+            "free": n_free,
+            "points_input": int(points_input),
+            "points_finite": int(len(pts)),
+            "points_xy_in_bounds": int(inside_xy.sum()),
+            "points_xy_out_of_bounds": int((~inside_xy).sum()),
+            "points_below_floor": int(floor_mask.sum()),
+            "points_obstacle_band": int(occ_mask.sum()),
+            "points_above_obstacle_max": int(above_mask.sum()),
+            "points_below_floor_in_bounds": int(
+                (floor_mask & inside_xy).sum()),
+            "points_obstacle_band_in_bounds": int(
+                (occ_mask & inside_xy).sum()),
+            "points_above_obstacle_max_in_bounds": int(
+                (above_mask & inside_xy).sum()),
+        }
 
     # -- classification ------------------------------------------------------
     def classify(self):
@@ -327,10 +597,29 @@ class OccupancyGrid:
         seen = ~np.isnan(self.last_seen)
         age = (stamp_now_s - self.last_seen[seen]) if seen.any() \
             else np.array([np.inf])
+        observed_bounds = None
+        if seen.any():
+            rs, cs = np.nonzero(seen)
+            observed_bounds = [
+                round(self.origin[0] + int(cs.min()) * self.res, 3),
+                round(self.origin[1] + int(rs.min()) * self.res, 3),
+                round(self.origin[0] + (int(cs.max()) + 1) * self.res, 3),
+                round(self.origin[1] + (int(rs.max()) + 1) * self.res, 3),
+            ]
         return {
+            "frame_id": "map",
             "res_m": self.res,
             "extent_m": round(self.n * self.res, 3),
             "origin_xy": [round(v, 3) for v in self.origin],
+            "origin_mode": self.origin_mode,
+            "origin_anchor_xy": (
+                None if self.origin_anchor_xy is None else
+                [round(v, 4) for v in self.origin_anchor_xy]),
+            "z_floor_m": self.z_floor_m,
+            "z_obstacle_max_m": self.z_obstacle_max_m,
+            "generation": self.generation,
+            "revision": self.revision,
+            "observed_bounds_xy": observed_bounds,
             "n": int(codes_small.shape[0]),
             "codes_b64": base64.b64encode(codes_small.tobytes()).decode(),
             "bev_b64": base64.b64encode(bev.tobytes()).decode(),
@@ -426,8 +715,16 @@ class PerceptionEngine:
     fusion automatique de sources.
     """
 
-    def __init__(self, grid=None):
+    def __init__(self, grid=None, depth_min_m=DEPTH_MIN_M,
+                 depth_max_m=DEPTH_MAX_M):
         self.grid = grid or OccupancyGrid()
+        self.depth_min_m = float(depth_min_m)
+        self.depth_max_m = float(depth_max_m)
+        if not math.isfinite(self.depth_min_m) \
+                or not math.isfinite(self.depth_max_m) \
+                or self.depth_min_m <= 0.0 \
+                or self.depth_max_m <= self.depth_min_m:
+            raise ValueError("invalid RGB-D depth filter bounds")
         self.rgbd = RGBDSource()
         self.lidar = LaserScanSource()
         self.last_ingest_pose = None      # (x, y, yaw)
@@ -436,6 +733,7 @@ class PerceptionEngine:
         self.frames_ingested = 0
         self.frames_rejected_move = 0
         self.last_error = None
+        self.last_diagnostics = None
 
     def reset(self):
         """Nouvelle scène -> carte remise à zéro (jamais de résidu).
@@ -446,16 +744,22 @@ class PerceptionEngine:
         sur f10_mixte). L'inconnu redevient inconnu : aucune cellule de
         l'ancienne scène ne peut être déclarée libre ou occupée.
         """
+        generation = self.grid.generation + 1
         self.grid = OccupancyGrid(
             extent_m=self.grid.res * self.grid.n,
             res_m=self.grid.res,
-            origin_xy=self.grid.origin)
+            origin_xy=self.grid.configured_origin,
+            z_floor_m=self.grid.z_floor_m,
+            z_obstacle_max_m=self.grid.z_obstacle_max_m,
+            origin_mode=self.grid.origin_mode)
+        self.grid.generation = generation
         self.last_ingest_pose = None
         self.last_ingest_time = None
         self.frames_seen = 0
         self.frames_ingested = 0
         self.frames_rejected_move = 0
         self.last_error = None
+        self.last_diagnostics = None
 
     # -- disponibilité -------------------------------------------------------
     def source_name(self, now_s):
@@ -471,7 +775,7 @@ class PerceptionEngine:
 
     # -- ingestion RGB-D (throttlée par le mouvement) --------------------------
     def ingest_rgbd(self, depth, intrinsics, map_to_camera, robot_pose,
-                    stamp_s, color=None, force=False):
+                    stamp_s, color=None, force=False, frame_metadata=None):
         """depth HxW float32 (m) ; robot_pose (x, y, yaw) dans map.
 
         Ingestion seulement si le robot a bougé (économie CPU : la carte
@@ -494,18 +798,47 @@ class PerceptionEngine:
                 self.frames_rejected_move += 1
                 return {"ingested": False, "reason": "immobile"}
         try:
+            self.grid.anchor_on_camera(
+                map_to_camera[0, 3], map_to_camera[1, 3])
+            diagnostics = dict(frame_metadata or {})
             pts, colors = reproject_depth(depth, intrinsics, map_to_camera,
-                                          stride=4, color=color)
+                                          stride=4, z_min=self.depth_min_m,
+                                          z_max=self.depth_max_m, color=color,
+                                          diagnostics=diagnostics)
             # capteur = position caméra en map (translation de la TF)
             sensor_xy = (float(map_to_camera[0, 3]),
                          float(map_to_camera[1, 3]))
             stats = self.grid.integrate(pts, sensor_xy, stamp_s, colors)
+            map_min, map_max = _xyz_bounds(pts)
+            diagnostics.update(stats)
+            diagnostics["grid_origin_xy"] = [
+                round(v, 4) for v in self.grid.origin]
+            diagnostics["grid_xy_bounds"] = [
+                round(self.grid.origin[0], 4),
+                round(self.grid.origin[1], 4),
+                round(self.grid.origin[0] + self.grid.n * self.grid.res, 4),
+                round(self.grid.origin[1] + self.grid.n * self.grid.res, 4),
+            ]
+            diagnostics["points_map_xyz_min"] = map_min
+            diagnostics["points_map_xyz_max"] = map_max
+            diagnostics["camera_tf_xyz_map"] = [
+                round(float(map_to_camera[i, 3]), 6) for i in range(3)]
+            diagnostics["origin_anchor_xy"] = (
+                None if self.grid.origin_anchor_xy is None else
+                [round(v, 6) for v in self.grid.origin_anchor_xy])
+            self.last_diagnostics = diagnostics
             self.last_ingest_pose = pose
             self.last_ingest_time = now_s
             self.frames_ingested += 1
+            self.last_error = None
             return {"ingested": True, "points": int(len(pts)), **stats}
         except Exception as error:  # jamais casser le flux UI
             self.last_error = repr(error)
+            self.last_diagnostics = {
+                **dict(frame_metadata or {}),
+                "processing": "error",
+                "error": self.last_error,
+            }
             return {"ingested": False, "reason": self.last_error}
 
     # -- API planificateur / UI ------------------------------------------------
@@ -523,6 +856,18 @@ class PerceptionEngine:
 
     def status(self, now_s):
         snap = self.grid.snapshot(now_s) if self.frames_ingested else None
+        diagnostics = (
+            None if self.last_diagnostics is None
+            else dict(self.last_diagnostics)
+        )
+        if diagnostics is not None and snap is not None:
+            diagnostics["cells_after_frame"] = {
+                "free": snap["cells_free"],
+                "occupied": snap["cells_occupied"],
+                "known": snap["cells_known"],
+                "unknown": snap["cells_total"] - snap["cells_known"],
+                "total": snap["cells_total"],
+            }
         return {
             "source": self.source_name(now_s),
             "fresh": self.rgbd.fresh(now_s),
@@ -530,5 +875,6 @@ class PerceptionEngine:
             "frames_ingested": self.frames_ingested,
             "frames_rejected_move": self.frames_rejected_move,
             "last_error": self.last_error,
+            "diagnostics": diagnostics,
             "map": snap,
         }

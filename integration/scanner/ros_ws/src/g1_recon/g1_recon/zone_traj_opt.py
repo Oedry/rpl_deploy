@@ -36,15 +36,13 @@ from g1_recon.zone_route import (
     LANE_OVERLAP,
     RING_RADIUS_M,
     RING_VIEWS,
-    ROBOT_RADIUS_M,
-    SAFETY_MARGIN_M,
     _lane_offsets,
     camera_ground_footprint,
     lane_spacing_m,
     ring_waypoints,
 )
+from g1_recon.safety_geometry import CLEARANCE_M, SAFETY_MARGIN_M
 
-CLEARANCE_M = ROBOT_RADIUS_M + SAFETY_MARGIN_M  # 0,77 m — intangible
 NAV_STEP_M = 0.8          # pas longitudinal de navigation (référence M9)
 TRANSITION_SAMPLE_M = 0.05  # pas d'échantillonnage des transitions
 # V4.8 : les points de coupe d'allée au bord d'un cercle de dégagement

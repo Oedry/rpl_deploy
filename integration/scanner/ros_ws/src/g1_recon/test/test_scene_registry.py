@@ -27,6 +27,18 @@ def test_registry_contains_expected_scenes():
             "f3_socle_obstacle_lateral", "n1_socle"} <= ids
 
 
+def test_g1_scanner_offers_only_rico():
+    scenes = sr.selectable_scenes()
+    assert len(scenes) == 1
+    assert scenes[0]["id"] == "rico"
+    assert scenes[0]["name"] == "RICO"
+    assert Path(scenes[0]["xml"]).resolve() == sr.RICO_SCENE_XML.resolve()
+    assert Path(scenes[0]["xml"]).name == "rico_scene_g1_43dof_static.xml"
+    assert Path(scenes[0]["xml"]).is_file()
+    assert sr.scene_by_id("rico") == scenes[0]
+    assert sr.id_for_xml(scenes[0]["xml"]) == "rico"
+
+
 def test_registry_entries_are_complete():
     for entry in sr.available_scenes():
         assert entry["name"] and entry["description"]

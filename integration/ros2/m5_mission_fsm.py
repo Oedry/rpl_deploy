@@ -134,6 +134,8 @@ class MissionFsm:
             old = self._state
             if new_state not in ALL_STATES:
                 raise RuntimeError(f"unknown mission state: {new_state!r}")
+            if new_state == ERROR and not detail.strip():
+                detail = reason.strip() or "mission entered ERROR"
             if new_state == old:
                 self._detail = detail or self._detail
                 return old
@@ -163,8 +165,11 @@ class MissionFsm:
         with self._lock:
             old = self._state
             self._state = new_state
+            if new_state == ERROR:
+                self._detail = reason.strip() or "forced transition to ERROR"
             self._history.append({
                 "from": old, "to": new_state, "reason": reason,
+                "detail": self._detail if new_state == ERROR else "",
                 "forced": True, "wall_s": time.time(),
             })
             return old

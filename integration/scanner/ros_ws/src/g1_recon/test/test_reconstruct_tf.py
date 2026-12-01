@@ -5,7 +5,12 @@ sys.path.insert(0, "/workspace/ros_ws/src/g1_recon")
 from geometry_msgs.msg import TransformStamped
 from tf2_msgs.msg import TFMessage
 
-from g1_recon.reconstruct import camera_transform, remove_floor_apron
+from g1_recon.reconstruct import (
+    camera_transform,
+    nearest_header_message,
+    remove_floor_apron,
+    timestamp_tolerances,
+)
 
 
 def test_camera_transform_is_selected_when_base_tf_is_first():
@@ -18,6 +23,28 @@ def test_camera_transform_is_selected_when_base_tf_is_first():
 
     selected = camera_transform(TFMessage(transforms=[pelvis, camera]))
     assert selected.child_frame_id == "camera_color_optical_frame"
+
+
+def test_tf_association_uses_separate_window_from_rgb_depth():
+    image_depth_ns, tf_ns = timestamp_tolerances({
+        "timestamp_tolerance_ns": 1_000_000,
+        "tf_timestamp_tolerance_ns": 60_000_000,
+    })
+    image_stamp = 10_000_000_000
+    transform = TransformStamped()
+    transform.header.stamp.sec = 10
+    transform.header.stamp.nanosec = 20_000_000
+    transform.header.frame_id = "map"
+    transform.child_frame_id = "camera_color_optical_frame"
+
+    selected, delta = nearest_header_message(
+        [(image_stamp + 20_000_000, TFMessage(transforms=[transform]))],
+        image_stamp, tf_ns,
+        lambda message: camera_transform(message).header.stamp,
+    )
+    assert selected.transforms[0] is transform
+    assert delta == 20_000_000
+    assert image_depth_ns == 1_000_000
 
 
 def test_floor_apron_cut_removes_slab_but_keeps_object_base():

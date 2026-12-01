@@ -80,7 +80,7 @@ class FrameFeed:
         self._info.height, self._info.width = H, W
         self._info.k = [FX, 0.0, CX, 0.0, FY, CY, 0.0, 0.0, 1.0]
 
-    def publish_view(self, x, y, stamp_s, box=False):
+    def publish_view(self, x, y, stamp_s, box=False, tf_offset_ns=0):
         sec, nanosec = int(stamp_s), int((stamp_s % 1.0) * 1e9)
         depth = _depth_frame(box)
         msg = Image()
@@ -101,7 +101,9 @@ class FrameFeed:
         from geometry_msgs.msg import TransformStamped as _TS
         tf = TFMessage()
         transform = _TS()
-        transform.header.stamp = msg.header.stamp
+        tf_ns = sec * 1_000_000_000 + nanosec + tf_offset_ns
+        transform.header.stamp.sec, transform.header.stamp.nanosec = divmod(
+            tf_ns, 1_000_000_000)
         transform.header.frame_id = "map"
         transform.child_frame_id = "camera_color_optical_frame"
         m = _nadir_tf(x, y)
@@ -113,7 +115,7 @@ class FrameFeed:
         transform.transform.translation.z = float(m[2, 3])
         # pose robot (map->pelvis) : le feed simule aussi le pelvis
         pelvis = _TS()
-        pelvis.header.stamp = msg.header.stamp
+        pelvis.header.stamp = transform.header.stamp
         pelvis.header.frame_id = "map"
         pelvis.child_frame_id = "pelvis"
         pelvis.transform.rotation.w = 1.0
@@ -159,6 +161,24 @@ def ui_app(tmp_path, monkeypatch):
     except Exception:
         pass
     rclpy.try_shutdown()
+
+
+def test_rgbd_mapping_accepts_nearby_camera_tf(ui_app):
+    base_url, feed = ui_app
+    global _STAMP_S
+    _STAMP_S += 1.0
+    feed.publish_view(0.0, 0.0, _STAMP_S, tf_offset_ns=20_000_000)
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        perception = _get(base_url + "/environment/map")["perception"]
+        if perception["frames_ingested"] > 0:
+            break
+        time.sleep(0.05)
+    else:
+        raise AssertionError("RGB-D frame with nearby TF was not ingested")
+    status = _get(base_url + "/status")
+    assert status["camera"]["live"] is True
+    assert perception["source"] == "rgbd"
 
 
 def _get(url):

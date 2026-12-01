@@ -67,6 +67,19 @@ def main() -> int:
     f3.transition(INITIALIZING, reason="resume")
     check("reprise après pause", f3.state == INITIALIZING, f3.state)
 
+    # 4b. toute entrée en ERROR expose une cause dans detail
+    f3_error = MissionFsm()
+    for nxt in (INITIALIZING, MAPPING, PLANNING):
+        f3_error.transition(nxt, reason="setup")
+    f3_error.transition(ERROR, reason="scan refused by safety gate")
+    check("ERROR renseigne detail depuis reason",
+          f3_error.detail() == "scan refused by safety gate",
+          f3_error.detail())
+    f3_forced = MissionFsm()
+    f3_forced.force_state(ERROR, "forced failure")
+    check("force_state(ERROR) renseigne detail",
+          f3_forced.detail() == "forced failure", f3_forced.detail())
+
     # 5. CANCELING -> PAUSED depuis NAVIGATING
     f4 = MissionFsm()
     f4.transition(INITIALIZING, reason="start")

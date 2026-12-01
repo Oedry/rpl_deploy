@@ -30,6 +30,7 @@ from g1_recon.scan_coverage import (
     covered_sectors,
     should_stop,
 )
+from g1_recon.gt_debug import enabled as gt_debug_enabled
 from g1_recon.scan_route import (
     Pose2,
     _polar_lift,
@@ -37,12 +38,11 @@ from g1_recon.scan_route import (
     plan_circular_route,
     wrap_angle,
 )
+from g1_recon.safety_geometry import CLEARANCE_M
 from g1_recon.viewpoint_planner import generate_viewpoints, yaw_to_target
 from g1_recon.v3_nav import (
-    CLEARANCE_M,
     avoid_point,
     min_transit_radius,
-    nav_obstacles,
 )
 
 
@@ -55,6 +55,7 @@ class ScanManager(Node):
         self.backend_cfg = yaml.safe_load(
             Path(f"{G1_SCANNER_ROOT}/config/pipeline_backend.yaml").read_text()
         )
+        self.gt_debug = gt_debug_enabled(self.scan_cfg.get("gt_debug", False))
         self.transit_timeout_s = float(
             os.environ.get(
                 "G1_TRANSIT_TIMEOUT_S",
@@ -63,13 +64,11 @@ class ScanManager(Node):
         )
         if self.transit_timeout_s <= 0.0:
             raise ValueError("transit waypoint timeout must be positive")
-        # Obstacles statiques du simulateur RPL (make_m3_scene.py exporte
-        # rpl_obstacles.json) : la vérité terrain du scanner ne décrit pas
-        # la scène RPL active (escalier/piliers/plateaux) — mission E2E
-        # n°10 : transit à travers l'escalier, chute mesurée t_sim≈372 s.
-        # Le simulateur est source de vérité : ces obstacles sont passés à
-        # nav_obstacles en plus de la vérité terrain du registry.
-        self._rpl_obstacles = self._load_rpl_obstacles()
+        # RPL_OBSTACLES_JSON is simulator/GT data and is available only in
+        # explicit diagnostics. Normal scan execution must use live RGB-D.
+        self._rpl_obstacles = (
+            self._load_rpl_obstacles() if self.gt_debug else []
+        )
         if self._rpl_obstacles:
             self.get_logger().info(
                 f"[M5] {len(self._rpl_obstacles)} obstacles statiques RPL "
@@ -608,6 +607,17 @@ class ScanManager(Node):
             self._active_cancel = cancel_event
         try:
             return self._execute_scan(goal_handle, cancel_event)
+        except Exception as error:
+            message = f"{type(error).__name__}: {error}"
+            self.get_logger().error(f"[M5] scan aborted: {message}")
+            if not goal_handle.is_active:
+                raise
+            goal_handle.abort()
+            return ScanObject.Result(
+                success=False,
+                bag_path="",
+                message=message,
+            )
         finally:
             with self._state_lock:
                 if self._active_cancel is cancel_event:
@@ -631,18 +641,28 @@ class ScanManager(Node):
         camera_cfg = self.scan_cfg["camera"]
         _, self._scan_start_clock = self._wait_for_pose_and_clock()
         current, _ = self._wait_for_pose_and_clock()
-        # V3: free-standing obstacles around the target (scene ground truth,
-        # NEVER the operator click). The target stack follows the existing
-        # object keep-out convention; every other object keeps the zone
-        # convention: base >= 0.42 m + robot radius from its center.
+        # Until the live occupancy grid is connected to this process, the
+        # only safe default is to reject the goal. Static scene/GT obstacles
+        # are available solely for explicitly opted-in diagnostics.
         # The camera-fit band pins the orbit radius, so the ring cannot be
         # raised above obstacle clearances: the avoiding route slides the
         # forbidden viewpoints azimuthally and bypasses the clearance
         # sectors (measured on n1_socle: a radial avoid_point push threw a
         # viewpoint through the object center, aborting every scan with
         # "a viewpoint is inside the object keep-out radius").
-        nav_obs = nav_obstacles(center, bounding_radius,
-                                obstacles=self._rpl_obstacles or None)
+        if self.gt_debug:
+            from g1_recon.v3_nav import nav_obstacles
+            nav_obs = nav_obstacles(
+                center, bounding_radius,
+                obstacles=self._rpl_obstacles or None,
+                gt_debug=True,
+            )
+        else:
+            raise RuntimeError(
+                "Object scan refused: the live RGB-D occupancy grid is not "
+                "connected to scan_manager yet; scene/ground-truth obstacles "
+                "are disabled (gt_debug=false)."
+            )
         base_poses, _, orbit = generate_viewpoints(
             center_xyz=center,
             bounding_radius_m=bounding_radius,
@@ -679,6 +699,27 @@ class ScanManager(Node):
                 clearance_m=0.3,
                 max_step_m=0.2,
             )
+        self.get_logger().info(
+            "[M5] scan plan: "
+            + json.dumps({
+                "start_pose_xy_yaw_rad": current.as_tuple(),
+                "center_xyz_m": center,
+                "bounding_radius_m": bounding_radius,
+                "orbit_radius_m": orbit,
+                "requested_view_count": view_count,
+                "obstacle_clearance_m": CLEARANCE_M,
+                "obstacles_xy_radius_m": [
+                    [float(x), float(y), float(radius)]
+                    for x, y, radius in nav_obs
+                ],
+                "ordered_viewpoints_xy_yaw_rad": [
+                    point.as_tuple() for point in ordered
+                ],
+                "waypoints_xy_yaw_rad": [
+                    point.as_tuple() for point in path[1:]
+                ],
+            }, separators=(",", ":"))
+        )
         bag_stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         bag = Path(f"{G1_SCANNER_ROOT}/data/bags") / f"scan_{bag_stamp}"
         bag.parent.mkdir(parents=True, exist_ok=True)
@@ -835,21 +876,23 @@ class ScanManager(Node):
         coverage = covered_sectors(covered_azimuths)
         coverage_ratio = coverage_fraction(coverage)
         elapsed = self._elapsed_sim_s()
-        recon_cfg = yaml.safe_load(
-            Path(f"{G1_SCANNER_ROOT}/config/recon.yaml").read_text()
-        )
-        # V3: with a role scene (n1_socle...), the bag ground truth
-        # carries the scene itself: the target dims/position for the
-        # scale verification (recon.yaml's box is the legacy scene
-        # only) and the support primitives for the mesh separation.
-        from g1_recon.v3_nav import scene_ground_truth
-        scene_gt = scene_ground_truth()
-        target_dims = recon_cfg["object"]["size_xyz"]
-        target_position = (
-            list(recon_cfg["object"]["position_xyz"])
-            if goal.object_pose.header.frame_id == "operator_click"
-            else list(center)
-        )
+        scene_gt = None
+        if self.gt_debug:
+            recon_cfg = yaml.safe_load(
+                Path(f"{G1_SCANNER_ROOT}/config/recon.yaml").read_text()
+            )
+            # Ground-truth annotations are diagnostic-only and opt-in.
+            from g1_recon.v3_nav import scene_ground_truth
+            scene_gt = scene_ground_truth(gt_debug=True)
+            target_dims = recon_cfg["object"]["size_xyz"]
+            target_position = (
+                list(recon_cfg["object"]["position_xyz"])
+                if goal.object_pose.header.frame_id == "operator_click"
+                else list(center)
+            )
+        else:
+            target_dims = []
+            target_position = list(center)
         if scene_gt:
             for scene_obj in scene_gt.get("objects", {}).values():
                 if scene_obj.get("role") != "target":
@@ -905,7 +948,8 @@ class ScanManager(Node):
             ground_truth["scale_verification"] = (
                 "skip_no_registered_target_in_scene"
             )
-        (bag / "ground_truth.yaml").write_text(
+        metadata_name = "ground_truth.yaml" if self.gt_debug else "scan_metadata.yaml"
+        (bag / metadata_name).write_text(
             yaml.safe_dump(ground_truth, sort_keys=False)
         )
         success = (

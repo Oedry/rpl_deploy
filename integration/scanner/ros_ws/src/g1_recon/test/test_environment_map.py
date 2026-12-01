@@ -36,12 +36,43 @@ from g1_recon.environment_map import (
     scene_objects,
     validate_zone,
 )
+from g1_recon.console_page import PAGE
+from g1_recon.perception import heading_endpoint_xy
 from g1_recon.zone_selection import ZoneSelectionError
 
 V4_SCENES = Path("/workspace/data/v4_scenes")
 F4_XML = V4_SCENES / "f4_obstacles_multiples/scene.xml"
 
 # tests sans session réelle : obstacles neutralisés au niveau HTTP
+
+
+def _js_function_source(name):
+    start = PAGE.index(f"function {name}(")
+    end = PAGE.index("\nfunction ", start + 1)
+    return PAGE[start:end]
+
+
+def test_bev_canvas_uses_css_pixels_and_map_heading():
+    world_to_screen = _js_function_source("world2scr")
+    screen_to_world = _js_function_source("scr2world")
+    assert "c.clientWidth/2" in world_to_screen
+    assert "c.clientHeight/2 -" in world_to_screen
+    assert "c.clientWidth/2" in screen_to_world
+    assert "c.clientHeight/2 - py" in screen_to_world
+    assert "c.width/2" not in world_to_screen + screen_to_world
+
+    robot = _js_function_source("drawRobot")
+    assert "world2scr(heading[0], heading[1])" in robot
+    assert "ctx.rotate(screenHeading)" in robot
+    assert "ctx.rotate(yaw)" not in robot
+
+
+def test_bev_cache_tracks_rgb_revisions_and_scene_resets():
+    decode = _js_function_source("decodePerception")
+    assert "snap.generation" in decode
+    assert "snap.revision" in decode
+    fit = _js_function_source("fitViewToContent")
+    assert "observed_bounds_xy" in fit
 
 
 def _f4_obstacles():
@@ -66,7 +97,7 @@ def _f4_obstacles():
 
 
 def test_scene_objects_from_ground_truth_f4():
-    objects, target, has_gt = scene_objects(F4_XML)
+    objects, target, has_gt = scene_objects(F4_XML, gt_debug=True)
     assert has_gt
     roles = {o["name"]: o["role"] for o in objects}
     assert roles["cible"] == "target"
@@ -82,7 +113,7 @@ def test_scene_objects_from_ground_truth_f4():
 
 
 def test_scene_objects_default_scene_falls_back_to_recon_yaml():
-    objects, target, has_gt = scene_objects(None)
+    objects, target, has_gt = scene_objects(None, gt_debug=True)
     assert not has_gt
     assert len(objects) == 1 and objects[0]["role"] == "target"
     assert target is objects[0]
@@ -94,12 +125,12 @@ def test_scene_without_geometry_is_honest():
     # inventer
     fake_xml = Path("/tmp/scene_sans_gt.xml")
     fake_xml.write_text("<mujoco/>")
-    objects, target, has_gt = scene_objects(fake_xml)
+    objects, target, has_gt = scene_objects(fake_xml, gt_debug=True)
     assert not has_gt and objects == [] and target is None
 
 
 def test_map_bounds_cover_objects():
-    objects, _t, _g = scene_objects(F4_XML)
+    objects, _t, _g = scene_objects(F4_XML, gt_debug=True)
     bounds = map_bounds(objects)
     for o in objects:
         assert bounds["x_min"] < o["center_xy_m"][0] < bounds["x_max"]
@@ -126,10 +157,18 @@ def test_validate_zone_ok_with_obstacles():
     assert result["waypoints_total"] >= 2
     assert result["path_length_m"] > 0
     assert result["obstacles"]
-    # la marge dessinée = rayon + 0,42 m, jamais moins
+    # le dégagement dessiné = rayon physique + politique partagée.
     for obstacle in result["obstacles"]:
         assert obstacle["clearance_m"] == \
-            pytest.approx(obstacle["r"] + 0.77, abs=1e-3)
+            pytest.approx(obstacle["r"] + CLEARANCE_M, abs=1e-3)
+
+
+def test_validate_zone_without_perception_fails_closed():
+    result = validate_zone(
+        [[-2.0, -2.0], [2.0, -2.0], [2.0, 2.0], [-2.0, 2.0]], 2.0)
+    assert not result["ok"]
+    assert result["code"] == "perception_unavailable"
+    assert "unknown space" in result["message"]
 
 
 def test_validate_zone_too_small_is_translated():
@@ -194,7 +233,7 @@ def test_propose_zone_on_free_floor_is_compact():
         obstacles=[], far_plane_m=2.0)
     assert proposal["ok"]
     side = max(proposal["size_xy_m"])
-    assert 1.0 <= side <= 2.5   # pas de zone énorme pour un petit objet
+    assert 1.0 <= side <= 3.5   # reste bornée malgré le clearance G1 conservateur
 
 
 # ---------------------------------------------------------------------------
@@ -277,12 +316,16 @@ def test_environment_map_reports_scene_and_robot_pose(ui_app):
     time.sleep(0.5)  # laisse un TF pelvis arriver
     m = _get_json(base_url + "/environment/map")
     assert m["scene"]["id"] is not None
-    assert m["clearance_m"] == pytest.approx(0.77, abs=1e-3)
+    assert m["robot_radius_m"] == pytest.approx(0.55, abs=1e-3)
+    assert m["safety_margin_m"] == pytest.approx(0.42, abs=1e-3)
+    assert m["clearance_m"] == pytest.approx(0.97, abs=1e-3)
     assert m["min_zone_m"] == 1.0 and m["max_zone_m"] == 6.0
     assert m["camera"]["footprint"]["d_far_m"] > 0
     # SimWalker publie map->pelvis : la pose robot doit être réelle
     assert m["robot_pose"] is not None
     assert len(m["robot_pose"]) == 3
+    assert m["robot_heading_xy"] == pytest.approx(
+        heading_endpoint_xy(m["robot_pose"]), abs=1e-4)
 
 
 def test_zone_validate_http_ok_and_refusal(ui_app):

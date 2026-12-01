@@ -2,8 +2,7 @@
 
 Séparation explicite exigée par la mission :
 - déplacement sûr : chaque position candidate et chaque transition est
-  vérifiée contre les cercles de dégagement r_obstacle + 0,77 m
-  (0,35 corps + 0,42 marge — intangible) ;
+  vérifiée contre les cercles de dégagement issus de la politique partagée ;
 - vues : candidats azimuts × reculs ; la visibilité attendue est évaluée
   avec les intrinsics RÉELS de la caméra (sphere_in_field) — pas un
   simple orbite fixe déclarée « active » ;
@@ -22,8 +21,9 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
 from g1_recon.viewpoint_planner import sphere_in_field
+from g1_recon.safety_geometry import CLEARANCE_M
 
-CLEARANCE_INFLATION_M = 0.77  # 0,35 corps robot + 0,42 marge — intangible
+CLEARANCE_INFLATION_M = CLEARANCE_M
 CAM_HEIGHT_M = 1.26687        # pose réelle mesurée (docs/DECISIONS.md)
 PITCH_DOWN_RAD = 0.830776724
 
@@ -176,7 +176,8 @@ def plan_object_detail_scan(
     if not visible:
         plan.status = "no_safe_viewpoint"
         plan.reason = ("no safe camera position sees the target with the "
-                       "real intrinsics and the 0.77 m clearance policy")
+                       f"real intrinsics and the {CLEARANCE_INFLATION_M:.2f} "
+                       "m clearance policy")
         return plan
 
     # glouton : depuis le départ, choisir à chaque pas la vue visible qui

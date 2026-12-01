@@ -1,7 +1,7 @@
 """Tests V5.3 lot C : planificateur de scan détaillé objet (offline).
 
-Scène de référence : mug YCB 025 sur socle 0,35 m (f9_realiste_socle),
-dégagement socle = 0,249 + 0,77 = 1,019 m — convention intangible.
+Scène de référence : cible sur socle, dégagement physique calculé avec la
+politique partagée de safety_geometry.
 """
 import math
 
@@ -63,9 +63,10 @@ def test_huge_obstacle_refused_with_reason():
 def test_blocked_return_reported_not_hidden():
     # mur entre la zone de vues et le départ : le retour direct est
     # déclaré non sûr, jamais masqué (le départ reste hors dégagement).
-    obstacles = [OBSTACLE, (1.5, 0.0, 0.30)]  # clearance 1,07 à (1,5,0)
-    start = (2.6, 0.9, math.pi)
-    assert math.hypot(2.6 - 1.5, 0.9) >= 0.30 + 0.77  # départ sûr
+    obstacles = [OBSTACLE, (1.7, 0.0, 0.30)]
+    start = (3.5, 1.5, math.pi)
+    assert math.hypot(start[0] - 1.7, start[1]) >= \
+        0.30 + CLEARANCE_INFLATION_M  # départ sûr
     plan = plan_object_detail_scan(
         (0.0, 0.002), TARGET, TARGET_R, obstacles, start)
     assert plan.feasible, (plan.status, plan.reason)

@@ -30,8 +30,8 @@ scene:
   start_pose: null           # lu du sim (jamais supposée)
 
 # Pont ROS 2 M3 (m3_bridge.py, PAD_ROS2_BRIDGE=1) — paramètres de
-# publication. Les résolutions d'images viennent du MJCF (source de
-# vérité) ; ce bloc ne définit que les cadences et le LiDAR.
+# publication. Les résolutions viennent du MJCF quand elles sont définies ;
+# RICO utilise camera.resolution plus bas car ses caméras n'ont pas cet attribut.
 m3_bridge:
   state_pub_rate: 50.0       # Hz : /clock, /joint_states, /tf, /imu/data
   camera:

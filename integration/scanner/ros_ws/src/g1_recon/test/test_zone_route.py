@@ -5,6 +5,7 @@ import math
 import pytest
 
 from g1_recon.zone_route import (
+    CLEARANCE_M,
     SAFETY_MARGIN_M,
     camera_ground_footprint,
     lane_spacing_m,
@@ -37,12 +38,12 @@ def test_lane_spacing_gives_60_percent_overlap():
 
 def test_lanes_respect_margins_and_obstacles():
     waypoints = plan_lanes(-2.0, -2.0, 2.0, 2.0, 0.5,
-                           obstacles=[(0.0, 0.0, 0.77)])
+                           obstacles=[(0.0, 0.0, CLEARANCE_M)])
     assert waypoints
     for x, y, yaw in waypoints:
         assert -2.0 + SAFETY_MARGIN_M - 1e-9 <= x <= 2.0 - SAFETY_MARGIN_M
         assert -2.0 + SAFETY_MARGIN_M - 1e-9 <= y <= 2.0 - SAFETY_MARGIN_M
-        assert math.hypot(x, y) >= 0.77 - 1e-6, (x, y)
+        assert math.hypot(x, y) >= CLEARANCE_M - 1e-6, (x, y)
     yaws = {round(yaw, 6) for _, _, yaw in waypoints}
     assert yaws == {0.0, round(math.pi, 6)}
 

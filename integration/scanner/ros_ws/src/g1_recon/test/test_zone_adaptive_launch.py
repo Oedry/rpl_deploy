@@ -34,6 +34,7 @@ from rclpy.signals import SignalHandlerOptions  # noqa: E402
 import test_perception_http as harness  # noqa: E402
 from g1_recon import zone_follow as zf_module  # noqa: E402
 from g1_recon.operator_ui import OperatorUI  # noqa: E402
+from g1_recon.safety_geometry import CLEARANCE_M, ROBOT_RADIUS_M  # noqa: E402
 from g1_recon.zone_adaptive import plan_zone_adaptive  # noqa: E402
 from g1_recon.zone_traj_opt import route_safety  # noqa: E402
 
@@ -98,14 +99,15 @@ def test_adaptive_plan_is_fully_safe_unit():
     # physique (rayon obstacle + 0,35 m) pour la sortie radiale et le
     # retour — _radial_entry_ok vérifie distance décroissante et contact.
     start = plan.get("start_pose") or (2.3866, 0.7444, 0.0)
-    circles = [(x, y, r + 0.77) for x, y, r in obstacles]
+    circles = [(x, y, r + CLEARANCE_M) for x, y, r in obstacles]
     home = next((c for c in circles
                  if ((start[0] - c[0]) ** 2 + (start[1] - c[1]) ** 2)
                  < c[2] ** 2), None)
     check = list(circles)
     if home is not None:
         idx = circles.index(home)
-        check[idx] = (home[0], home[1], home[2] - 0.77 + 0.35)
+        check[idx] = (
+            home[0], home[1], home[2] - CLEARANCE_M + ROBOT_RADIUS_M)
     chain = []
     if plan.get("reposition"):
         chain.extend(plan["reposition"]["lane"])

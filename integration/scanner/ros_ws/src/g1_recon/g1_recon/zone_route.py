@@ -3,7 +3,8 @@
 - camera ground footprint from the real camera height, tilt, fov and the
   far_plane_m READ from config (values are passed in, never assumed);
 - parallel lanes with 60 % overlap, heading along the lane;
-- safety margin 0.42 m from zone edges and known obstacles;
+- shared robot radius plus safety margin from known obstacles;
+- 0.42 m safety margin from zone edges;
 - a ring around the point of interest, when there is one;
 - return to the start pose for drift measurement by loop closure.
 """
@@ -12,22 +13,15 @@ from __future__ import annotations
 
 import math
 
-SAFETY_MARGIN_M = 0.42
+from g1_recon.safety_geometry import (
+    CLEARANCE_M,
+    ROBOT_RADIUS_M,
+    SAFETY_MARGIN_M,
+)
+
 LANE_OVERLAP = 0.60
 RING_VIEWS = 8
 RING_RADIUS_M = 0.8
-
-# Rayon robot mesuré sur le modèle RPL 29 DOF (M5a, integration/tools/
-# m5a_footprint.py, integration/results/m5a/footprint_report.json) :
-# debout 0.339 m, hanches écartées 0.362 m, épaules 0.396 m, balancement
-# des jambes en marche 0.451-0.508 m. La valeur 0.35 héritée du scanner
-# historique ne couvrait que la posture immobile. La valeur retenue couvre
-# le transit (pire cas mesuré arrondi à 5 cm). Surcharge possible par
-# G1_ROBOT_RADIUS_M.
-import os as _os
-ROBOT_RADIUS_M = float(
-    _os.environ.get("G1_ROBOT_RADIUS_M", "0.55")
-)
 
 
 def camera_ground_footprint(cam_height_m, pitch_down_rad, vfov_deg,
@@ -160,8 +154,8 @@ def plan_zone_route(zone_bbox, cam_height_m, pitch_down_rad, vfov_deg,
     d_near, d_far, half_width = camera_ground_footprint(
         cam_height_m, pitch_down_rad, vfov_deg, far_plane_m)
     spacing = lane_spacing_m(half_width, overlap)
-    clearance = ROBOT_RADIUS_M + SAFETY_MARGIN_M
-    # Dégagement depuis la SURFACE (r + 0,77), convention unifiée V4.7
+    clearance = CLEARANCE_M
+    # Dégagement depuis la surface, convention unifiée V4.7
     # (mission lot 2/3) — le rayon physique n'est plus ignoré.
     obstacle_circles = [(x, y, r + clearance) for x, y, r in obstacles]
     lanes = plan_lanes(zone_bbox[0], zone_bbox[1], zone_bbox[2], zone_bbox[3],

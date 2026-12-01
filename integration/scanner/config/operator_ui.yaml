@@ -1,10 +1,24 @@
 operator_ui:
+  gt_debug: false
   host: 127.0.0.1
   port: 8090
   image_buffer: 30
+  camera_tf_tolerance_ns: 60000000
+  perception_grid:
+    # Keep map coordinates; anchor this bounded window on the first ingested
+    # camera TF.
+    extent_m: 16.0
+    resolution_m: 0.05
+    origin_xy_m: [-8.0, -8.0]
+    origin_mode: camera_start
+    depth_min_m: 0.15
+    depth_max_m: 8.0
+    floor_max_height_m: 0.06
+    obstacle_max_height_m: 1.35
   mjpeg_rate_hz: 10
   jpeg_quality: 70
   selection_window: 7
   default_radius_m: 0.15
+  default_zone_side_m: 1.5
   default_view_count: 12
   scan_timeout_s: 700

@@ -3,6 +3,8 @@ import math
 from dataclasses import dataclass
 from typing import Iterable, List, Sequence, Tuple
 
+from g1_recon.safety_geometry import CLEARANCE_M
+
 
 @dataclass(frozen=True)
 class Pose2:
@@ -234,7 +236,7 @@ def plan_avoiding_route(
     object_radius_m: float,
     obstacles: Sequence[Tuple[float, float, float]],
     clearance_m: float = 0.3,
-    obstacle_clearance_m: float = 0.77,
+    obstacle_clearance_m: float = CLEARANCE_M,
     max_step_m: float = 0.2,
 ) -> Tuple[List[Pose2], List[Pose2], int]:
     """Object scan route around free-standing obstacles.

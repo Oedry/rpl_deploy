@@ -26,11 +26,12 @@ from g1_recon.zone_route import (
     _clip_segment,
     plan_zone_route,
 )
+from g1_recon.safety_geometry import CLEARANCE_M
 
 # Valeurs réelles du run zone_20261129_170915 (reconstruction 170919).
 BBOX_F9 = (-1.2203, -1.2221, 1.3382, 1.2325)
 PEDESTAL_R_PHYS = 0.249          # replay bag : obstacle stable mesuré
-PEDESTAL_R_INFLATE_OLD = 1.017   # zone_file historique (r + 0,35 + 0,42)
+PEDESTAL_R_INFLATE_OLD = 1.017   # zone_file historique (ancien rayon + marge)
 CAM_HEIGHT_M = 1.26687
 PITCH_RAD = 0.830776724
 VFOV_DEG = 43.0
@@ -42,12 +43,13 @@ FAR_PLANE_M = 6.0
 def test_planner_inflates_physical_radius_once():
     """Le planificateur ajoute UNE fois (robot + marge) au rayon physique."""
     clearance = PEDESTAL_R_PHYS + ROBOT_RADIUS_M + SAFETY_MARGIN_M
-    assert math.isclose(clearance, PEDESTAL_R_PHYS + 0.77, abs_tol=1e-9)
-    # allée à 1,05 m du centre : hors cercle (1,019) -> segment entier ;
-    # allée à 1,00 m : dans le cercle -> coupée en deux.
-    whole = _clip_segment((-2.0, 2.0), 1.05, [(0.0, 0.0, clearance)])
+    assert math.isclose(clearance, PEDESTAL_R_PHYS + CLEARANCE_M,
+                        abs_tol=1e-9)
+    # L'allée à l'extérieur du cercle reste entière; celle à l'intérieur
+    # est coupée en deux.
+    whole = _clip_segment((-2.0, 2.0), 1.25, [(0.0, 0.0, clearance)])
     assert whole == [[-2.0, 2.0]]
-    clipped = _clip_segment((-2.0, 2.0), 1.00, [(0.0, 0.0, clearance)])
+    clipped = _clip_segment((-2.0, 2.0), 1.20, [(0.0, 0.0, clearance)])
     assert len(clipped) == 2
 
 
@@ -63,7 +65,7 @@ def test_zone_file_physical_radius_gives_lanes_old_double_inflated_refused():
     assert len(route_phys) > 0, "une zone raisonnable doit produire des allées"
     # sécurité inchangée : aucun waypoint dans le cercle de dégagement
     for x, y, *_ in route_phys:
-        assert math.hypot(x, y) >= PEDESTAL_R_PHYS + 0.77 - 1e-6
+        assert math.hypot(x, y) >= PEDESTAL_R_PHYS + CLEARANCE_M - 1e-6
     # double inflation historique : plus aucune allée (refus de parcours)
     assert len(route_old) == 0
 

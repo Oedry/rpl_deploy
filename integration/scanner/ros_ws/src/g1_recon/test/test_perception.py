@@ -1,19 +1,22 @@
 """V4.3 : tests de la cartographie capteurs (perception.py, pur hors ROS).
 
-Scénarios : reprojection RGB-D exacte, marquage libre par rayon, cellules
-inconnues préservées, extraction d'obstacles au format planificateur,
-mise à jour au déplacement du robot, filtrage NaN/Inf, borne mémoire,
-gate de sécurité inconnu, adaptateur LiDAR synthétique.
+Scénarios : reprojection RGB-D exacte et diagnostiquée, ancrage caméra dans
+map, bandes XY/hauteur, cellules inconnues préservées, extraction d'obstacles,
+mise à jour au déplacement du robot, borne mémoire et gate de sécurité.
 """
 import math
+import struct
 
 import numpy as np
 import pytest
 
 from g1_recon.perception import (
     CODE_FREE, CODE_OCCUPIED, CODE_UNKNOWN, GRID_RES_M, LaserScanSource,
-    OccupancyGrid, PerceptionEngine, reproject_depth, reproject_lidar_points,
+    OccupancyGrid, PerceptionEngine, click_point_from_depth,
+    clicked_zone_polygon, decode_depth_image, depth_value_statistics,
+    heading_endpoint_xy, reproject_depth, reproject_lidar_points,
 )
+from g1_recon.operator_selection import SelectionError
 
 FX = FY = 616.0
 CX = CY = 320.0
@@ -39,6 +42,40 @@ def _nadir_tf(x=0.0, y=0.0, yaw=0.0, height=CAM_H):
 
 def _depth_plane(d=CAM_H):
     return np.full((H, W), d, dtype=np.float32)
+
+
+def test_clicked_zone_polygon_is_centered_and_uses_configured_side():
+    polygon = clicked_zone_polygon((3.2, -1.7), 1.5)
+    assert polygon == [
+        [2.45, -2.45], [3.95, -2.45],
+        [3.95, -0.95], [2.45, -0.95],
+    ]
+
+
+@pytest.mark.parametrize("depth_m", [0.149, 8.001])
+def test_camera_click_rejects_depth_outside_configured_range(depth_m):
+    depth = np.full((15, 15), depth_m, dtype=np.float32)
+    with pytest.raises(SelectionError, match="outside valid range"):
+        click_point_from_depth(
+            depth, 7, 7, (2.0, 2.0, 7.0, 7.0), np.eye(4),
+            window=7, z_min_m=0.15, z_max_m=8.0)
+
+
+def test_camera_click_depth_is_axial_metres_and_reprojects_with_intrinsics():
+    depth = np.full((15, 15), 1.25, dtype=np.float32)
+    point, depth_m = click_point_from_depth(
+        depth, 8, 7, (2.0, 4.0, 7.0, 7.0), np.eye(4),
+        window=7, z_min_m=0.15, z_max_m=8.0)
+    assert depth_m == pytest.approx(1.25)
+    assert point == pytest.approx([0.625, 0.0, 1.25])
+
+
+def test_camera_click_rejects_missing_valid_depth():
+    depth = np.zeros((15, 15), dtype=np.float32)
+    with pytest.raises(SelectionError, match="no valid depth"):
+        click_point_from_depth(
+            depth, 7, 7, (2.0, 2.0, 7.0, 7.0), np.eye(4),
+            window=7, z_min_m=0.15, z_max_m=8.0)
 
 
 def _depth_with_box(distance_m=1.5, half_frac=0.1, box_top=0.9):
@@ -77,13 +114,163 @@ def test_reproject_rejects_nan_and_out_of_range():
     depth[200:210, 200:210] = 0.01   # < z_min
     depth[300:310, 300:310] = 50.0   # > z_max
     tf = _nadir_tf()
-    pts, _ = reproject_depth(depth, (FX, FY, CX, CY), tf, stride=2)
+    diagnostics = {}
+    pts, _ = reproject_depth(
+        depth, (FX, FY, CX, CY), tf, stride=2, diagnostics=diagnostics)
     assert np.isfinite(pts).all()
     assert (pts[:, 2] <= 8.0).all()
+    assert diagnostics["depth_filter_z_min_m"] == 0.15
+    assert diagnostics["depth_filter_z_max_m"] == 8.0
+    assert diagnostics["depth_raw_stats"]["nan_count"] == 100
+    assert diagnostics["depth_raw_stats"]["positive_finite_count"] \
+        == depth.size - 100
+    assert diagnostics["depth_pixels_positive_below_min"] == 100
+    assert diagnostics["depth_pixels_in_range"] == depth.size - 300
+    assert diagnostics["depth_pixels_above_max"] == 100
+
+
+@pytest.mark.parametrize(
+    ("byte_order", "bigendian"),
+    [("<", False), (">", True)],
+)
+def test_decode_depth_32fc1_honors_endianness_and_row_step(byte_order, bigendian):
+    row0 = struct.pack(f"{byte_order}ff", 1.25, 2.5) + b"\x00" * 4
+    row1 = struct.pack(f"{byte_order}ff", 3.75, 4.0) + b"\x00" * 4
+    decoded = decode_depth_image(
+        row0 + row1, height=2, width=2, step=12,
+        encoding="32FC1", is_bigendian=bigendian)
+    assert decoded.dtype == np.dtype(np.float32)
+    assert decoded.tolist() == [[1.25, 2.5], [3.75, 4.0]]
+
+
+def test_depth_decoder_rejects_wrong_encoding_and_malformed_rows():
+    with pytest.raises(ValueError, match="unsupported depth image encoding"):
+        decode_depth_image(b"\x00" * 8, 1, 2, 8, "16UC1", False)
+    with pytest.raises(ValueError, match="smaller than row size"):
+        decode_depth_image(b"\x00" * 4, 1, 2, 4, "32FC1", False)
+    with pytest.raises(ValueError, match="expected 8"):
+        decode_depth_image(b"\x00" * 4, 1, 2, 8, "32FC1", False)
+
+
+def test_raw_depth_statistics_include_nonfinite_and_positive_ranges():
+    depth = np.asarray(
+        [[0.0, np.nan, np.inf, -np.inf, -1.0, 0.2, 1.0, 4.0, 8.0]],
+        dtype=np.float32)
+    stats = depth_value_statistics(depth)
+    assert stats["pixel_count"] == 9
+    assert stats["zero_count"] == 1
+    assert stats["nan_count"] == 1
+    assert stats["inf_count"] == 2
+    assert stats["positive_finite_count"] == 4
+    assert stats["negative_finite_count"] == 1
+    assert stats["finite"]["min"] == -1.0
+    assert stats["finite"]["max"] == 8.0
+    assert stats["finite"]["percentiles"]["p50"] == 0.6
+    assert stats["positive_finite"]["percentiles"]["p50"] == 2.5
+
+
+def test_depth_filter_uses_optical_axis_z_not_euclidean_ray_length():
+    depth = np.asarray([[np.nan, 2.0]], dtype=np.float32)
+    points, _ = reproject_depth(
+        depth, (1.0, 1.0, 0.0, 0.0), np.eye(4),
+        stride=1, z_min=0.15, z_max=2.5)
+    assert points.tolist() == [[2.0, 0.0, 2.0]]
+    assert np.linalg.norm(points[0]) > 2.5
+
+
+def test_reprojection_diagnostics_count_valid_depth_and_map_points():
+    depth = np.asarray([[0.0, np.nan, 0.2, 9.0]], dtype=np.float32)
+    diagnostics = {}
+    pts, _ = reproject_depth(
+        depth, (1.0, 1.0, 2.0, 0.0), np.eye(4), stride=1,
+        diagnostics=diagnostics)
+    assert len(pts) == 1
+    assert diagnostics["depth_shape_hw"] == [1, 4]
+    assert diagnostics["depth_pixels_finite_positive"] == 2
+    assert diagnostics["depth_pixels_in_range"] == 1
+    assert diagnostics["depth_sampled_valid_pixels"] == 1
+    assert diagnostics["points_camera"] == 1
+    assert diagnostics["points_after_tf"] == 1
+    assert diagnostics["points_map_xyz_min"] == [0.0, 0.0, 0.2]
 
 
 # ---------------------------------------------------------------------------
 # Grille d'occupation
+
+
+def test_grid_diagnostics_separate_xy_and_height_rejections():
+    grid = OccupancyGrid(
+        extent_m=2.0, res_m=0.5, origin_xy=(-1.0, -1.0),
+        z_floor_m=0.1, z_obstacle_max_m=1.2)
+    stats = grid.integrate(np.asarray([
+        [0.0, 0.0, 0.05],
+        [0.5, 0.0, 0.6],
+        [10.0, 0.0, 0.6],
+        [0.0, 0.0, 1.3],
+    ]), (0.0, 0.0), stamp_s=100.0)
+    assert stats["points_finite"] == 4
+    assert stats["points_xy_in_bounds"] == 3
+    assert stats["points_xy_out_of_bounds"] == 1
+    assert stats["points_below_floor"] == 1
+    assert stats["points_obstacle_band"] == 2
+    assert stats["points_above_obstacle_max"] == 1
+    assert stats["points_below_floor_in_bounds"] == 1
+    assert stats["points_obstacle_band_in_bounds"] == 1
+    assert stats["points_above_obstacle_max_in_bounds"] == 1
+    assert stats["free"] == 1
+    assert stats["occupied"] == 1
+    assert not grid.inside(-1.01, 0.0)
+
+
+def test_camera_start_grid_uses_measured_world_tf_and_classifies_cells():
+    camera_x, camera_y = 32.6153, 1.0941
+    grid = OccupancyGrid(origin_mode="camera_start")
+    engine = PerceptionEngine(grid=grid)
+    tf = _nadir_tf(x=camera_x, y=camera_y)
+
+    for stamp in (100.0, 101.0, 102.0):
+        result = engine.ingest_rgbd(
+            _depth_plane(), (FX, FY, CX, CY), tf,
+            (camera_x, camera_y, 0.0), stamp_s=stamp, force=True)
+
+    assert result["ingested"]
+    assert grid.origin == pytest.approx((24.6, -6.95))
+    assert grid.origin_anchor_xy == pytest.approx((camera_x, camera_y))
+    assert grid.inside(camera_x, camera_y)
+    assert result["points_xy_in_bounds"] > 0
+    assert result["points_below_floor_in_bounds"] > 0
+    assert (grid.classify() == CODE_FREE).sum() > 0
+    assert engine.last_diagnostics["camera_tf_xyz_map"] == [
+        camera_x, camera_y, CAM_H]
+    assert engine.last_diagnostics["points_after_tf"] == result["points"]
+    assert engine.status(102.0)["diagnostics"]["cells_after_frame"]["known"] > 0
+
+
+def test_empty_depth_is_reported_without_marking_cells_free():
+    engine = PerceptionEngine()
+    result = engine.ingest_rgbd(
+        np.zeros((4, 4), dtype=np.float32), (1.0, 1.0, 2.0, 2.0),
+        np.eye(4), (0.0, 0.0, 0.0), stamp_s=100.0, force=True)
+    status = engine.status(100.0)
+    assert result["ingested"]
+    assert status["diagnostics"]["depth_pixels_finite_positive"] == 0
+    assert status["diagnostics"]["points_after_tf"] == 0
+    assert status["diagnostics"]["cells_after_frame"]["known"] == 0
+    assert status["map"]["cells_known"] == 0
+
+
+def test_perception_engine_applies_configured_depth_bounds():
+    engine = PerceptionEngine(depth_min_m=2.0, depth_max_m=3.0)
+    result = engine.ingest_rgbd(
+        np.full((4, 4), 1.5, dtype=np.float32),
+        (1.0, 1.0, 2.0, 2.0), np.eye(4), (0.0, 0.0, 0.0),
+        stamp_s=100.0, force=True)
+    diagnostics = engine.status(100.0)["diagnostics"]
+    assert result["ingested"]
+    assert diagnostics["depth_filter_z_min_m"] == 2.0
+    assert diagnostics["depth_filter_z_max_m"] == 3.0
+    assert diagnostics["depth_pixels_in_range"] == 0
+    assert diagnostics["points_camera"] == 0
 
 
 def test_floor_marks_free_and_box_marks_occupied():
@@ -115,6 +302,88 @@ def test_unknown_cells_stay_unknown():
     assert (codes == CODE_UNKNOWN).sum() > codes.size * 0.6
     # et rien ne remplit ces cellules
     assert (grid.hit == 0).sum() == grid.hit.size - (grid.hit > 0).sum()
+
+
+def test_world_xy_maps_to_bev_rows_and_columns_with_y_up():
+    grid = OccupancyGrid(extent_m=4.0, res_m=0.5,
+                         origin_xy=(-2.0, -2.0))
+    row, col = grid.cell_of(0.25, -0.75)
+    assert (row, col) == (2, 4)
+    assert grid.cell_center(row, col) == pytest.approx((0.25, -0.75))
+
+
+def test_bev_height_bands_separate_floor_obstacle_and_overhead():
+    grid = OccupancyGrid(
+        extent_m=4.0, res_m=0.25, origin_xy=(-2.0, -2.0),
+        z_floor_m=0.1, z_obstacle_max_m=1.2)
+    points = np.asarray(
+        [[0.0, 0.0, 0.05]] * 3
+        + [[0.5, 0.25, 0.6]] * 3
+        + [[-0.5, 0.5, 1.3]] * 3
+    )
+    grid.integrate(points, (0.0, 0.0), stamp_s=100.0)
+    floor_cell = grid.cell_of(0.0, 0.0)
+    obstacle_cell = grid.cell_of(0.5, 0.25)
+    overhead_cell = grid.cell_of(-0.5, 0.5)
+    codes = grid.classify()
+    assert codes[floor_cell] == CODE_FREE
+    assert codes[obstacle_cell] == CODE_OCCUPIED
+    assert codes[overhead_cell] == CODE_UNKNOWN
+    assert np.isnan(grid.last_seen[overhead_cell])
+    snapshot = grid.snapshot(100.0)
+    assert snapshot["frame_id"] == "map"
+    assert snapshot["res_m"] == 0.25
+    assert snapshot["origin_xy"] == [-2.0, -2.0]
+    assert snapshot["z_floor_m"] == 0.1
+    assert snapshot["z_obstacle_max_m"] == 1.2
+    assert snapshot["observed_bounds_xy"] == [0.0, 0.0, 0.75, 0.5]
+
+
+def test_bev_revision_changes_when_rgb_changes_without_occupancy_change():
+    grid = OccupancyGrid(extent_m=2.0, res_m=0.1,
+                         origin_xy=(-1.0, -1.0))
+    point = np.asarray([[0.0, 0.0, 0.5]])
+    red = np.asarray([[255, 0, 0]], dtype=np.uint8)
+    blue = np.asarray([[0, 0, 255]], dtype=np.uint8)
+    for stamp in (1.0, 2.0, 3.0):
+        grid.integrate(point, (0.0, 0.0), stamp, colors=red)
+    before = grid.snapshot(3.0)
+    codes_before = grid.classify().copy()
+    grid.integrate(point, (0.0, 0.0), 4.0, colors=blue)
+    after = grid.snapshot(4.0)
+    assert np.array_equal(grid.classify(), codes_before)
+    assert after["revision"] > before["revision"]
+    assert after["bev_b64"] != before["bev_b64"]
+
+
+@pytest.mark.parametrize(
+    ("pose", "expected"),
+    [
+        ((1.0, 2.0, 0.0), (2.0, 2.0)),
+        ((1.0, 2.0, math.pi / 2.0), (1.0, 3.0)),
+        ((1.0, 2.0, -math.pi / 2.0), (1.0, 1.0)),
+    ],
+)
+def test_robot_heading_endpoint_follows_map_yaw(pose, expected):
+    assert heading_endpoint_xy(pose) == pytest.approx(expected)
+
+
+def test_missing_robot_pose_has_no_heading_endpoint():
+    assert heading_endpoint_xy(None) is None
+
+
+def test_reset_preserves_bev_geometry_and_marks_a_new_generation():
+    grid = OccupancyGrid(
+        extent_m=4.0, res_m=0.25, origin_xy=(-2.0, -2.0),
+        z_floor_m=0.08, z_obstacle_max_m=1.1)
+    engine = PerceptionEngine(grid=grid)
+    engine.reset()
+    assert engine.grid.generation == 1
+    assert engine.grid.revision == 0
+    assert engine.grid.origin == (-2.0, -2.0)
+    assert engine.grid.res == 0.25
+    assert engine.grid.z_floor_m == 0.08
+    assert engine.grid.z_obstacle_max_m == 1.1
 
 
 def test_obstacles_extracted_in_planner_format():

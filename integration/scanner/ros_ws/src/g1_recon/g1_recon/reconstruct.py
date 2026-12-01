@@ -68,6 +68,15 @@ def requested_camera_matrix(base_pose, model, data, base_qpos_adr,
 def requested_pose_model(scan_config):
     import mujoco
 
+    from g1_recon.gt_debug import enabled as gt_debug_enabled
+    scan_cfg = yaml.safe_load(
+        Path(f"{G1_SCANNER_ROOT}/config/scan.yaml").read_text()
+    )
+    if not gt_debug_enabled(scan_cfg.get("gt_debug", False)):
+        raise RuntimeError(
+            "requested-pose reconstruction requires gt_debug=true; "
+            "use TF poses for normal scans"
+        )
     from g1_recon.scene_registry import current_scene_xml
     model = mujoco.MjModel.from_xml_path(current_scene_xml()[0])
     data = mujoco.MjData(model)
@@ -213,6 +222,16 @@ def nearest_message(records, timestamp_ns, tolerance_ns):
 
 def stamp_to_ns(stamp):
     return int(stamp.sec) * 1_000_000_000 + int(stamp.nanosec)
+
+
+def timestamp_tolerances(reconstruction_cfg):
+    """Return independent RGB-depth and camera-TF association windows."""
+    image_depth_ns = int(reconstruction_cfg["timestamp_tolerance_ns"])
+    tf_ns = int(reconstruction_cfg.get(
+        "tf_timestamp_tolerance_ns", image_depth_ns))
+    if image_depth_ns < 0 or tf_ns < 0:
+        raise ValueError("timestamp tolerances must be non-negative")
+    return image_depth_ns, tf_ns
 
 
 def camera_transform(message):
@@ -447,7 +466,8 @@ def reconstruct(bag_path, config_path, voxel_size=None, truncation=None,
     if pose_source not in ("tf", "requested"):
         raise ValueError(f"unsupported pose source: {pose_source}")
     cfg = yaml.safe_load(config_path.read_text())
-    tolerance_ns = int(cfg["reconstruction"]["timestamp_tolerance_ns"])
+    depth_tolerance_ns, tf_tolerance_ns = timestamp_tolerances(
+        cfg["reconstruction"])
     if voxel_size is None:
         voxel_size = float(cfg["reconstruction"]["voxel_size_m"])
     if truncation is None:
@@ -506,6 +526,15 @@ def reconstruct(bag_path, config_path, voxel_size=None, truncation=None,
     truth = None
     pose_model = None
     if pose_source == "requested":
+        from g1_recon.gt_debug import enabled as gt_debug_enabled
+        scan_cfg = yaml.safe_load(
+            Path(f"{G1_SCANNER_ROOT}/config/scan.yaml").read_text()
+        )
+        if not gt_debug_enabled(scan_cfg.get("gt_debug", False)):
+            raise RuntimeError(
+                "requested-pose reconstruction is diagnostic-only "
+                "(gt_debug=false)"
+            )
         truth_path = Path(bag_path) / "ground_truth.yaml"
         truth = yaml.safe_load(truth_path.read_text())
         scan_config = yaml.safe_load(Path(f"{G1_SCANNER_ROOT}/config/scan.yaml").read_text())
@@ -516,14 +545,11 @@ def reconstruct(bag_path, config_path, voxel_size=None, truncation=None,
         color_stamp_ns = stamp_to_ns(color.header.stamp)
         depth, depth_delta = nearest_header_message(
             messages["/camera/depth/image_rect_raw"],
-            color_stamp_ns,
-            tolerance_ns,
+            color_stamp_ns, depth_tolerance_ns,
             lambda message: message.header.stamp,
         )
         tf_message, tf_delta = nearest_header_message(
-            messages["/tf"],
-            color_stamp_ns,
-            tolerance_ns,
+            messages["/tf"], color_stamp_ns, tf_tolerance_ns,
             lambda message: camera_transform(message).header.stamp,
         )
         print(
@@ -682,14 +708,19 @@ def reconstruct(bag_path, config_path, voxel_size=None, truncation=None,
         support_boxes_from_scene,
         support_triangle_mask,
     )
+    from g1_recon.gt_debug import enabled as gt_debug_enabled
+    scan_cfg = yaml.safe_load(
+        Path(f"{G1_SCANNER_ROOT}/config/scan.yaml").read_text()
+    )
+    gt_debug = gt_debug_enabled(scan_cfg.get("gt_debug", False))
     bag_gt_path = Path(bag_path) / "ground_truth.yaml"
     scene_gt = None
-    if bag_gt_path.is_file():
+    if gt_debug and bag_gt_path.is_file():
         bag_gt = yaml.safe_load(bag_gt_path.read_text())
         scene_gt = bag_gt.get("scene") if bag_gt else None
-    if scene_gt is None:
+    if gt_debug and scene_gt is None:
         from g1_recon.v3_nav import scene_ground_truth
-        scene_gt = scene_ground_truth()
+        scene_gt = scene_ground_truth(gt_debug=True)
     support_boxes = support_boxes_from_scene(scene_gt)
     if support_boxes and len(mesh.triangles):
         vertices = np.asarray(mesh.vertices)
@@ -875,51 +906,62 @@ def main():
         args.truncation_m,
         args.pose_source,
     )
-    ground_truth_path = bag_path / "ground_truth.yaml"
-    if not ground_truth_path.is_file():
-        raise SystemExit(f"ground_truth.yaml is missing beside bag: {ground_truth_path}")
+    from g1_recon.gt_debug import enabled as gt_debug_enabled
+    scan_cfg = yaml.safe_load(
+        Path(f"{G1_SCANNER_ROOT}/config/scan.yaml").read_text()
+    )
+    gt_debug = gt_debug_enabled(scan_cfg.get("gt_debug", False))
+    metadata_path = bag_path / (
+        "ground_truth.yaml" if gt_debug else "scan_metadata.yaml"
+    )
+    if not metadata_path.is_file():
+        raise SystemExit(f"scan metadata is missing beside bag: {metadata_path}")
     from g1_recon.verify_scale import verify_scale
     cfg = yaml.safe_load(Path(args.config).read_text())
     threshold_mm = float(cfg["reconstruction"]["scale_error_threshold_mm"])
-    # V3: with a role scene in the bag ground truth, the scene TARGET is
-    # the verification truth (recon.yaml's box is the legacy scene only).
-    bag_gt = yaml.safe_load(ground_truth_path.read_text())
-    verification_gt_path = ground_truth_path
-    # Intégration RPL (M5c) : scan_manager marque scale_verification=
-    # "skip_*" quand la scène active n'a pas de cible GT enregistrée
-    # (terrain RPL, zone cliquée sans objet) — la vérification d'échelle
-    # contre la boîte legacy serait un échec faux. Skip explicite et
-    # journalisé, jamais silencieux.
-    skip_scale = str(bag_gt.get("scale_verification", "")).startswith("skip")
-    if skip_scale:
-        print(
-            "scale_verification=skipped "
-            f"({bag_gt['scale_verification']})"
-        )
-    scene_target = None
-    if bag_gt.get("scene"):
-        scene_target = next(
-            (o for o in bag_gt["scene"]["objects"].values()
-             if o.get("role") == "target"),
-            None,
-        )
-    if scene_target:
-        if "radius_m" in scene_target:
-            dims = [2.0 * float(scene_target["radius_m"]),
-                    2.0 * float(scene_target["radius_m"]),
-                    float(scene_target["height_m"])]
-        else:
-            dims = list(scene_target["dimensions_xyz_m"])
-        bag_gt["object"] = {
-            "dimensions_xyz_m": dims,
-            "position_xyz_m": list(scene_target["position_xyz_m"]),
-        }
-        verification_gt_path = ground_truth_path.with_suffix(".verify.yaml")
-        verification_gt_path.write_text(yaml.safe_dump(bag_gt, sort_keys=False))
-        print("scale_truth=scene_target")
-    if not skip_scale and not verify_scale(mesh, verification_gt_path,
-                                           threshold_mm):
-        raise SystemExit(1)
+    bag_metadata = yaml.safe_load(metadata_path.read_text()) or {}
+    if gt_debug:
+        verification_gt_path = metadata_path
+        skip_scale = str(
+            bag_metadata.get("scale_verification", "")
+        ).startswith("skip")
+        scene_target = None
+        if bag_metadata.get("scene"):
+            scene_target = next(
+                (obj for obj in bag_metadata["scene"]["objects"].values()
+                 if obj.get("role") == "target"),
+                None,
+            )
+        if scene_target:
+            if "radius_m" in scene_target:
+                dims = [2.0 * float(scene_target["radius_m"]),
+                        2.0 * float(scene_target["radius_m"]),
+                        float(scene_target["height_m"])]
+            else:
+                dims = list(scene_target["dimensions_xyz_m"])
+            bag_metadata["object"] = {
+                "dimensions_xyz_m": dims,
+                "position_xyz_m": list(scene_target["position_xyz_m"]),
+            }
+            verification_gt_path = metadata_path.with_suffix(".verify.yaml")
+            verification_gt_path.write_text(
+                yaml.safe_dump(bag_metadata, sort_keys=False)
+            )
+        if skip_scale:
+            print(
+                "scale_verification=skipped "
+                f"({bag_metadata['scale_verification']})"
+            )
+            return
+        if not verify_scale(mesh, verification_gt_path, threshold_mm):
+            raise SystemExit(1)
+    else:
+        dims = (bag_metadata.get("object") or {}).get("dimensions_xyz_m")
+        if not dims or len(dims) != 3 or any(float(value) <= 0 for value in dims):
+            print("scale_verification=skipped (no measured object extents)")
+            return
+        if not verify_scale(mesh, metadata_path, threshold_mm):
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

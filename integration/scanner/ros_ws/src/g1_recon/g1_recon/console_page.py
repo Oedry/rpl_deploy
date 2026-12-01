@@ -7,7 +7,7 @@ handler returns this string on GET /). Design goals:
   geometry (GET /environment/map), map-frame rectangle with draggable
   borders/corners, scale bar, robot pose and camera footprint;
 - feasibility is visible BEFORE launch: every selection change triggers a
-  debounced POST /zone/validate (pure planner reuse, marge 0,42 m) and the
+  debounced POST /zone/validate (pure planner reuse) and the
   proposed lanes are drawn on both views;
 - the axonometric view and the camera stream stay secondary and
   synchronized with the same selection state;
@@ -169,6 +169,10 @@ table.feas td:last-child{text-align:right;font-weight:600;font-family:var(--mono
 .notice{border-radius:6px;padding:8px 10px;font-size:12.5px;margin-top:8px}
 .notice.ok{background:var(--ok-bg);color:var(--ok)}
 .notice.bad{background:#fbeae8;color:var(--danger)}
+.scan-outcome{border-radius:6px;padding:8px 10px;font-size:12.5px;margin-top:8px}
+.scan-outcome.running{background:#fff4d6;color:#745500}
+.scan-outcome.success{background:var(--ok-bg);color:var(--ok)}
+.scan-outcome.abandoned{background:#fbeae8;color:var(--danger)}
 .zonestate{font-size:12.5px;color:var(--warn);margin:6px 0 0}
 details.adv{margin-top:6px;border-top:1px dashed var(--line);padding-top:8px}
 details.adv summary{cursor:pointer;font-size:12px;color:var(--muted)}
@@ -215,14 +219,15 @@ pre.status{background:#16202c;color:#c7d5e2;font-size:11px;padding:8px;
         <div class="maplegend">
           <div class="li"><span class="sw" style="background:#fafcf9;border:1px solid #9fb5a5"></span>free (observed)</div>
           <div class="li"><span class="sw" style="background:#d65c1a"></span>occupied (observed)</div>
-          <div class="li"><span class="sw" style="background:#dfe3e8;border:1px solid #b9c2cc"></span>unknown (not observed)</div>
+          <div class="li"><span class="sw" style="background:#dfe3e8;border:1px solid #b9c2cc"></span>unknown / insufficient evidence</div>
           <div class="li"><span class="sw" style="background:#0b5cad;opacity:.25"></span>selected area</div>
           <div class="li"><span class="sw" style="background:#0e8a72"></span>planned route</div>
           <div class="li"><span class="sw" style="background:#16202c"></span>robot</div>
         </div>
         <div class="maplayer">
           <button id="lOcc" class="on" onclick="setMapLayer('occ')">Occupancy</button>
-          <button id="lBev" onclick="setMapLayer('bev')">Color BEV</button>
+          <button id="lBev" onclick="setMapLayer('bev')"
+            title="RGB-D 3D points projected onto the map XY plane">RGB-D BEV</button>
           <button id="panBtn" onclick="setPanMode(!S.panMode)" title="Pan the view: enable then drag (or Space + drag, or middle button). Zoom: mouse wheel.">✥ Pan</button>
           <label class="reflabel" title="MuJoCo geometry — diagnostics only, never the operational map">
             <input type="checkbox" id="refToggle" onchange="setReference(this.checked)">
@@ -287,6 +292,8 @@ pre.status{background:#16202c;color:#c7d5e2;font-size:11px;padding:8px;
       <a id="extractlink" class="dl" download hidden><button
           onclick="downloadExtract()">Download extract</button></a>
       <div class="notice" id="notice" hidden></div>
+      <div class="scan-outcome" id="scanOutcome" aria-live="polite"
+        hidden></div>
       <details class="adv">
         <summary>Advanced settings</summary>
         <label>Analysis radius (object scan)
@@ -398,16 +405,42 @@ function clearNoticeIfStale(){
   if (noticeShownAt && Date.now() - noticeShownAt >= NOTICE_MIN_MS){
     const el = document.getElementById('notice');
     el.hidden = true; el.textContent = ''; noticeShownAt = 0;}}
+function renderScanOutcome(result){
+  const el = document.getElementById('scanOutcome');
+  if (!result){ el.hidden = true; el.textContent = ''; return; }
+  const state = ['en cours', 'réussi', 'abandonné'].includes(result.state) ?
+    result.state : result.success === true ? 'réussi' :
+      result.success === false ? 'abandonné' : 'en cours';
+  const style = state === 'réussi' ? 'success' :
+    state === 'abandonné' ? 'abandoned' : 'running';
+  el.className = 'scan-outcome ' + style;
+  el.textContent = 'Object scan ' + state +
+    (result.message ? ' — ' + result.message : '');
+  el.hidden = false;
+}
+function scanOutcomeFromResponse(result){
+  if (result && ['en cours', 'réussi', 'abandonné'].includes(result.state))
+    return result;
+  if (result && result.success === true)
+    return {state: 'réussi', success: true, message: result.message || ''};
+  if (result && result.success === false)
+    return {state: 'abandonné', success: false,
+      message: result.message || result.error || 'Scan failed.'};
+  return {state: 'abandonné', success: false,
+    message: result && (result.error || result.message) ||
+      'No scan result was returned.'};
+}
 
 // ============================== conversion ===============================
 function world2scr(x, y){
   const c = document.getElementById('map');
-  return [c.width/2 + (x - S.view.cx) * S.view.ppm,
-          c.height/2 - (y - S.view.cy) * S.view.ppm];}
+  // Rendering and pointer events use CSS pixels; c.width/height are DPR-scaled.
+  return [c.clientWidth/2 + (x - S.view.cx) * S.view.ppm,
+          c.clientHeight/2 - (y - S.view.cy) * S.view.ppm];}
 function scr2world(px, py){
   const c = document.getElementById('map');
-  return [(px - c.width/2)/S.view.ppm + S.view.cx,
-          (c.height/2 - py)/S.view.ppm + S.view.cy];}
+  return [(px - c.clientWidth/2)/S.view.ppm + S.view.cx,
+          (c.clientHeight/2 - py)/S.view.ppm + S.view.cy];}
 
 // ============================== rendu carte ==============================
 const ROLE_COLOR = {target:'#c0392b', support:'#95a5a6',
@@ -420,7 +453,10 @@ const OCC_COLORS = {0: [223,227,232,255],    // inconnu
                     2: [214,92,26,255]};     // occupé (observé)
 function decodePerception(snap){
   if (!snap) return;
-  const key = snap.codes_b64 + '|' + (snap.bev_b64 || '').length;
+  const contentKey = snap.revision === undefined ?
+    snap.codes_b64 + '|' + (snap.bev_b64 || '') :
+    `${snap.generation || 0}:${snap.revision}`;
+  const key = (S.sceneId || '') + '|' + contentKey;
   if (PCache.key === key) return;
   PCache.key = key;
   PCache.occCv = decodeCodesLayer(snap);
@@ -467,7 +503,7 @@ function decodeBevLayer(snap){
 function drawPerceptionLayer(ctx){
   const perc = S.map && S.map.perception;
   const snap = perc && perc.map;
-  if (!snap || !snap.codes_b64) return;
+  if (!snap || snap.frame_id !== 'map' || !snap.codes_b64) return;
   decodePerception(snap);
   const layer = (S.mapLayer === 'bev' && PCache.bevCv) ?
     PCache.bevCv : PCache.occCv;
@@ -481,21 +517,34 @@ function drawPerceptionLayer(ctx){
   ctx.globalAlpha = 1.0;
 }
 function drawSensorObstacles(ctx){
-  // V4.3: obstacles DÉTECTÉS par les capteurs (carte opérationnelle) —
-  // cercle d'exclusion (0,35 m corps + 0,42 m marge, appliqués par le
-  // planificateur ; tracés ici pour lisibilité).
+  // V4.3: obstacles DÉTECTÉS par les capteurs (carte opérationnelle).
   const perc = S.map && S.map.perception;
   const snap = perc && perc.map;
   if (!snap) return;
+  if (S.map.clearance_m == null) return;
+  const clearance = Number(S.map.clearance_m);
+  if (!Number.isFinite(clearance)) return;
   for (const o of (snap.obstacles || [])){
     const [ox, oy] = world2scr(o[0], o[1]);
     ctx.beginPath();
-    ctx.arc(ox, oy, (o[2] + (S.map.clearance_m || 0.42)) * S.view.ppm,
+    ctx.arc(ox, oy, (o[2] + clearance) * S.view.ppm,
       0, Math.PI*2);
     ctx.fillStyle = 'rgba(230,126,34,.13)'; ctx.fill();
     ctx.setLineDash([4,3]); ctx.strokeStyle = 'rgba(230,126,34,.55)';
     ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
   }
+}
+function safetyClearanceSummary(){
+  const map = S.map;
+  if (!map || map.robot_radius_m == null ||
+      map.safety_margin_m == null || map.clearance_m == null ||
+      !Number.isFinite(Number(map.robot_radius_m)) ||
+      !Number.isFinite(Number(map.safety_margin_m)) ||
+      !Number.isFinite(Number(map.clearance_m)))
+    return 'robot radius / safety margin unavailable';
+  return Number(map.robot_radius_m).toFixed(2) + ' m robot radius + ' +
+    Number(map.safety_margin_m).toFixed(2) + ' m extra margin = ' +
+    Number(map.clearance_m).toFixed(2) + ' m total clearance';
 }
 function drawMap(){
   const c = document.getElementById('map');
@@ -659,15 +708,23 @@ function drawLanes(ctx){
     ctx.font = '10px sans-serif'; ctx.fillText('start', rx + 7, ry + 3);}
 }
 function drawRobot(ctx, M){
-  const rp = (S.status && S.status.robot_pose) ||
-             (M && M.robot_pose);
-  if (!rp) return;
+  const useStatusPose = S.status && S.status.robot_pose;
+  const rp = useStatusPose || (M && M.robot_pose);
+  const heading = useStatusPose ?
+    S.status.robot_heading_xy : (M && M.robot_heading_xy);
+  if (!Array.isArray(rp) || rp.length !== 3 ||
+      !rp.every(Number.isFinite)) return;
   const [rx, ry] = world2scr(rp[0], rp[1]);
-  const yaw = rp[2];
+  let screenHeading = null;
+  if (Array.isArray(heading) && heading.length === 2 &&
+      heading.every(Number.isFinite)){
+    const [hx, hy] = world2scr(heading[0], heading[1]);
+    screenHeading = Math.atan2(hy - ry, hx - rx);
+  }
   // empreinte sol caméra (d_near -> d_far, demi-largeur) — données réelles
-  if (M && M.camera && M.camera.footprint){
+  if (screenHeading !== null && M && M.camera && M.camera.footprint){
     const fp = M.camera.footprint;
-    ctx.save(); ctx.translate(rx, ry); ctx.rotate(yaw);
+    ctx.save(); ctx.translate(rx, ry); ctx.rotate(screenHeading);
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(fp.d_near_m*S.view.ppm, -fp.half_width_m*S.view.ppm);
@@ -678,11 +735,16 @@ function drawRobot(ctx, M){
     ctx.fillStyle = 'rgba(46,134,193,.15)'; ctx.fill();
     ctx.restore();
   }
-  ctx.save(); ctx.translate(rx, ry); ctx.rotate(yaw);
+  ctx.save(); ctx.translate(rx, ry);
   ctx.fillStyle = '#177a3d';
-  ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-7, -6); ctx.lineTo(-7, 6);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+  if (screenHeading !== null){
+    ctx.rotate(screenHeading);
+    ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-7, -6);
+    ctx.lineTo(-7, 6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 function drawScaleBar(ctx, w, h){
@@ -800,16 +862,17 @@ function shadeHex(hex, k){
 function proposePointZone(x, y, depthTxt){
   setNotice('Searching for a suitable zone…', true);
   postJson('/selection/propose', {point_map: [x, y]}).then(p => {
-    if (p.ok && p.polygon_map){
+    if (p.polygon_map){
       const poly = p.polygon_map;
       const xs = poly.map(q => q[0]), ys = poly.map(q => q[1]);
       S.sel = [Math.min(...xs), Math.min(...ys),
                Math.max(...xs), Math.max(...ys)];
       saveState(); renderSelInfo(); setMode('zone'); runValidate();
       fitViewToSelection();
-      setNotice('Suggested zone' +
+      setNotice((p.ok ? 'Suggested zone' : 'Zone preview; route needs review') +
         (depthTxt ? ' (measured point at ' + depthTxt + ' m)' : '') +
-        ' — adjust it if needed, then Start scan.', true);
+        (p.message ? ' — ' + p.message : '') +
+        ' — adjust it if needed, then Start scan.', p.ok);
     } else {
       setNotice('No feasible zone at this location: ' +
         (p.message || 'unknown reason') +
@@ -1051,8 +1114,8 @@ function renderFeas(){
     box.innerHTML = '<div class="verdict bad"><b>Route unavailable' +
       (F.code === 'network' ? '' : '') + '</b><br>' +
       esc(F.message || 'unknown reason') + '</div>' +
-      '<p class="hint">Orange circles on the map show the mandatory ' +
-      'safety clearance around obstacles (0.42 m + robot body).</p>';
+      '<p class="hint">Orange circles use: ' +
+      esc(safetyClearanceSummary()) + '.</p>';
     return;}
   const srcLbl = F.obstacle_source === 'capteurs_rgbd' ?
     'obstacles detected by the camera' :
@@ -1065,10 +1128,10 @@ function renderFeas(){
   let head = partial ?
     '<div class="verdict ok"><b>Adapted scan available</b> — ' :
     '<div class="verdict ok"><b>Feasible route</b> — ';
-  head += 'the robot will keep the safety margin of ' +
-    (S.map ? S.map.clearance_m.toFixed(2) : '0.77') + ' m.</div>';
+  head += 'the robot will keep ' + safetyClearanceSummary() + '.</div>';
   const rows = [['Dimensions', F.size_xy_m[0].toFixed(2) + ' × ' +
       F.size_xy_m[1].toFixed(2) + ' m']];
+  rows.push(['Obstacle clearance', safetyClearanceSummary()]);
   if (partial){
     const kept = cov.kept_m2 != null ? cov.kept_m2.toFixed(1) + ' m²' : '—';
     const excl = cov.selected_m2 != null ?
@@ -1151,11 +1214,37 @@ function fitViewToContent(){
   const M = S.map;
   if (!M) return;
   let xs = [], ys = [];
-  for (const o of (M.objects || [])){
-    const r = objRadius(o) + 1.0;
-    xs.push(o.center_xy_m[0]-r, o.center_xy_m[0]+r);
-    ys.push(o.center_xy_m[1]-r, o.center_xy_m[1]+r);}
+  const snap = M.perception && M.perception.map;
+  const bounds = snap && snap.observed_bounds_xy;
+  const hasBounds = Array.isArray(bounds) && bounds.length === 4 &&
+      bounds.every(Number.isFinite);
+  if (hasBounds){
+    xs.push(bounds[0], bounds[2]);
+    ys.push(bounds[1], bounds[3]);
+  }
+  const pose = M.robot_pose ||
+    (S.status && S.status.robot_pose);
+  const hasPose = Array.isArray(pose) && pose.length === 3 &&
+      pose.every(Number.isFinite);
+  if (hasBounds && hasPose){
+    xs.push(pose[0]); ys.push(pose[1]);
+  }
+  if (!hasBounds && hasPose){
+    xs = [pose[0] - 3, pose[0] + 3];
+    ys = [pose[1] - 3, pose[1] + 3];
+  }
+  if (!xs.length){
+    for (const o of (M.objects || [])){
+      const r = objRadius(o) + 1.0;
+      xs.push(o.center_xy_m[0]-r, o.center_xy_m[0]+r);
+      ys.push(o.center_xy_m[1]-r, o.center_xy_m[1]+r);}
+  }
   if (!xs.length){xs = [-3, 3]; ys = [-3, 3];}
+  const pad = Math.max(0.75,
+    Math.max(Math.max(...xs) - Math.min(...xs),
+             Math.max(...ys) - Math.min(...ys)) * 0.08);
+  xs = [Math.min(...xs) - pad, Math.max(...xs) + pad];
+  ys = [Math.min(...ys) - pad, Math.max(...ys) + pad];
   S.view.cx = (Math.min(...xs) + Math.max(...xs))/2;
   S.view.cy = (Math.min(...ys) + Math.max(...ys))/2;
   const c = document.getElementById('map');
@@ -1243,6 +1332,7 @@ function doScanObject(){
                                     S.selectedObject.center_xy_m[1], 0.05],
                         radius: radius}).then(c => {
       if (c.error){ setNotice('Selection refused: ' + c.error, false);
+                    renderScanOutcome(scanOutcomeFromResponse(c));
                     return null; }
       return postJson('/scan', {});
     }) :
@@ -1251,9 +1341,11 @@ function doScanObject(){
         '(camera view or map).'}));
   launch.then(j => {
     if (!j) return;
-    if (j.error) setNotice('Scan refused: ' + j.error, false);
-    else setNotice('Object scan started around: ' + nom + '.', true);
-  }).catch(() => setNotice('Launch failed (backend?)', false));
+    renderScanOutcome(scanOutcomeFromResponse(j));
+  }).catch(error => renderScanOutcome({
+    state: 'abandonné', success: false,
+    message: 'Launch failed: ' + (error && error.message || 'backend error'),
+  }));
 }
 function doStop(){
   clearNoticeIfStale();
@@ -1506,7 +1598,9 @@ function pollStatus(){
       setPrecisionUI(s.precision);
     document.getElementById('status').textContent = JSON.stringify({
       coverage: s.coverage, action: s.action,
+      last_scan_result: s.last_scan_result,
       robot_pose: s.robot_pose}, null, 1);
+    renderScanOutcome(s.last_scan_result);
     const z = s.zone || {state: 'idle', detail: ''};
     // internal contract values (FR) translated for display only
     const ZSTATE = {marche: 'running', planification: 'planning',
@@ -1572,19 +1666,33 @@ function updateMapChip(){
   let label, cls;
   if (!p || p.source === 'indisponible' || !p.frames_ingested){
     label = 'Mapping: unavailable'; cls = 'chip bad';
-    inMap.textContent = 'Map not built yet: move the robot (WASD/keys) ' +
-      'to observe the scene.';}
+    inMap.textContent = 'Waiting for synchronized RGB-D, CameraInfo and ' +
+      'map→camera TF; cells remain unknown.';}
   else if (p.source === 'lidar'){
     label = 'Mapping: LiDAR'; cls = 'chip ok';
     inMap.textContent = 'Source: LiDAR';}
   else {
-    label = 'Mapping: RGB-D' + (p.fresh ? ' · live' : ' · stale');
-    cls = 'chip' + (p.fresh ? ' ok' : '');
     const g = p.map || {};
-    inMap.textContent = 'Source: RGB-D — ' +
-      (g.cells_known || 0) + ' cells observed' +
-      (p.frames_rejected_move ?
-        ' · ' + p.frames_rejected_move + ' static frames ignored' : '');}
+    if (g.frame_id !== 'map'){
+      label = 'Mapping: unavailable'; cls = 'chip bad';
+      inMap.textContent = 'BEV unavailable: the projection is not in map ' +
+        'coordinates.';
+    } else if (!g.cells_known){
+      label = 'Mapping: RGB-D · no cells'; cls = 'chip warn';
+      inMap.textContent = 'No cells classified inside the configured map ' +
+        'and height bands; the BEV remains unknown.';
+    } else {
+      label = 'Mapping: RGB-D' + (p.fresh ? ' · live' : ' · stale');
+      cls = 'chip' + (p.fresh ? ' ok' : '');
+      inMap.textContent = 'Source: RGB-D — ' + g.cells_known +
+        ' cells observed' +
+        (p.frames_rejected_move ?
+          ' · ' + p.frames_rejected_move + ' static frames ignored' : '');
+    }}
+  if (S.map && !S.map.robot_pose)
+    inMap.textContent += ' · robot pose unavailable (map→pelvis TF missing)';
+  if (p && p.last_error)
+    inMap.textContent += ' · perception error: ' + p.last_error;
   chip.className = cls; txt.textContent = label;
   // avertissement honnête si les obstacles du plan viennent de la GT
   if (S.feas && S.feas.obstacle_source === 'ground_truth_fallback'){

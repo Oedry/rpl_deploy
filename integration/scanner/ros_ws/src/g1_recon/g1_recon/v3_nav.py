@@ -21,18 +21,20 @@ from pathlib import Path
 from typing import List, Sequence, Tuple
 
 from g1_recon.zone_follow import obstacle_provider
-from g1_recon.zone_route import ROBOT_RADIUS_M, SAFETY_MARGIN_M
-
-CLEARANCE_M = ROBOT_RADIUS_M + SAFETY_MARGIN_M  # 0.77 m from obstacle center
+from g1_recon.safety_geometry import CLEARANCE_M
 
 
-def scene_ground_truth():
+def scene_ground_truth(*, gt_debug=False):
     """V3 scene ground truth (roles) for the active G1_SCENE_XML, or None.
 
     Used by scan_manager (bag ground_truth.yaml) and reconstruct.py
     (support separation): the file lives next to the scene xml and is
     never part of models/.
     """
+    if not gt_debug:
+        raise RuntimeError(
+            "scene ground truth is diagnostic-only (gt_debug=false)"
+        )
     import os
     import yaml
     from g1_recon.scene_registry import current_scene_xml
@@ -48,7 +50,8 @@ def scene_ground_truth():
 
 
 def nav_obstacles(center_xy: Sequence[float], bounding_radius_m: float,
-                  obstacles: Sequence[Tuple[float, float, float]] | None = None
+                  obstacles: Sequence[Tuple[float, float, float]] | None = None,
+                  *, gt_debug: bool = False,
                   ) -> List[Tuple[float, float, float]]:
     """Obstacles relevant to the orbit.
 
@@ -62,7 +65,12 @@ def nav_obstacles(center_xy: Sequence[float], bounding_radius_m: float,
         cx, cy = float(center_xy[0]), float(center_xy[1])
         return [(x, y, r) for x, y, r in obstacles
                 if math.hypot(x - cx, y - cy) > float(bounding_radius_m)]
-    gt = scene_ground_truth()
+    if not gt_debug:
+        raise RuntimeError(
+            "live perception obstacles are required; unknown space is not "
+            "free (gt_debug=false)"
+        )
+    gt = scene_ground_truth(gt_debug=True)
     if gt:
         out = []
         for obj in gt["objects"].values():
@@ -77,7 +85,7 @@ def nav_obstacles(center_xy: Sequence[float], bounding_radius_m: float,
             out.append((float(x), float(y), radius))
         return out
     return nav_obstacles(center_xy, bounding_radius_m,
-                         obstacles=obstacle_provider())
+                         obstacles=obstacle_provider(gt_debug=True))
 
 
 def avoid_point(point_xy: Tuple[float, float],

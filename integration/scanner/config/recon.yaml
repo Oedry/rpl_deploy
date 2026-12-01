@@ -24,6 +24,7 @@ reconstruction:
   voxel_size_m: 0.003
   truncation_m: 0.012
   timestamp_tolerance_ns: 1000000
+  tf_timestamp_tolerance_ns: 60000000
   reprojection_error_threshold_m: 0.006
   scale_error_threshold_mm: 6.0
   plane_ransac_distance_m: 0.006

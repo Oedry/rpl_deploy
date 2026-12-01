@@ -3,8 +3,8 @@
 La planification réutilise le générateur M9 `zone_route.plan_zone_route`
 SANS modification (marge de dégagement 0,42 m, allées 60 %, anneau POI,
 retour au départ). Seul ajout : les allées sont clippées au polygone tracé
-(échec clair si le clip ne laisse rien), et les obstacles viennent de
-`obstacle_provider()` (scène connue, jamais une supposition).
+(échec clair si le clip ne laisse rien). Runtime callers must pass live
+RGB-D obstacles; scene-derived obstacles are diagnostic-only.
 """
 from g1_recon.g1_paths import G1_SCANNER_ROOT  # intégration rpl_deploy (M5b)
 import math
@@ -15,11 +15,11 @@ import yaml
 
 from g1_recon.zone_route import (
     LANE_OVERLAP,
-    SAFETY_MARGIN_M,
     camera_ground_footprint,
     lane_spacing_m,
     plan_lanes,
 )
+from g1_recon.safety_geometry import CLEARANCE_M, SAFETY_MARGIN_M
 
 # Valeurs mesurées, docs/DECISIONS.md (mission 4) — identiques à zone_runner.
 CAM_HEIGHT_M = 1.26687
@@ -29,8 +29,8 @@ DEFAULT_SCENE_XML = \
     f"{G1_SCANNER_ROOT}/ros_ws/src/g1_recon/models/g1_pipeline_test.xml"
 
 
-def obstacle_provider():
-    """Obstacles de la scène connue, [(x, y, rayon_m)].
+def obstacle_provider(*, gt_debug=False):
+    """Diagnostic-only scene obstacles, [(x, y, rayon_m)].
 
     La marge 0,42 m est appliquée plus loin par plan_zone_route (inchangée) ;
     ici on ne fait que décrire la scène : ground truth d'une scène de zone
@@ -38,6 +38,11 @@ def obstacle_provider():
     fichier ground_truth.yaml voisin) si elle existe, sinon l'objet de
     calibration de la scène par défaut (config/recon.yaml, lecture seule).
     """
+    if not gt_debug:
+        raise RuntimeError(
+            "scene obstacles are diagnostic-only; a live sensor map is "
+            "required (gt_debug=false)"
+        )
     from g1_recon.scene_registry import current_scene_xml
     scene_xml = current_scene_xml()[0]
     gt_path = Path(scene_xml).parent / "ground_truth.yaml"
@@ -75,7 +80,8 @@ def point_in_polygon(x, y, polygon):
     return inside
 
 
-def plan_zone_follow(polygon_xy, far_plane_m, poi_xy=None, obstacles=None):
+def plan_zone_follow(polygon_xy, far_plane_m, poi_xy=None, obstacles=None,
+                     *, gt_debug=False):
     """Polygone opérateur -> waypoints d'allées clippés au polygone.
 
     bbox du polygone -> allées M9 (marge 0,42 m intérieure) -> on garde les
@@ -87,17 +93,18 @@ def plan_zone_follow(polygon_xy, far_plane_m, poi_xy=None, obstacles=None):
     ys = [float(p[1]) for p in polygon_xy]
     bbox = (min(xs), min(ys), max(xs), max(ys))
     if obstacles is None:
-        obstacles = obstacle_provider()
+        if not gt_debug:
+            raise ValueError(
+                "live RGB-D obstacles are required; unknown space is not free"
+            )
+        obstacles = obstacle_provider(gt_debug=True)
     _d_near, _d_far, half_width = camera_ground_footprint(
         CAM_HEIGHT_M, CAM_PITCH_RAD, CAM_VFOV_DEG, far_plane_m)
     spacing = lane_spacing_m(half_width, LANE_OVERLAP)
-    # Dégagement mesuré depuis la SURFACE de l'obstacle : rayon physique +
-    # corps (0,35) + marge (0,42). Avant V4.7, le rayon était ignoré
-    # (0,77 m plats depuis le centre) : les planificateurs émettaient des
-    # waypoints que le contrôle de sécurité du lancement (r + 0,77)
-    # rejetait — divergence preview/lancement mesurée sur F4 (mission
-    # V4.7 lot 2/3). Strictement plus sûr ; 0,42 m inchangé.
-    clearance = 0.35 + SAFETY_MARGIN_M
+    # Dégagement depuis la surface de l'obstacle : rayon physique + corps +
+    # marge. Avant V4.7, le rayon était ignoré et le contrôle de lancement
+    # rejetait les waypoints — divergence mesurée sur F4 (mission V4.7).
+    clearance = CLEARANCE_M
     circles = [(x, y, r + clearance) for x, y, r in obstacles]
     lanes = plan_lanes(bbox[0], bbox[1], bbox[2], bbox[3], spacing,
                        obstacles=circles)
@@ -106,7 +113,8 @@ def plan_zone_follow(polygon_xy, far_plane_m, poi_xy=None, obstacles=None):
     if len(clipped) < 2:
         raise ValueError(
             "parcours impossible dans ce polygone : une fois la marge de "
-            "dégagement (0,42 m) appliquée, il reste moins de deux points "
+            f"dégagement ({SAFETY_MARGIN_M:.2f} m) appliquée, il reste "
+            "moins de deux points "
             "d'allée à l'intérieur ; tracez un rectangle plus grand")
     info = {
         "footprint_half_width_m": round(half_width, 4),

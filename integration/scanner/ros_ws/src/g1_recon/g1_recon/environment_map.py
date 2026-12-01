@@ -4,7 +4,7 @@ Single source of truth for the top-down map view of the console:
 - scene geometry comes from the scene ground truth (real, never guessed);
   the default calibration scene falls back to config/recon.yaml (read only);
 - zone feasibility reuses the EXISTING planner (zone_follow.plan_zone_follow,
-  margin 0.42 m untouched) — no second planner is implemented;
+  shared robot radius and safety margin) — no second planner is implemented;
 - planner errors are translated into operator-facing French messages with a
   machine-readable code, so the console can explain a refusal instead of
   crashing at scan time.
@@ -27,17 +27,18 @@ from g1_recon.zone_follow import (
 )
 from g1_recon.zone_route import (
     LANE_OVERLAP,
-    SAFETY_MARGIN_M,
     lane_spacing_m,
 )
+from g1_recon.safety_geometry import (
+    CLEARANCE_M,
+    ROBOT_RADIUS_M,
+    SAFETY_MARGIN_M,
+)
 from g1_recon.zone_selection import MAX_ZONE_SIZE_M, MIN_ZONE_SIZE_M
+from g1_recon.perception import clicked_zone_polygon
 
-# Robot footprint used by the planner for clearance circles (0.35 m body
-# radius + the 0.42 m safety margin, see plan_zone_follow). Exposed so the
-# console draws the SAME constraint the planner enforces.
-ROBOT_BODY_RADIUS_M = 0.35
-CLEARANCE_M = ROBOT_BODY_RADIUS_M + SAFETY_MARGIN_M
 RECON_CONFIG = f"{G1_SCANNER_ROOT}/config/recon.yaml"
+PROPOSAL_OBSERVATION_STANDOFF_M = 0.35
 
 
 # ---------------------------------------------------------------------------
@@ -101,7 +102,8 @@ def footprint_radius(entry):
     return float(max(rx, ry))
 
 
-def scene_objects(scene_xml=None, recon_config=RECON_CONFIG):
+def scene_objects(scene_xml=None, recon_config=RECON_CONFIG, *,
+                  gt_debug=False):
     """Objects of the active scene, from its ground truth (real data).
 
     Returns (objects, target, has_ground_truth). The default calibration
@@ -110,6 +112,10 @@ def scene_objects(scene_xml=None, recon_config=RECON_CONFIG):
     geometry return ([], None, False) — the console must then display
     "données géométriques insuffisantes" instead of an invented map.
     """
+    if not gt_debug:
+        raise RuntimeError(
+            "scene objects are diagnostic-only (gt_debug=false)"
+        )
     xml_path = Path(scene_xml) if scene_xml else None
     gt_path = xml_path.parent / "ground_truth.yaml" if xml_path else None
     if gt_path is not None and gt_path.is_file():
@@ -212,7 +218,8 @@ def path_length_m(waypoints, start=None):
 
 
 def validate_zone(polygon_xy, far_plane_m, poi_xy=None, obstacles=None,
-                  start_pose=None, strategy="reference", partial=None):
+                  start_pose=None, strategy="reference", partial=None,
+                  gt_debug=False):
     """Validate a map polygon WITHOUT publishing, moving or heavy compute.
 
     Reuses the zone planner (marge 0,42 m, allées 60 % — inchangées).
@@ -243,8 +250,19 @@ def validate_zone(polygon_xy, far_plane_m, poi_xy=None, obstacles=None,
                            "selection.",
                 "size_xy_m": [round(side_min, 3), round(side_max, 3)]}
     if obstacles is None:
-        from g1_recon.zone_follow import obstacle_provider
-        obstacles = obstacle_provider()
+        if gt_debug:
+            from g1_recon.zone_follow import obstacle_provider
+            obstacles = obstacle_provider(gt_debug=True)
+        else:
+            return {
+                "ok": False,
+                "code": "perception_unavailable",
+                "message": (
+                    "A live RGB-D occupancy map is required; unknown space "
+                    "cannot be treated as free."
+                ),
+                "size_xy_m": [round(side_min, 3), round(side_max, 3)],
+            }
     try:
         if strategy == "adaptive":
             # V4.8 : générateur multi-stratégies + scan partiel — cherche
@@ -320,13 +338,39 @@ def obstacle_list(obstacles):
 
 
 def propose_zone_around(x, y, obj=None, obstacles=None, far_plane_m=2.0,
-                        max_side_m=MAX_ZONE_SIZE_M):
+                        max_side_m=MAX_ZONE_SIZE_M, default_side_m=None):
     """Smallest axis-aligned square zone centered on (x, y) that the planner
     accepts. Driven by real geometry: object footprint + driving ring
     (clearance) + observation distance. Grows until the EXISTING planner
-    validates it; honest failure if nothing fits under max_side_m."""
+    validates it; honest failure if nothing fits under max_side_m.
+
+    A camera click may supply ``default_side_m`` to request a fixed-size
+    suggestion. The polygon is returned even when planning rejects it, so
+    the operator can adjust the handles without losing the clicked anchor.
+    """
+    if default_side_m is not None:
+        side = float(default_side_m)
+        if not MIN_ZONE_SIZE_M <= side <= min(float(max_side_m),
+                                               MAX_ZONE_SIZE_M):
+            raise ValueError(
+                f"default zone side must be between {MIN_ZONE_SIZE_M:.1f} "
+                f"and {min(float(max_side_m), MAX_ZONE_SIZE_M):.1f} m")
+        polygon = clicked_zone_polygon((x, y), side)
+        result = validate_zone(polygon, far_plane_m, poi_xy=[x, y],
+                               obstacles=obstacles)
+        result.setdefault(
+            "polygon_map",
+            [[round(float(px), 4), round(float(py), 4)]
+             for px, py in polygon])
+        result.setdefault("size_xy_m", [round(side, 3), round(side, 3)])
+        result["proposed"] = True
+        result["proposal_center_xy"] = [round(float(x), 3),
+                                        round(float(y), 3)]
+        result["proposal_side_m"] = round(side, 3)
+        return result
+
     obj_r = footprint_radius(obj) if obj else 0.2
-    base = 2.0 * (obj_r + CLEARANCE_M + 0.35)
+    base = 2.0 * (obj_r + CLEARANCE_M + PROPOSAL_OBSERVATION_STANDOFF_M)
     side = float(np.clip(base, 1.6, max_side_m))
     last = None
     for _ in range(8):

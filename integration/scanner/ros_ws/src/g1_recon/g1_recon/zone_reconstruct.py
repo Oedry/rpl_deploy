@@ -35,6 +35,7 @@ from g1_recon.reconstruct import (
     nearest_header_message,
     read_messages,
     stamp_to_ns,
+    timestamp_tolerances,
     transform_matrix,
 )
 
@@ -66,7 +67,8 @@ def cgroup_peak_memory_bytes():
 def gather_keyframes(bag_path, config_path, stride_env="G1_ZONE_FRAME_STRIDE",
                      refine_center=None):
     cfg = yaml.safe_load(Path(config_path).read_text())
-    tolerance_ns = int(cfg["reconstruction"]["timestamp_tolerance_ns"])
+    depth_tolerance_ns, tf_tolerance_ns = timestamp_tolerances(
+        cfg["reconstruction"])
     # V4.9 (lot 5) : le stride est appliqué PENDANT la lecture du bag
     # (read_messages) — le fallback sans view_event ne désérialise plus
     # que les keyframes retenues au lieu de la totalité des frames
@@ -103,9 +105,9 @@ def gather_keyframes(bag_path, config_path, stride_env="G1_ZONE_FRAME_STRIDE",
         color_stamp_ns = stamp_to_ns(color.header.stamp)
         depth, _ = nearest_header_message(
             messages["/camera/depth/image_rect_raw"], color_stamp_ns,
-            tolerance_ns, lambda message: message.header.stamp)
+            depth_tolerance_ns, lambda message: message.header.stamp)
         tf_message, _ = nearest_header_message(
-            messages["/tf"], color_stamp_ns, tolerance_ns,
+            messages["/tf"], color_stamp_ns, tf_tolerance_ns,
             lambda message: camera_transform(message).header.stamp)
         map_to_camera = transform_matrix(camera_transform(tf_message).transform)
         rgb = rgb_from_image_msg(color)

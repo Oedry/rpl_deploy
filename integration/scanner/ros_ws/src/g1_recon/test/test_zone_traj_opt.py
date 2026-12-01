@@ -2,7 +2,7 @@
 
 P0 = zone_route.plan_lanes / zone_follow.plan_zone_follow : tout test de
 parité échoue si l'optimisation change le comportement de référence.
-Marge 0,42 m et clearance 0,77 m jamais modifiées.
+La marge et le rayon du robot viennent de safety_geometry.
 """
 import math
 
@@ -122,8 +122,8 @@ def test_tall_zone_prefers_y_orientation():
 
 def test_transition_through_obstacle_circle_is_unsafe():
     circles = [(0.5, 0.0, CLEARANCE)]
-    # segment entier à gauche du cercle (distance min 0,8 > 0,77) : sûr
-    assert transition_is_safe((-1.0, 0.0), (-0.3, 0.0), circles)
+    # segment entier à gauche du cercle, à plus que le dégagement : sûr
+    assert transition_is_safe((-1.5, 0.0), (-0.5, 0.0), circles)
     # extrémité à l'intérieur du cercle, ou traversée : non sûr
     assert not transition_is_safe((0.0, 0.0), (1.0, 0.0), circles)
     assert not transition_is_safe((-1.0, 0.0), (0.0, 0.0), circles)
@@ -198,7 +198,8 @@ def test_return_to_start_included_in_route_and_cost():
 
 def test_safety_constants_unchanged():
     assert SAFETY_MARGIN_M == 0.42
-    assert CLEARANCE_M == pytest.approx(0.77)
+    assert ROBOT_RADIUS_M == pytest.approx(0.55)
+    assert CLEARANCE_M == pytest.approx(0.97)
 
 
 def test_lane_waypoints_respect_obstacle_clearance():

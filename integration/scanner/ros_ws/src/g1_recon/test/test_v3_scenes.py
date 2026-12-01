@@ -65,7 +65,7 @@ def test_nav_obstacles_excludes_target_stack():
 
 def test_avoid_point_pushes_out_to_zone_clearance():
     obstacles = [(0.0, 1.0, 0.10)]
-    # point at 0.5 m from the obstacle center: inside the 0.77 m circle
+    # point at 0.5 m from the obstacle center: inside the clearance circle
     x, y, moved = avoid_point((0.0, 0.5), obstacles)
     assert moved
     assert math.hypot(x - 0.0, y - 1.0) >= CLEARANCE_M
@@ -83,8 +83,9 @@ def test_avoid_point_resolves_two_obstacles():
 def test_min_transit_radius_ignores_far_obstacles():
     center = (0.0, 0.0)
     assert min_transit_radius(center, [(3.0, 0.0, 0.2)], 0.6) == 0.6
-    # obstacle at d=1.0 with orbit 0.6: |1.0 - R| >= 0.77 -> R >= 1.77
-    assert min_transit_radius(center, [(1.0, 0.0, 0.2)], 0.6) >= 1.77
+    # obstacle at d=1.0 with orbit 0.6: keep the shared clearance plus 5 cm.
+    assert min_transit_radius(center, [(1.0, 0.0, 0.2)], 0.6) >= \
+        1.0 + CLEARANCE_M
 
 
 def test_viewpoints_pushed_out_of_obstacle_clearance():
