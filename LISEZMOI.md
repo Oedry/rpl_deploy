@@ -15,7 +15,10 @@ via `PYTHONPATH=../..` pour résoudre `LEGGED_GYM_ROOT_DIR` dans les configs).
     │   ├── utils/math_tools.py
     │   ├── leap_ros_publisher.py   # publisher ROS 2 /leap_motion/*
     │   ├── rpl_lane.py             # contrat lane RPL (RplLane.step: base_height/waist/stand)
+    │   ├── homie_lane.py           # lane « side » : OpenHomie deploy.onnx, pas de côté (vy) uniquement
     │   ├── dev/                    # scripts perso de test (pad, headless, zqsd, démo…)
+    │   │   ├── test_side_lane_headless.py  # validation headless lane side OpenHomie
+    │   │   └── test_all_moves_headless.py  # TOUS les mouvements en manette virtuelle (pas de chute)
     │   ├── configs/rpl_lane.yaml / rpl_lane_43dof.yaml
     │   ├── policies/*.onnx         # rpl_holosoma_model_19999.onnx (+ variantes)
     │   ├── scene/                  # scènes terrain RPL + métro rico + assets (meshes G1 72 Mo)
@@ -49,10 +52,30 @@ PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
 PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
   python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion  # 43 dof (mains)
 ```
+La **fenêtre MuJoCo (viewer) s'ouvre par défaut** — c'est la vue live du robot.
+`--no-view` = headless sans fenêtre (ex: `python run_sim.py --no-view ...`).
+Vidéo de démonstration de tous les déplacements (manette virtuelle, scène 43 dof,
+10/10 mouvements OK sans chute) : `integration/results/lateral/all_moves.mp4`.
 
 - Une **manette** (Xbox conseillée) doit être branchée : le script quitte sinon.
   Mapping Xbox vérifié : stick gauche = avancer/strafe, stick droit = yaw,
   L2 ou A = arrêt doux, X = frein anti-dérive, RB = outrepasse gardien, Start = quitter.
+- **Pas de côté (strafe)** : stick gauche latéral (lx) ou D-pad gauche/droite
+  envoie `vy` (plafond **0.4 m/s**, testé sûr headless ; 0.5 chute). Le modèle RPL
+  ne connaît pas vy : la composante latérale est exécutée UNIQUEMENT par la
+  **lane side OpenHomie** (`homie_lane.py`, `policies/homie_deploy_g1_27dof.onnx`,
+  vy natif dans cmd(3)), active si `|vy| > 0.08` avec hystérésis 0.4 s + blend
+  0.4 s des cibles/gains au switch RPL↔Homie. Validé headless scène 43 dof :
+  **~1.0 m en 3 s à vy=0.4, 0 chute** (voir `REPORT_LATERAL.md` §6). Watchdog :
+  si z < 0.66 ou |roll|/|pitch| > 0.35, vy est coupé et le RPL reprend.
+  Test headless : `PYTHONPATH=../.. python deploy/deploy_mujoco/dev/test_side_lane_headless.py`
+- **Test de tous les déplacements sans manette** (manette virtuelle injectée dans
+  le vrai `LocomotionController` de run_sim : avancer 1 m, reculer, tourner G/D,
+  pas de côté G/D, diagonale, rotation+latéral, stance) — vérifie qu'aucun
+  mouvement ne fait tomber le robot (résultat 01/12 : **10/10 OK, 0 chute**, log
+  `integration/results/lateral/all_moves_headless.csv`) :
+  `cd deploy/deploy_mujoco/dev && PYTHONPATH=../.. PAD_ALLOW_NO_PAD=1 SDL_VIDEODRIVER=dummy \
+   ~/unitree_env/bin/python test_all_moves_headless.py`
 - **Mode manipulation** (bras verrouillés, touche `B`, ON par défaut avec le module
   mains) : locomotion verrouillée — le robot reste en stance sur place, seul
   l'accroupissement est actif : **manette `Y` = −5 cm / `LB` = +5 cm** (ou clavier

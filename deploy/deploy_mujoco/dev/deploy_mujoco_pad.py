@@ -388,6 +388,13 @@ if __name__ == "__main__":
     stair_policy = None
     stair_renderer = None
     rpl_lane = None
+    # lane side OpenHomie (pas de côté vy) — mêmes garde-fous que controllers/locomotion.py
+    homie_lane = None
+    side_on = False
+    side_w = 0.0
+    hold_until = 0.0
+    HOMIE_KP29 = None
+    HOMIE_KD29 = None
     if obs_format == "mjlab_stair":
         model_joints = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, i) for i in range(1, m.njnt)]
         if model_joints != joint_names_cfg:
@@ -424,6 +431,21 @@ if __name__ == "__main__":
         spawn_xy = [float(v) for v in _sxy.split(",")] if _sxy else list(config.get("spawn_xy", [0.0, 0.0]))
         rpl_lane.spawn(d, float(config.get("spawn_z", 0.78)), spawn_xy)
         policy = None
+        # lane side OpenHomie chargée si side_policy_path défini (pas de côté vy uniquement)
+        side_path = config.get("side_policy_path")
+        if side_path:
+            from homie_lane import HOMIE_KD29, HOMIE_KP29, HomieLane  # noqa: E402
+            side_path = side_path.replace("{LEGGED_GYM_ROOT_DIR}", LEGGED_GYM_ROOT_DIR)
+            cfg_side = dict(config)
+            cfg_side["cmd_scale"] = config.get("side_cmd_scale", [2.0, 2.0, 0.25])
+            cfg_side["default_cmd_height"] = float(config.get("side_default_height", 0.74))
+            cfg_side["min_cmd_height"] = float(config.get("side_min_height", 0.60))
+            cfg_side["max_cmd_height"] = float(config.get("side_max_height", 0.74))
+            homie_lane = HomieLane(side_path, cfg_side, m, d)
+            HOMIE_KP29 = HOMIE_KP29.copy() if hasattr(HOMIE_KP29, "copy") else HOMIE_KP29
+            HOMIE_KD29 = HOMIE_KD29.copy() if hasattr(HOMIE_KD29, "copy") else HOMIE_KD29
+            print(f"[PAD] lane side OpenHomie chargée : {side_path} "
+                  f"|vy|>{config.get('side_vy_min', 0.08)}", flush=True)
     else:
         # load policy
         policy = torch.jit.load(policy_path)
@@ -535,7 +557,13 @@ if __name__ == "__main__":
             # N=29 lane mjlab_stair) : tau = kp*(q_des-q) - kd*dq avec dq_des=0 (pd_control:160-162)
             # Slices bornés [7:7+NDOF] / [6:6+NDOF] : le robot doit être le 1er body de la scène
             # (freebase qpos[0:7]) pour que ça marche aussi avec des scènes multi-objets (ex. métro).
-            tau = pd_control(target_dof_pos, d.qpos[QPOSADR], kps, np.zeros_like(kds), d.qvel[DOFADR], kds)
+            # gains PD avec blend RPL<->Homie pendant un pas de côté (lane side)
+            if HOMIE_KP29 is not None:
+                kps_now = (1.0 - side_w) * kps + side_w * HOMIE_KP29
+                kds_now = (1.0 - side_w) * kds + side_w * HOMIE_KD29
+            else:
+                kps_now, kds_now = kps, kds
+            tau = pd_control(target_dof_pos, d.qpos[QPOSADR], kps_now, np.zeros_like(kds_now), d.qvel[DOFADR], kds_now)
             if clip_torque:
                 # clip UNIQUEMENT si la config le demande (lane mjlab_stair) : bornes = actuator
                 # ctrlrange DU MODÈLE compilé — comme leur serveur (unitree_mujoco_stair_server.py:887-890),
@@ -654,8 +682,44 @@ if __name__ == "__main__":
                               f"max|action|={float(np.max(np.abs(action))):.3f} ticks={mjstair_ticks} "
                               f"depth_miss={miss_frac:.3f}", flush=True)
                 elif obs_format == "rpl":
-                    # === lane RPL : obs [1,5761]+[1,575], depth 2x27x48, ONNX 1 thread (rpl_lane.py) ===
-                    target_dof_pos = rpl_lane.step(d, cmd)
+                    # === lane RPL + dispatch side OpenHomie (pas de côté vy uniquement) ===
+                    # garde-fous identiques à controllers/locomotion.py : hystérésis
+                    # |vy|, blend des cibles, reset_history à l'activation, watchdog.
+                    cdt = simulation_dt * control_decimation
+                    t_now = counter * simulation_dt
+                    vy_min = float(config.get("side_vy_min", 0.08))
+                    vx_max = float(config.get("side_vx_max", 0.15))  # pas de combiné vx+vy
+                    if homie_lane is not None and abs(cmd[1]) > vy_min and abs(cmd[0]) <= vx_max:
+                        if not side_on:
+                            side_on = True
+                            homie_lane.reset_history(d, cmd, base_height=float(config.get("default_cmd_height", 0.75)))
+                            print(f"[SIDE] activation Homie (vy={cmd[1]:+.2f})", flush=True)
+                        hold_until = t_now + float(config.get("side_hold_s", 0.4))
+                    elif side_on and t_now >= hold_until and abs(cmd[1]) <= 0.5 * vy_min:
+                        side_on = False
+                        print("[SIDE] fin pas de côté -> RPL", flush=True)
+                    blend_s = max(float(config.get("side_blend_s", 0.4)), 1e-3)
+                    side_w = min(1.0, side_w + cdt / blend_s) if side_on else max(0.0, side_w - cdt / blend_s)
+
+                    if side_w > 0.0:
+                        qw, qx, qy, qz = d.qpos[3], d.qpos[4], d.qpos[5], d.qpos[6]
+                        pitch = float(np.arcsin(np.clip(2.0 * (qw * qy - qz * qx), -1.0, 1.0)))
+                        roll = float(np.arctan2(2.0 * (qw * qx + qy * qz), 1.0 - 2.0 * (qx * qx + qy * qy)))
+                        wd_z = float(config.get("side_watchdog_z", 0.66))
+                        wd_rp = float(config.get("side_watchdog_rp", 0.35))
+                        if d.qpos[2] < wd_z or abs(roll) > wd_rp or abs(pitch) > wd_rp:
+                            cmd[1] = 0.0
+                            target_cmd[1] = 0.0
+                            side_on = False
+                            print(f"[SIDE] watchdog z={d.qpos[2]:.3f} r={roll:+.2f} p={pitch:+.2f} -> vy coupé, RPL",
+                                  flush=True)
+                            target_dof_pos = rpl_lane.step(d, cmd)
+                        else:
+                            rpl_t = rpl_lane.step(d, cmd)  # RPL continue (vy forcé 0) pour le blend
+                            homie_t = homie_lane.step(d, cmd, base_height=float(config.get("default_cmd_height", 0.75)))
+                            target_dof_pos = (1.0 - side_w) * rpl_t + side_w * homie_t
+                    else:
+                        target_dof_pos = rpl_lane.step(d, cmd)
                     action = rpl_lane.last_action[0]
                     if counter % 50 == 0:
                         print(f"[RPL] t={counter * simulation_dt:6.1f}s z={d.qpos[2]:.3f} "

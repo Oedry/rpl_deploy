@@ -1,0 +1,12 @@
+<mujoco model="tmp_flat_frontdepth">
+  <option timestep="0.002" iterations="50" solver="Newton"/>
+  <include file="_tmp_g1_29dof_frontdepth.xml"/>
+  <statistic center="0 0 0.5" extent="2.0"/>
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+  </visual>
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" group="2"/>
+  </worldbody>
+</mujoco>

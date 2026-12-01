@@ -1,0 +1,166 @@
+{
+  "rpl_student": {
+    "model": "rpl_student",
+    "policy": "/home/daniel/unitree/unitree_rl_gym/deploy/deploy_mujoco/policies/rpl_holosoma_model_19999.onnx",
+    "fallen": false,
+    "phases": {
+      "stance1": {
+        "n": 150,
+        "dy_m": -0.002,
+        "vy_body_mean": -0.0,
+        "zmin": 0.716,
+        "roll_max": 0.004,
+        "pitch_max": 0.098
+      },
+      "vy_plus": {
+        "n": 251,
+        "dy_m": 0.003,
+        "vy_body_mean": 0.001,
+        "zmin": 0.745,
+        "roll_max": 0.054,
+        "pitch_max": 0.02
+      },
+      "stance2": {
+        "n": 99,
+        "dy_m": 0.036,
+        "vy_body_mean": 0.018,
+        "zmin": 0.744,
+        "roll_max": 0.032,
+        "pitch_max": 0.018
+      },
+      "vy_minus": {
+        "n": 251,
+        "dy_m": -0.073,
+        "vy_body_mean": -0.015,
+        "zmin": 0.744,
+        "roll_max": 0.053,
+        "pitch_max": 0.022
+      },
+      "stance3": {
+        "n": 150,
+        "dy_m": 0.013,
+        "vy_body_mean": 0.003,
+        "zmin": 0.744,
+        "roll_max": 0.033,
+        "pitch_max": 0.021
+      }
+    },
+    "zmin_global": 0.716,
+    "roll_max_global": 0.054,
+    "pitch_max_global": 0.098,
+    "dy_plus_m": 0.003,
+    "dy_minus_m": 0.073,
+    "verdict": "STABLE_SANS_LATERAL",
+    "wall_s": 3.4,
+    "log": "/tmp/lateral_test/lateral_rpl_student.csv"
+  },
+  "rpl_teacher": {
+    "model": "rpl_teacher",
+    "policy": "/home/daniel/unitree/unitree_rl_gym/deploy/deploy_mujoco/policies/rpl_original_model_19999.onnx",
+    "fallen": false,
+    "phases": {
+      "stance1": {
+        "n": 150,
+        "dy_m": 0.0,
+        "vy_body_mean": -0.0,
+        "zmin": 0.722,
+        "roll_max": 0.007,
+        "pitch_max": 0.083
+      },
+      "vy_plus": {
+        "n": 251,
+        "dy_m": -0.111,
+        "vy_body_mean": -0.024,
+        "zmin": 0.735,
+        "roll_max": 0.061,
+        "pitch_max": 0.018
+      },
+      "stance2": {
+        "n": 99,
+        "dy_m": 0.019,
+        "vy_body_mean": 0.012,
+        "zmin": 0.726,
+        "roll_max": 0.029,
+        "pitch_max": 0.053
+      },
+      "vy_minus": {
+        "n": 251,
+        "dy_m": -0.072,
+        "vy_body_mean": -0.015,
+        "zmin": 0.737,
+        "roll_max": 0.05,
+        "pitch_max": 0.024
+      },
+      "stance3": {
+        "n": 150,
+        "dy_m": 0.008,
+        "vy_body_mean": 0.003,
+        "zmin": 0.734,
+        "roll_max": 0.023,
+        "pitch_max": 0.053
+      }
+    },
+    "zmin_global": 0.722,
+    "roll_max_global": 0.061,
+    "pitch_max_global": 0.083,
+    "dy_plus_m": 0.111,
+    "dy_minus_m": 0.072,
+    "verdict": "STABLE_SANS_LATERAL",
+    "wall_s": 3.6,
+    "log": "/tmp/lateral_test/lateral_rpl_teacher.csv"
+  },
+  "stair": {
+    "model": "stair",
+    "policy": "/home/daniel/unitree/unitree_rl_gym/deploy/deploy_mujoco/policies/g1_stair_policy.onnx",
+    "fallen": true,
+    "phases": {
+      "stance1": {
+        "n": 150,
+        "dy_m": -0.008,
+        "vy_body_mean": -0.003,
+        "zmin": 0.779,
+        "roll_max": 0.007,
+        "pitch_max": 0.029
+      },
+      "vy_plus": {
+        "n": 34,
+        "dy_m": -0.168,
+        "vy_body_mean": -0.444,
+        "zmin": 0.514,
+        "roll_max": 0.815,
+        "pitch_max": 0.617
+      }
+    },
+    "zmin_global": 0.514,
+    "roll_max_global": 0.815,
+    "pitch_max_global": 0.617,
+    "dy_plus_m": 0.168,
+    "dy_minus_m": 0.0,
+    "verdict": "CHUTE",
+    "wall_s": 0.7,
+    "log": "/tmp/lateral_test/lateral_stair.csv"
+  },
+  "motion": {
+    "model": "motion",
+    "policy": "/home/daniel/unitree/unitree_rl_gym/deploy/pre_train/g1/motion.pt",
+    "fallen": true,
+    "phases": {
+      "stance1": {
+        "n": 97,
+        "dy_m": 0.16,
+        "vy_body_mean": -0.302,
+        "zmin": 0.398,
+        "roll_max": 0.87,
+        "pitch_max": 0.684
+      }
+    },
+    "zmin_global": 0.398,
+    "roll_max_global": 0.87,
+    "pitch_max_global": 0.684,
+    "dy_plus_m": 0.0,
+    "dy_minus_m": 0.0,
+    "verdict": "CHUTE",
+    "wall_s": 0.2,
+    "log": "/tmp/lateral_test/lateral_motion.csv"
+  }
+}

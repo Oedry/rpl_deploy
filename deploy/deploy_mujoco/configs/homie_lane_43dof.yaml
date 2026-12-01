@@ -1,0 +1,62 @@
+# homie_lane_43dof.yaml — lane InternRobotics/OpenHomie (deploy.onnx, 27 DDL, actions jambes 12)
+# pour run_sim.py — 100 % additif : lancer avec PAD_CONFIG=configs/homie_lane_43dof.yaml
+#   cd deploy/deploy_mujoco && PAD_ALLOW_NO_PAD=1 PAD_CONFIG=configs/homie_lane_43dof.yaml \
+#     OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 PYTHONPATH=../.. python run_sim.py --only locomotion
+#
+# Contrat OpenHomie (voir homie_lane.py) : ONNX entrée [1,456] (6x76 obs) -> sortie [1,12]
+# (jambes seules), action_scale 0.25, pose/gains par défaut propres Homie ci-dessous.
+# Le masque des bras dans l'obs (PAD_MASK_MODE) et le teacher Holosoma sont SANS effet ici.
+
+format: homie
+
+camera_name: head_camera
+
+# Policy OpenHomie copiée depuis ~/unitree/OpenHomie/HomieDeploy/deploy.onnx
+policy_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/policies/homie_deploy_g1_27dof.onnx"
+xml_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/scene/rpl_terrain_43dof.xml"
+# (run_sim bascule auto sur scene/rico_scene_g1_43dof_static.xml pour une config 43dof ;
+#  surchargeable par PAD_SCENE=...)
+
+# 500 Hz physique x décimation 10 = boucle policy 50 Hz
+simulation_dt: 0.002
+control_decimation: 10
+
+# PD 29 dof : jambes = kps/kds Homie (g1.yaml), waist+bras = PD fixe Homie 100/0.5
+kps: [100, 100, 100, 150, 40, 40, 100, 100, 100, 150, 40, 40, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+kds: [2.0, 2.0, 2.0, 4.0, 2.0, 2.0, 2.0, 2.0, 2.0, 4.0, 2.0, 2.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
+
+# Pose par défaut Homie (29 DDL) : jambes stand, waist/bras à 0
+default_angles: [-0.1, 0.0, 0.0, 0.3, -0.2, 0.0, -0.1, 0.0, 0.0, 0.3, -0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+# Scales du contrat Homie (lus par homie_lane.py)
+ang_vel_scale: 0.25
+dof_pos_scale: 1.0
+dof_vel_scale: 0.05
+action_scale: 0.25
+cmd_scale: [2.0, 2.0, 0.25]
+
+num_actions: 12   # actions jambes seules (la lane ne pilote que les 12 jambes)
+num_obs: 456      # 6 frames x 76 obs
+
+# commandes : vx entraîné [-0.8, 1.2], yaw [-0.8, 0.8] ; vy non exposé à la manette (0)
+max_cmd: [0.8, 0.0, 0.8]
+
+# height_cmd ABSOLU OpenHomie (base_height_target 0.74 + offset [-0.5, 0] à l'entraînement) :
+# 0.74 = debout nominal ; ne PAS mettre 0.34 (le yaml upstream) -> accroupi profond.
+default_cmd_height: 0.74
+min_cmd_height: 0.60   # plancher SÉCURISÉ : testé headless, à 0.55 la policy Homie penche en
+                       # avant dans la scène 43dof (le range entraînement va jusqu'à 0.24 mais
+                       # n'est pas stable ici avec les mains Dex3 + pose bras manip)
+max_cmd_height: 0.74
+
+# Spawn au sol : homie_lane.spawn abaisse le bassin jusqu'au contact des semelles
+# (spawn_z ignoré si non précisé -> scan auto). PAD_SPAWN_XY="x,y" prioritaire si défini.
+spawn_z: 0.785
+spawn_xy: [0.0, 0.0]
+
+# --- Lane de manipulation optionnelle (switch runtime avec blend 1 s) ---
+# Avec format: rpl + PAD_MANIP_FORMAT=homie (ou manip_format: homie ici), la touche B
+# (mode manipulation) bascule la locomotion sur cette lane Homie, et rebascule sur RPL
+# en sortant du mode manip. Surcharge env : PAD_MANIP_FORMAT=homie|rpl, PAD_HOMIE_POLICY=...
+# manip_format: homie
+# policy_path_homie: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/policies/homie_deploy_g1_27dof.onnx"

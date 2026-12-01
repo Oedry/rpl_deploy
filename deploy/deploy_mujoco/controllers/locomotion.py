@@ -168,6 +168,49 @@ class LocomotionController:
         else:
             self.policy = torch.jit.load(policy_path)
 
+        # Lane « side » (pas de côté vy uniquement) : OpenHomie deploy.onnx (27 DDL,
+        # cmd(3)=[vx,vy,yaw] avec vy entraîné, testé LATERAL_OK à vy=0.5 sur scène 43dof).
+        # Chargée SEULEMENT si side_policy_path est défini ; le RPL reste le modèle
+        # principal (stance/vx/wz). Garde-fous de commutation RPL<->Homie :
+        #  - hystérésis : activation si |vy| > side_vy_min, maintien side_hold_s après
+        #    retour de vy sous le seuil (anti-pompage + amorti du pas latéral)
+        #  - blend side_blend_s sur cibles articulaires ET gains PD (kps_kds())
+        #  - reset_history() des 6x76 obs Homie à l'activation
+        #  - verrouillage : pas d'activation si manip_lock (bras mobiles interdit)
+        #  - watchdog z/roll/pitch conservé pendant tout le déplacement latéral
+        self.side_lane = None
+        self.side_active = False
+        self._side_on = False
+        self._side_w = 0.0
+        self._side_hold_until = 0.0
+        self.side_vy_min = float(config.get("side_vy_min", 0.08))
+        self.side_vx_max = float(config.get("side_vx_max", 0.15))  # pas de combiné vx+vy (instable)
+        self.side_hold_s = float(config.get("side_hold_s", 0.4))
+        self.side_blend_s = float(config.get("side_blend_s", 0.4))
+        self.side_watchdog_z = float(config.get("side_watchdog_z", 0.66))
+        self.side_watchdog_rp = float(config.get("side_watchdog_rp", 0.35))
+        self.kps_base = np.array(config["kps"], dtype=np.float32)
+        self.kds_base = np.array(config["kds"], dtype=np.float32)
+        side_path = config.get("side_policy_path")
+        if self.obs_format == "rpl" and side_path:
+            from homie_lane import HOMIE_KD29, HOMIE_KP29, HomieLane
+            root = os.path.abspath(os.path.join(deploy_dir, "..", ".."))
+            side_path = side_path.replace("{LEGGED_GYM_ROOT_DIR}", root)
+            cfg_side = dict(config)
+            cfg_side["cmd_scale"] = config.get("side_cmd_scale", [2.0, 2.0, 0.25])
+            cfg_side["default_cmd_height"] = float(config.get("side_default_height", 0.74))
+            cfg_side["min_cmd_height"] = float(config.get("side_min_height", 0.60))
+            cfg_side["max_cmd_height"] = float(config.get("side_max_height", 0.74))
+            self.side_lane = HomieLane(side_path, cfg_side, model, data)
+            self.kps_side = HOMIE_KP29.copy()
+            self.kds_side = HOMIE_KD29.copy()
+            print(f"[LOCO] lane side OpenHomie : {side_path} |vy|>{self.side_vy_min} "
+                  f"hold={self.side_hold_s}s blend={self.side_blend_s}s "
+                  f"watchdog z<{self.side_watchdog_z} |r/p|>{self.side_watchdog_rp}", flush=True)
+        else:
+            self.kps_side = self.kps_base
+            self.kds_side = self.kds_base
+
         # État frein de station & événements
         self.frein_on = True
         self.frein_actif_prev = False
@@ -270,6 +313,8 @@ class LocomotionController:
             if hat != (0, 0):
                 if hat == (0, 1):   return np.array([+0.5, 0.0, 0.0], dtype=np.float32)
                 if hat == (0, -1):  return np.array([-0.4, 0.0, 0.0], dtype=np.float32)
+                # D-pad gauche/droite = pas de côté (lane side, vy), à fond :
+                # ±0.4 m/s = plafond vy sûr testé headless (0.5 chute, 0.4 OK)
                 if hat == (1, 0):   return np.array([0.0, -0.4, 0.0], dtype=np.float32)
                 if hat == (-1, 0):  return np.array([0.0, +0.4, 0.0], dtype=np.float32)
         try:
@@ -480,6 +525,8 @@ class LocomotionController:
         yaw = float(np.arctan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz)))
         vx_b = np.cos(yaw) * d.qvel[0] + np.sin(yaw) * d.qvel[1]
         vy_b = -np.sin(yaw) * d.qvel[0] + np.cos(yaw) * d.qvel[1]
+        if not (np.isfinite(vx_b) and np.isfinite(vy_b)):
+            vx_b = vy_b = 0.0  # sim divergée : on ignore la vitesse (evite NaN dans cmd)
 
         if not self.frein_on:
             frein_actif = False
@@ -563,10 +610,62 @@ class LocomotionController:
             self._manual_input_step()
 
         self.cmd[:] = slew_toward(self.cmd, self.target_cmd, RATE, self.control_dt)
+        # garde NaN : si la sim diverge (qvel -> NaN), le frein propagerait NaN dans
+        # target_cmd -> cmd. On coupe tout proprement.
+        if not np.all(np.isfinite(self.cmd)) or not np.all(np.isfinite(self.target_cmd)):
+            self.cmd[:] = 0.0
+            self.target_cmd[:] = 0.0
+            print("[LOCO] NaN détecté dans cmd/target_cmd -> coupé (0)", flush=True)
 
         # Inférence policy RL
         if self.obs_format == "rpl":
-            if self.manip_lock:
+            now = time.time()
+            want_side = (self.side_lane is not None and not self.manip_lock and not self._stand_forced
+                         and abs(self.cmd[1]) > self.side_vy_min
+                         and abs(self.cmd[0]) <= self.side_vx_max)  # pas de combiné vx+vy
+            if want_side:
+                if not self._side_on:
+                    self._side_on = True
+                    # amorce l'historique 6x76 d'OpenHomie à l'activation (évite les
+                    # frames périmées au switch) — homie_lane.reset_history
+                    self.side_lane.reset_history(d, self.cmd, base_height=self.cmd_height)
+                    print(f"[SIDE] activation lane OpenHomie (vy={self.cmd[1]:+.2f})", flush=True)
+                self._side_hold_until = now + self.side_hold_s
+            elif (self._side_on and now >= self._side_hold_until
+                    and abs(self.cmd[1]) <= 0.5 * self.side_vy_min):
+                self._side_on = False
+                print("[SIDE] fin du pas de côté -> retour lane RPL", flush=True)
+            # blend 0..1 des cibles/gains pendant side_blend_s aux transitions
+            if self._side_on:
+                self._side_w = min(1.0, self._side_w + self.control_dt / max(self.side_blend_s, 1e-3))
+            else:
+                self._side_w = max(0.0, self._side_w - self.control_dt / max(self.side_blend_s, 1e-3))
+            self.side_active = self._side_w > 0.0
+
+            if self._side_w > 0.0:
+                # watchdog conservé pendant tout le déplacement latéral
+                qw, qx, qy, qz = d.qpos[3], d.qpos[4], d.qpos[5], d.qpos[6]
+                pitch = float(np.arcsin(np.clip(2.0 * (qw * qy - qz * qx), -1.0, 1.0)))
+                roll = float(np.arctan2(2.0 * (qw * qx + qy * qz), 1.0 - 2.0 * (qx * qx + qy * qy)))
+                if (d.qpos[2] < self.side_watchdog_z or abs(roll) > self.side_watchdog_rp
+                        or abs(pitch) > self.side_watchdog_rp):
+                    self.cmd[1] = 0.0
+                    self.target_cmd[1] = 0.0
+                    self._side_on = False
+                    print(f"[SIDE] watchdog z={d.qpos[2]:.3f} r={roll:+.2f} p={pitch:+.2f} "
+                          f"-> vy coupé, retour lane RPL", flush=True)
+                    target_dof_pos = self.rpl_lane.step(d, self.cmd)
+                    self.action = self.rpl_lane.last_action[0]
+                else:
+                    # blend des cibles : RPL (vy forcé 0 en interne) <-> Homie.
+                    # En mode side, Homie met les 17 DDL hauts à 0 = bras en posture
+                    # neutre sûre (OpenHomie ne contrôle que les 12 jambes).
+                    rpl_target = self.rpl_lane.step(d, self.cmd)
+                    homie_target = self.side_lane.step(d, self.cmd, base_height=self.cmd_height)
+                    w = float(self._side_w)
+                    target_dof_pos = (1.0 - w) * rpl_target + w * homie_target
+                    self.action = self.rpl_lane.last_action[0]
+            elif self.manip_lock:
                 # mode manipulation : stance forcée (stand=0 -> vx/wz annulés par la lane),
                 # seule la hauteur (accroupissement) reste commandable
                 target_dof_pos = self.rpl_lane.step(d, self.cmd, base_height=self.cmd_height, stand=0)
@@ -673,6 +772,15 @@ class LocomotionController:
                 f"d_min={self.d_min:.2f}m",
                 flush=True,
             )
+
+    def kps_kds(self):
+        """Gains PD courants, appliqués par run_sim à chaque pas physique.
+        Pendant un pas de côté (lane OpenHomie), blend side_blend_s entre les
+        gains RPL (kps_base/kds_base) et les gains Homie (HOMIE_KP29/KD29) selon
+        _side_w. Hors lane side : gains RPL purs."""
+        w = float(self._side_w)
+        return ((1.0 - w) * self.kps_base + w * self.kps_side,
+                (1.0 - w) * self.kds_base + w * self.kds_side)
 
     def close(self) -> None:
         pygame.quit()

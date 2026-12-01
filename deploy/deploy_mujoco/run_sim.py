@@ -86,6 +86,11 @@ def main() -> None:
         choices=["all", "locomotion", "hands", "arms"],
         help="Modules actifs : 'all' (défaut), 'locomotion', 'hands' ou 'arms'",
     )
+    parser.add_argument(
+        "--no-view",
+        action="store_true",
+        help="headless : pas de fenêtre MuJoCo (la vue par défaut OUVRE la fenêtre viewer)",
+    )
     args = parser.parse_args()
 
     use_loco = args.only in ("all", "locomotion")
@@ -307,7 +312,28 @@ def main() -> None:
 
     counter = 0
     try:
-        with mujoco.viewer.launch_passive(m, d, key_callback=on_key) as viewer:
+        if args.no_view:
+            import contextlib
+            import types
+
+            class _HeadlessViewer:
+                """Viewer factice pour --no-view : boucle sans fenêtre MuJoCo."""
+
+                def __init__(self):
+                    self.cam = types.SimpleNamespace(
+                        lookat=np.zeros(3), distance=2.2, azimuth=145.0, elevation=-18.0)
+
+                def is_running(self):
+                    return True
+
+                def sync(self):
+                    pass
+
+            viewer_cm = contextlib.nullcontext(_HeadlessViewer())
+            print("[SCRIPT] Mode --no-view : pas de fenêtre (headless).", flush=True)
+        else:
+            viewer_cm = mujoco.viewer.launch_passive(m, d, key_callback=on_key)
+        with viewer_cm as viewer:
             viewer.cam.lookat[:] = [float(d.qpos[0]), float(d.qpos[1]), float(d.qpos[2]) + 0.10]
             viewer.cam.distance = 2.2
             viewer.cam.azimuth = 145.0
@@ -323,7 +349,12 @@ def main() -> None:
                     d.qpos[0:7] = fixed_root_qpos
                     d.qvel[0:6] = 0.0
 
-                tau = pd_control(arbiter.body_target, d.qpos[qpos_adr], kps, np.zeros_like(kds), d.qvel[dof_adr], kds)
+                # Gains PD avec blend RPL<->Homie pendant un pas de côté (lane side)
+                if loco is not None:
+                    kps_now, kds_now = loco.kps_kds()
+                else:
+                    kps_now, kds_now = kps, kds
+                tau = pd_control(arbiter.body_target, d.qpos[qpos_adr], kps_now, np.zeros_like(kds_now), d.qvel[dof_adr], kds_now)
                 if clip_torque:
                     tau = np.clip(tau, m.actuator_ctrlrange[:, 0], m.actuator_ctrlrange[:, 1])
 

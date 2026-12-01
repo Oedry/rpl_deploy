@@ -35,8 +35,33 @@ cmd_scale: [1.0, 1.0, 1.0]
 num_actions: 29
 num_obs: 5761
 
-# vx et wz appris (±1.0) ; vy jamais entraîné -> 0 (coupé côté manette aussi)
-max_cmd: [1.0, 0.0, 1.0]
+# vx et wz appris par le RPL (±1.0) ; vy JAMAIS entraîné par le RPL -> la composante
+# latérale passe UNIQUEMENT par la lane side (OpenHomie, voir ci-dessous).
+# max_cmd[1] = 0.5 = plafond vy (entraîné OpenHomie / motion.pt).
+max_cmd: [1.0, 0.4, 1.0]
+
+# Lane « side » — pas de côté droite/gauche UNIQUEMENT, par OpenHomie
+# (homie_deploy_g1_27dof.onnx, cmd(3)=[vx,vy,yaw] avec vy entraîné ; testé
+# LATERAL_OK à vy=0.5 sur scène 43dof : +1.86 m en 5 s, stable, sans chute).
+# Inactive si side_policy_path absent. Le RPL reste le modèle principal.
+# Garde-fous de commutation RPL<->Homie (controllers/locomotion.py) :
+#  - hystérésis : activation si |vy| > side_vy_min, maintien side_hold_s après
+#    le retour de vy sous le seuil (anti-pompage + amorti du pas latéral)
+#  - blend side_blend_s des cibles articulaires et des gains PD (kps/kds)
+#  - reset de l'historique 6x76 d'OpenHomie à l'activation
+#  - pas d'activation si mode manipulation (bras mobiles) actif
+#  - watchdog : z < side_watchdog_z ou |roll|/|pitch| > side_watchdog_rp -> vy coupé, retour RPL
+side_policy_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/policies/homie_deploy_g1_27dof.onnx"
+side_vy_min: 0.08
+side_vx_max: 0.15   # pas de combiné vx+vy en lane side (testé instable en sim)
+side_hold_s: 0.4
+side_blend_s: 0.4
+side_watchdog_z: 0.66
+side_watchdog_rp: 0.35
+side_cmd_scale: [2.0, 2.0, 0.25]      # contrat OpenHomie (homie_lane_43dof.yaml)
+side_default_height: 0.74             # height_cmd nominal Homie (PAS 0.34)
+side_min_height: 0.60                 # plancher sécurisé testé headless
+side_max_height: 0.74
 
 # Spawn au sol (RplLane.spawn) ; PAD_SPAWN_XY="x,y" prioritaire si défini
 spawn_z: 0.78
