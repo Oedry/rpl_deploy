@@ -198,3 +198,32 @@ This project is licensed under the [BSD 3-Clause License](./LICENSE):
 
 For details, please read the full [LICENSE file](./LICENSE).
 
+
+---
+
+## ✅ Pipeline Validation (MuJoCo G1 + ROS 2)
+
+Automated read-only validation of the simulation/reconstruction pipeline
+(topics, rates, TF chain, projection node, overlay, point cloud).
+
+```bash
+cd ~/Documents/rpl_deploy
+bash reconstruction/tools/validate_pipeline.sh
+```
+
+Requirements: the `g1_simulation` and `g1_reconstruction` containers must be
+running (the script only inspects them via `docker exec`, it never starts,
+stops or modifies anything). Optional environment variables:
+`SIM_CONTAINER`, `REC_CONTAINER`, `ROS_DOMAIN_ID`, `RATE_WINDOW_S` (default 8 s).
+
+Checks performed: Docker containers, required topics
+(`/g1/mid360/points`, `/g1/d435i/color/image_raw`, `/g1/d435i/depth/image_raw`,
+`/g1/d435i/color/camera_info`), LiDAR and camera rates (measured over a short
+window, no fixed 10 Hz requirement), TF chain
+(`base_link -> torso_link -> {mid360_link, d435_link -> d435_color_optical_frame}`),
+`lidar_projection_debug` presence, `/g1/d435i/lidar_overlay` traffic,
+projection statistics (parsed from the node logs) and point cloud width.
+
+Final status is PASS / WARN / FAIL; tests that cannot be run safely are
+reported as NOT TESTED. Visual LiDAR/camera alignment in RViz2 remains a
+manual verification.
