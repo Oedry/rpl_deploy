@@ -114,10 +114,34 @@ class LidarProjectionDebugNode(Node):
         cx, cy = self.K[0, 2], self.K[1, 2]
         width, height = self.size
 
+        # Instrumentation temporaire : distribution angulaire complète
+        # (AVANT le filtre Z > 0), pour valider l'hypothèse FOV vertical.
+        # Camera optical frame : Z avant, X droite, Y bas.
+        with np.errstate(divide='ignore', invalid='ignore'):
+            elev = np.degrees(np.arctan2(-xyz[:, 1], xyz[:, 2]))
+            azim = np.degrees(np.arctan2(xyz[:, 0], xyz[:, 2]))
+        finite = np.isfinite(elev) & np.isfinite(azim)
+        self.get_logger().info(
+            f'Angular distribution: '
+            f'elev=[{np.nanmin(elev[finite]):.1f}, {np.nanmax(elev[finite]):.1f}] deg, '
+            f'azim=[{np.nanmin(azim[finite]):.1f}, {np.nanmax(azim[finite]):.1f}] deg, '
+            f'Z>0={int((xyz[:, 2] > 0.0).sum())}/{len(xyz)}, '
+            f'vertical_FOV_fraction={np.mean(np.abs(elev[finite]) < 29.0):.3f}, '
+            f'horizontal_FOV_fraction={np.mean(np.abs(azim[finite]) < 36.5):.3f}',
+            throttle_duration_sec=5.0,
+        )
+
         front = xyz[:, 2] > 0.0
         xyz = xyz[front]
         if xyz.shape[0] == 0:
             return
+
+        self.get_logger().info(
+            f'Camera frame: X=[{xyz[:,0].min():.2f}, {xyz[:,0].max():.2f}] '
+            f'Y=[{xyz[:,1].min():.2f}, {xyz[:,1].max():.2f}] '
+            f'Z=[{xyz[:,2].min():.2f}, {xyz[:,2].max():.2f}]',
+            throttle_duration_sec=5.0,
+        )
 
         u = fx * xyz[:, 0] / xyz[:, 2] + cx
         v = fy * xyz[:, 1] / xyz[:, 2] + cy

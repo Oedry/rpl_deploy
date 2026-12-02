@@ -151,11 +151,286 @@ def main() -> None:
             horizontal_samples=int(
                 os.environ.get("SIM_MID360_H_SAMPLES", "180")
             ),
-            vertical_samples=int(
+            vertical_samples=int(camille@pistachamnida:~/Documents/rpl_deploy$ cd ~/Documents/rpl_deploy
+
+sed -n '450,730p' deploy/deploy_mujoco/ros2_sensors.py
+        msg.transform.translation.z = float(position[2])
+
+        q_wxyz = self._rotation_matrix_to_quaternion_wxyz(
+            rotation
+        )
+
+        # ROS geometry_msgs uses xyzw.
+        msg.transform.rotation.x = float(q_wxyz[1])
+        msg.transform.rotation.y = float(q_wxyz[2])
+        msg.transform.rotation.z = float(q_wxyz[3])
+        msg.transform.rotation.w = float(q_wxyz[0])
+
+        return msg
+
+    # ------------------------------------------------------------------
+    # LiDAR ray generation
+    # ------------------------------------------------------------------
+
+    def _robot_geom_ids(self):
+        """
+        Ids des geoms appartenant au robot : tous les descendants du corps
+        'pelvis'. Retourne un tableau vide si 'pelvis' est absent.
+        """
+        pelvis_id = mujoco.mj_name2id(
+            self.m,
+            mujoco.mjtObj.mjOBJ_BODY,
+            "pelvis",
+        )
+        if pelvis_id < 0:
+            return np.empty(0, dtype=int)
+
+        robot_bodies = set()
+        for b in range(self.m.nbody):
+            cur = b
+            while cur > 0:
+                if cur == pelvis_id:
+                    robot_bodies.add(b)
+                    break
+                cur = int(self.m.body_parentid[cur])
+
+        return np.array(
+            [g for g in range(self.m.ngeom) if int(self.m.geom_bodyid[g]) in robot_bodies],
+            dtype=int,
+        )
+
+    def _generate_lidar_points(self):
+        """
+        Generate a simulated 3D LiDAR cloud.
+
+        Rays are defined in the local `mid360_link` frame:
+
+            +X = forward
+            +Y = left
+            +Z = up
+
+        Each ray is intersected with the MuJoCo scene.
+        """
+
+        mid360_id = mujoco.mj_name2id(
+            self.m,
+            mujoco.mjtObj.mjOBJ_BODY,
+            "mid360_link",
+        )
+
+        if mid360_id < 0:
+            raise RuntimeError("MuJoCo body 'mid360_link' not found")
+
+        origin_world = self.d.xpos[mid360_id].copy()
+        R_world_sensor = self.d.xmat[mid360_id].reshape(3, 3).copy()
+
+        # Horizontal 360° sweep.
+        yaw = np.linspace(
+            -math.pi,
+            math.pi,
+            self.horizontal_samples,
+            endpoint=False,
+        )
+
+        # Vertical field of view, asymétrique dans le repère capteur.
+        # Le MID360 est monté tête en bas sur le G1 (roll ~π, voir le XML) :
+        # le gabarit capteur -7..+52 couvre donc ~-52..+7 d'élévation monde,
+        # ce qui recouvre le champ de head_camera inclinée vers le bas
+        # (axe optique à ~-44° d'élévation monde, fovy 58°).
+        pitch = np.linspace(
+            self.vertical_fov_min,
+            self.vertical_fov_max,
+            self.vertical_samples,
+        )
+
+        # --------------------------------------------------------------
+        # Build all rays in sensor coordinates.
+        #
+        # x = cos(pitch) * cos(yaw)
+        # y = cos(pitch) * sin(yaw)
+        # z = sin(pitch)
+        # --------------------------------------------------------------
+
+        yy, pp = np.meshgrid(yaw, pitch)
+
+        directions_sensor = np.stack(
+            [
+                np.cos(pp) * np.cos(yy),
+                np.cos(pp) * np.sin(yy),
+                np.sin(pp),
+            ],
+            axis=-1,
+        ).reshape(-1, 3)
+
+        # Sensor -> world.
+        directions_world = (
+            directions_sensor @ R_world_sensor.T
+        )
+
+        nrays = directions_world.shape[0]
+
+        # MuJoCo's mj_multiRay needs flattened directions.
+        ray_vectors = np.asarray(
+            directions_world,
+            dtype=np.float64,
+        ).reshape(-1)
+
+        distances = np.full(
+            nrays,
+            -1.0,
+            dtype=np.float64,
+        )
+
+        geom_ids = np.full(
+            nrays,
+            -1,
+            dtype=np.int32,
+        )
+
+        geom_group = np.ones(
+            mujoco.mjNGROUP,
+            dtype=np.uint8,
+        )
+
+        # Le MID360 est situe a l'interieur du maillage du torse : sans
+        # exclusion, le premier impact de chaque rayon est le robot lui-meme
+        # (< 10 cm) et la scene reste invisible. mj_ray ne filtre que par
+        # groupe (il ignore contype/conaffinity) : on deplace donc
+        # temporairement les geoms du robot vers le dernier groupe, desactive
+        # dans le masque, le temps du raycast.
+        exclude_group = mujoco.mjNGROUP - 1
+        saved_groups = None
+        if self.robot_geom_ids.size:
+            geom_group[exclude_group] = 0
+            saved_groups = self.m.geom_group[self.robot_geom_ids].copy()
+            self.m.geom_group[self.robot_geom_ids] = exclude_group
+
+        try:
+            mujoco.mj_multiRay(
+                self.m,
+                self.d,
+                origin_world,
+                ray_vectors,
+                geom_group,
+                True,
+                -1,
+                geom_ids,
+                distances,
+                None,
+                nrays,
+                self.max_range,
+            )
+        finally:
+            if saved_groups is not None:
+                self.m.geom_group[self.robot_geom_ids] = saved_groups
+
+        if os.environ.get("SIM_MID360_DEBUG", "0") == "1":
+            for i in np.where(distances > 0)[0][:3]:
+                hit_world = origin_world + directions_world[i] * distances[i]
+                print(
+                    f"[ROS2 SENSOR][debug] origin={origin_world.round(3)} "
+                    f"dir_sensor={directions_sensor[i].round(3)} "
+                    f"dist={distances[i]:.3f} hit_world={hit_world.round(3)}",
+                    flush=True,
+                )
+
+        valid = (
+            (distances > 0.05)
+            & (distances <= self.max_range)
+        )
+
+        if not np.any(valid):
+            return np.empty((0, 3), dtype=np.float32)
+
+        # Keep points in the sensor frame.
+        points_sensor = (
+            directions_sensor[valid]
+            * distances[valid, None]
+        )
+
+        return points_sensor.astype(np.float32)
+
+    # ------------------------------------------------------------------
+    # Public update
+    # ------------------------------------------------------------------
+
+    def update(self):
+        """
+        Called from the MuJoCo simulation loop.
+
+        ROS publishing is throttled independently from the physics loop.
+        """
+
+        if not self.ros_ok:
+            return
+
+        now = time.monotonic()
+
+        # Caméra RGB-D à son propre rythme (rendu offscreen coûteux),
+        # indépendamment du throttle LiDAR.
+        if self.cam_ok and (now - self.cam_last_time) >= (1.0 / self.cam_rate_hz):
+            self.cam_last_time = now
+            try:
+                self._publish_camera()
+            except Exception as exc:
+                self.node.get_logger().error(
+                    f"Camera update failed: {exc}", throttle_duration_sec=2.0
+                )
+
+        # TF can be published at every simulation iteration.
+        # At 500 Hz this would be excessive, so use the LiDAR rate here.
+        if now - self.last_publish_time < self.publish_period:
+            return
+
+        self.last_publish_time = now
+
+        try:
+            self._publish_tf()
+
+            points = self._generate_lidar_points()
+
+            header = self.Header()
+            header.stamp = self._stamp()
+            header.frame_id = "mid360_link"
+
+            cloud = self.point_cloud2.create_cloud_xyz32(
+                header,
+                points,
+            )
+
+            self.cloud_pub.publish(cloud)
+
+            self.node.get_logger().info(
+                f"MID360: {len(points)} points",
+                throttle_duration_sec=2.0,
+            )
+
+        except Exception as exc:
+            self.node.get_logger().error(
+                f"Sensor update failed: {exc}"
+            )
+
+    def shutdown(self):
+        if not self.ros_ok:
+            return
+
+        if self.renderer is not None:
+            self.renderer.close()
+            self.renderer = None
+
+        self.node.destroy_node()
+
+        if self.rclpy.ok():
+            self.rclpy.shutdown()camille@pistachamnida:~/Documents/rpl_deploy$ 
+
+
                 os.environ.get("SIM_MID360_V_SAMPLES", "32")
             ),
-            vertical_fov_deg=float(
-                os.environ.get("SIM_MID360_V_FOV", "30.0")
+            vertical_fov_min_deg=float(
+                os.environ.get("SIM_MID360_V_FOV_MIN", "-7.0")
+            ),
+            vertical_fov_max_deg=float(
+                os.environ.get("SIM_MID360_V_FOV_MAX", "52.0")
             ),
             max_range=float(
                 os.environ.get("SIM_MID360_MAX_RANGE", "40.0")

@@ -6,13 +6,40 @@ ROS 2 sensor bridge for the MuJoCo G1 simulation.
 Publishes:
     /g1/mid360/points
     /tf
+    /g1/d435i/color/image_raw, /g1/d435i/depth/image_raw,
+    /g1/d435i/color/camera_info (si SIM_D435_ENABLE=1)
 
 The simulated MID360 is implemented with MuJoCo ray casting.
 The point cloud is expressed in the `mid360_link` frame.
+
+Variables d'environnement :
+    SIM_ROS2_SENSORS      1 : active le bridge (lu par run_sim.py)
+    SIM_MID360_TOPIC      topic du nuage (/g1/mid360/points)
+    SIM_MID360_RATE       fréquence de publication LiDAR (10.0 Hz)
+    SIM_MID360_H_SAMPLES  rayons horizontaux sur 360° (180)
+    SIM_MID360_V_SAMPLES  rayons verticaux (48)
+    SIM_MID360_V_FOV_MIN  bas du FOV vertical, repère capteur (-7.0 deg)
+    SIM_MID360_V_FOV_MAX  haut du FOV vertical, repère capteur (52.0 deg)
+    SIM_MID360_MAX_RANGE  portée max des rayons (40.0 m)
+    SIM_MID360_DEBUG      1 : logs de rayons de debug
+    SIM_MID360_WORKER     1 : publie le LiDAR depuis un thread dédié
+                          (défaut) ; 0 : chemin synchrone historique
+    SIM_D435_ENABLE       1 : caméra RGB-D simulée
+    SIM_D435_RATE         fréquence caméra (10.0 Hz)
+    SIM_D435_WIDTH/HEIGHT résolution rendu (640x480)
+    SIM_D435_CAM          caméra MuJoCo utilisée (head_camera)
+
+Modèle de concurrence : la publication LiDAR (raycast + TF + DDS) tourne
+dans un thread dédié travaillant sur des COPIES PRIVÉES de MjModel/MjData
+(la scène statique y est figée, les geoms du robot y sont exclus en
+permanence). La boucle physique ne fait que déposer un instantané des
+poses sous verrou : aucun accès concurrent à self.m / self.d.
 """
 
+import copy
 import math
 import os
+import threading
 import time
 
 import mujoco
@@ -27,8 +54,9 @@ class G1ROS2Sensors:
         lidar_topic="/g1/mid360/points",
         publish_rate_hz=10.0,
         horizontal_samples=180,
-        vertical_samples=32,
-        vertical_fov_deg=30.0,
+        vertical_samples=48,
+        vertical_fov_min_deg=-7.0,
+        vertical_fov_max_deg=52.0,
         max_range=40.0,
     ):
         self.m = model
@@ -44,12 +72,18 @@ class G1ROS2Sensors:
 
         self.horizontal_samples = horizontal_samples
         self.vertical_samples = vertical_samples
-        self.vertical_fov = math.radians(vertical_fov_deg)
+        # FOV vertical asymétrique, exprimé dans le repère capteur
+        # (gabarit réel du Livox MID360 : -7° (bas) .. +52° (haut)).
+        self.vertical_fov_min = math.radians(vertical_fov_min_deg)
+        self.vertical_fov_max = math.radians(vertical_fov_max_deg)
         self.max_range = max_range
 
         self.last_publish_time = 0.0
 
         self.ros_ok = False
+
+        # Thread de publication LiDAR (voir _start_lidar_worker).
+        self.worker_mode = False
 
         # ------------------------------------------------------------------
         # Caméra RGB-D simulée (abstraction D435i rendue par une caméra MuJoCo
@@ -110,6 +144,8 @@ class G1ROS2Sensors:
 
             if self.cam_enabled:
                 self._init_camera()
+
+            self._start_lidar_worker()
 
         except Exception as exc:
             print(
@@ -264,12 +300,16 @@ class G1ROS2Sensors:
     # TF
     # ------------------------------------------------------------------
 
-    def _publish_tf(self):
+    def _publish_tf(self, snap=None):
         """
         Publish:
 
             base_link -> torso_link
             torso_link -> mid360_link
+            torso_link -> d435_link -> d435_color_optical_frame
+
+        snap : dict optionnel des poses monde (thread LiDAR). Si None, les
+        poses sont lues directement dans self.d (chemin synchrone).
         """
 
         stamp = self._stamp()
@@ -302,20 +342,40 @@ class G1ROS2Sensors:
             raise RuntimeError("MuJoCo body 'mid360_link' not found")
 
         # --------------------------------------------------------------
+        # Poses monde : depuis l'instantané (worker) ou depuis self.d.
+        # --------------------------------------------------------------
+
+        if snap is not None:
+            base_pos = snap["base_pos"]
+            base_R = snap["base_R"]
+            torso_pos_world = snap["torso_pos"]
+            torso_R_world = snap["torso_R"]
+            mid_pos_world = snap["mid_pos"]
+            mid_R_world = snap["mid_R"]
+            cam_pos_world = snap.get("cam_pos")
+            cam_R_world = snap.get("cam_R")
+        else:
+            base_pos = self.d.xpos[base_id]
+            base_R = self.d.xmat[base_id].reshape(3, 3)
+
+            torso_pos_world = self.d.xpos[torso_id]
+            torso_R_world = self.d.xmat[torso_id].reshape(3, 3)
+
+            mid_pos_world = self.d.xpos[mid360_id]
+            mid_R_world = self.d.xmat[mid360_id].reshape(3, 3)
+
+            if self.cam_ok and self.cam_id >= 0:
+                cam_pos_world = self.d.cam_xpos[self.cam_id]
+                cam_R_world = self.d.cam_xmat[self.cam_id].reshape(3, 3)
+            else:
+                cam_pos_world = None
+                cam_R_world = None
+
+        # --------------------------------------------------------------
         # base_link -> torso_link
         #
         # We use pelvis as the simulation root.
         # --------------------------------------------------------------
-
-        base_pos = self.d.xpos[base_id]
-        base_R = self.d.xmat[base_id].reshape(3, 3)
-
-        torso_pos_world = self.d.xpos[torso_id]
-        torso_R_world = self.d.xmat[torso_id].reshape(3, 3)
-
-        # Relative transform:
-        # p_rel = R_base^T * (p_torso - p_base)
-        # R_rel = R_base^T * R_torso
 
         R_base_T = base_R.T
 
@@ -328,9 +388,6 @@ class G1ROS2Sensors:
         # --------------------------------------------------------------
         # torso_link -> mid360_link
         # --------------------------------------------------------------
-
-        mid_pos_world = self.d.xpos[mid360_id]
-        mid_R_world = self.d.xmat[mid360_id].reshape(3, 3)
 
         R_torso_T = torso_R_world.T
 
@@ -367,10 +424,7 @@ class G1ROS2Sensors:
         # -Z visée, +Y haut) puis -> frame optique ROS (π autour de X).
         # --------------------------------------------------------------
 
-        if self.cam_ok and self.cam_id >= 0:
-            cam_pos_world = self.d.cam_xpos[self.cam_id]
-            cam_R_world = self.d.cam_xmat[self.cam_id].reshape(3, 3)
-
+        if cam_pos_world is not None:
             cam_pos_rel = R_torso_T @ (cam_pos_world - torso_pos_world)
             cam_R_rel = R_torso_T @ cam_R_world
 
@@ -394,6 +448,36 @@ class G1ROS2Sensors:
                     stamp,
                 )
             )
+
+        # --------------------------------------------------------------
+        # Instrumentation temporaire (diagnostic projection LiDAR/caméra) :
+        # axes monde réels des deux capteurs + hauteurs, throttlée 5 s.
+        # --------------------------------------------------------------
+        now = time.monotonic()
+        if now - getattr(self, "_axes_log_time", 0.0) >= 5.0:
+            self._axes_log_time = now
+            print(
+                "[MID360 AXES WORLD] "
+                f"X={np.round(mid_R_world[:, 0], 3)} "
+                f"Y={np.round(mid_R_world[:, 1], 3)} "
+                f"Z={np.round(mid_R_world[:, 2], 3)}",
+                flush=True,
+            )
+            if cam_R_world is not None:
+                cam_R_optical = cam_R_world @ np.diag([1.0, -1.0, -1.0])
+                print(
+                    "[CAM OPTICAL AXES WORLD] "
+                    f"X={np.round(cam_R_optical[:, 0], 3)} "
+                    f"Y={np.round(cam_R_optical[:, 1], 3)} "
+                    f"Z={np.round(cam_R_optical[:, 2], 3)}",
+                    flush=True,
+                )
+                print(
+                    "[SENSOR HEIGHTS] "
+                    f"camera_z={float(cam_pos_world[2]):.3f} "
+                    f"mid360_z={float(mid_pos_world[2]):.3f}",
+                    flush=True,
+                )
 
         self.tf_broadcaster.sendTransform(transforms)
 
@@ -483,49 +567,64 @@ class G1ROS2Sensors:
         origin_world = self.d.xpos[mid360_id].copy()
         R_world_sensor = self.d.xmat[mid360_id].reshape(3, 3).copy()
 
-        # Horizontal 360° sweep.
-        yaw = np.linspace(
-            -math.pi,
-            math.pi,
-            self.horizontal_samples,
-            endpoint=False,
-        )
+    def _sensor_ray_directions(self):
+        """
+        Directions des rayons dans le repère capteur (constant pour un FOV
+        donné) : calculées une seule fois puis réutilisées à chaque scan.
+        """
+        if getattr(self, "_dirs_sensor", None) is None:
+            # Horizontal 360° sweep.
+            yaw = np.linspace(
+                -math.pi,
+                math.pi,
+                self.horizontal_samples,
+                endpoint=False,
+            )
 
-        # Vertical field of view.
-        pitch = np.linspace(
-            -self.vertical_fov / 2.0,
-            self.vertical_fov / 2.0,
-            self.vertical_samples,
-        )
+            # Vertical field of view, asymétrique dans le repère capteur.
+            # Le MID360 est monté tête en bas sur le G1 (roll ~π, voir le
+            # XML) : le gabarit capteur -7..+52 couvre donc ~-52..+7
+            # d'élévation monde, ce qui recouvre le champ de head_camera
+            # inclinée vers le bas (axe optique à ~-44°, fovy 58°).
+            pitch = np.linspace(
+                self.vertical_fov_min,
+                self.vertical_fov_max,
+                self.vertical_samples,
+            )
 
-        # --------------------------------------------------------------
-        # Build all rays in sensor coordinates.
-        #
-        # x = cos(pitch) * cos(yaw)
-        # y = cos(pitch) * sin(yaw)
-        # z = sin(pitch)
-        # --------------------------------------------------------------
+            # x = cos(pitch) * cos(yaw)
+            # y = cos(pitch) * sin(yaw)
+            # z = sin(pitch)
+            yy, pp = np.meshgrid(yaw, pitch)
 
-        yy, pp = np.meshgrid(yaw, pitch)
+            self._dirs_sensor = np.stack(
+                [
+                    np.cos(pp) * np.cos(yy),
+                    np.cos(pp) * np.sin(yy),
+                    np.sin(pp),
+                ],
+                axis=-1,
+            ).reshape(-1, 3)
+        return self._dirs_sensor
 
-        directions_sensor = np.stack(
-            [
-                np.cos(pp) * np.cos(yy),
-                np.cos(pp) * np.sin(yy),
-                np.sin(pp),
-            ],
-            axis=-1,
-        ).reshape(-1, 3)
-
-        # Sensor -> world.
-        directions_world = (
-            directions_sensor @ R_world_sensor.T
-        )
-
+    def _raycast_distances(
+        self,
+        model,
+        data,
+        origin_world,
+        directions_world,
+        directions_sensor=None,
+    ):
+        """
+        mj_multiRay avec exclusion temporaire des geoms du robot (déplacement
+        vers le dernier groupe, désactivé dans le masque, le temps du
+        raycast). Appelé avec (self.m, self.d) depuis le chemin synchrone,
+        ou avec les copies privées du worker depuis le thread LiDAR.
+        """
         nrays = directions_world.shape[0]
 
         # MuJoCo's mj_multiRay needs flattened directions.
-        ray_vectors = np.asarray(
+        ray_vectors = np.ascontiguousarray(
             directions_world,
             dtype=np.float64,
         ).reshape(-1)
@@ -557,13 +656,13 @@ class G1ROS2Sensors:
         saved_groups = None
         if self.robot_geom_ids.size:
             geom_group[exclude_group] = 0
-            saved_groups = self.m.geom_group[self.robot_geom_ids].copy()
-            self.m.geom_group[self.robot_geom_ids] = exclude_group
+            saved_groups = model.geom_group[self.robot_geom_ids].copy()
+            model.geom_group[self.robot_geom_ids] = exclude_group
 
         try:
             mujoco.mj_multiRay(
-                self.m,
-                self.d,
+                model,
+                data,
                 origin_world,
                 ray_vectors,
                 geom_group,
@@ -577,17 +676,64 @@ class G1ROS2Sensors:
             )
         finally:
             if saved_groups is not None:
-                self.m.geom_group[self.robot_geom_ids] = saved_groups
+                model.geom_group[self.robot_geom_ids] = saved_groups
 
         if os.environ.get("SIM_MID360_DEBUG", "0") == "1":
+            dirs = (
+                directions_sensor
+                if directions_sensor is not None
+                else directions_world
+            )
             for i in np.where(distances > 0)[0][:3]:
                 hit_world = origin_world + directions_world[i] * distances[i]
                 print(
                     f"[ROS2 SENSOR][debug] origin={origin_world.round(3)} "
-                    f"dir_sensor={directions_sensor[i].round(3)} "
+                    f"dir_sensor={dirs[i].round(3)} "
                     f"dist={distances[i]:.3f} hit_world={hit_world.round(3)}",
                     flush=True,
                 )
+
+        return distances
+
+    def _generate_lidar_points(self):
+        """
+        Generate a simulated 3D LiDAR cloud.
+
+        Rays are defined in the local `mid360_link` frame:
+
+            +X = forward
+            +Y = left
+            +Z = up
+
+        Each ray is intersected with the MuJoCo scene.
+        """
+
+        mid360_id = mujoco.mj_name2id(
+            self.m,
+            mujoco.mjtObj.mjOBJ_BODY,
+            "mid360_link",
+        )
+
+        if mid360_id < 0:
+            raise RuntimeError("MuJoCo body 'mid360_link' not found")
+
+        origin_world = self.d.xpos[mid360_id].copy()
+        R_world_sensor = self.d.xmat[mid360_id].reshape(3, 3).copy()
+
+        directions_sensor = self._sensor_ray_directions()
+
+        # Sensor -> world.
+        directions_world = (
+            directions_sensor @ R_world_sensor.T
+        )
+
+        distances = self._raycast_distances(
+            self.m,
+            self.d,
+            origin_world,
+            directions_world,
+            directions_sensor,
+        )
 
         valid = (
             (distances > 0.05)
@@ -606,6 +752,173 @@ class G1ROS2Sensors:
         return points_sensor.astype(np.float32)
 
     # ------------------------------------------------------------------
+    # Thread de publication LiDAR
+    # ------------------------------------------------------------------
+
+    def _start_lidar_worker(self):
+        """
+        Démarre le thread de publication LiDAR. Motivation : le raycast
+        lui-même est rapide (~2 ms à 180x48) mais le reste du cycle
+        (TF x4 + publication DDS + logs) s'exécutait en ligne dans la boucle
+        physique à 500 Hz, où un write DDS synchrone peut bloquer sur un
+        lecteur lent et où chaque appel paie le GIL face aux threads DDS et
+        au viewer. Le worker travaille sur des COPIES PRIVÉES de MjModel /
+        MjData : aucun accès concurrent à self.m / self.d. La boucle
+        physique ne dépose qu'un instantané des poses (~60 floats) sous
+        verrou. Désactivable avec SIM_MID360_WORKER=0 (chemin synchrone
+        historique conservé en secours).
+        """
+        if os.environ.get("SIM_MID360_WORKER", "1") != "1":
+            print(
+                "[ROS2 SENSOR] worker LiDAR désactivé (SIM_MID360_WORKER=0) "
+                "-> publication synchrone dans la boucle physique",
+                flush=True,
+            )
+            return
+
+        try:
+            self._base_id = mujoco.mj_name2id(
+                self.m, mujoco.mjtObj.mjOBJ_BODY, "pelvis"
+            )
+            self._torso_id = mujoco.mj_name2id(
+                self.m, mujoco.mjtObj.mjOBJ_BODY, "torso_link"
+            )
+            self._mid360_id = mujoco.mj_name2id(
+                self.m, mujoco.mjtObj.mjOBJ_BODY, "mid360_link"
+            )
+            if min(self._base_id, self._torso_id, self._mid360_id) < 0:
+                raise RuntimeError("corps pelvis/torso_link/mid360_link introuvable")
+
+            # Directions de rayons constantes (FOV fixe) : une seule fois.
+            self._sensor_ray_directions()
+
+            # Copies privées du worker : la scène statique y est figée
+            # (mj_forward une seule fois) et l'exclusion des geoms du robot
+            # est refaite à chaque scan dans cette copie, sans jamais toucher
+            # au modèle de la simulation. Les ids de bodies/geoms sont
+            # conservés par la copie (topologie identique).
+            self._m_ray = copy.deepcopy(self.m)
+            self._d_ray = mujoco.MjData(self._m_ray)
+            mujoco.mj_forward(self._m_ray, self._d_ray)
+
+            self._snap_lock = threading.Lock()
+            self._snap = None
+            self._scan_event = threading.Event()
+            self._stop_event = threading.Event()
+            self._worker = threading.Thread(
+                target=self._lidar_worker,
+                name="mid360-publisher",
+                daemon=True,
+            )
+            self._worker.start()
+            self.worker_mode = True
+
+            print(
+                f"[ROS2 SENSOR] LiDAR: publication sur thread dédié "
+                f"({self.horizontal_samples}x{self.vertical_samples} rayons @ "
+                f"{1.0 / self.publish_period:.1f} Hz), boucle physique dégagée",
+                flush=True,
+            )
+        except Exception as exc:
+            self.worker_mode = False
+            print(
+                f"[ROS2 SENSOR] worker LiDAR indisponible -> mode synchrone "
+                f"({exc})",
+                flush=True,
+            )
+
+    def _handoff_snapshot(self):
+        """
+        Dépose un instantané en lecture seule des poses monde nécessaires au
+        TF + raycast (quelques dizaines de floats, copiés hors du modèle) et
+        réveille le thread de publication. Appelé depuis la boucle physique :
+        coût O(microseconde), jamais bloquant.
+        """
+        snap = {
+            "base_pos": self.d.xpos[self._base_id].copy(),
+            "base_R": self.d.xmat[self._base_id].reshape(3, 3).copy(),
+            "torso_pos": self.d.xpos[self._torso_id].copy(),
+            "torso_R": self.d.xmat[self._torso_id].reshape(3, 3).copy(),
+            "mid_pos": self.d.xpos[self._mid360_id].copy(),
+            "mid_R": self.d.xmat[self._mid360_id].reshape(3, 3).copy(),
+        }
+        if self.cam_ok and self.cam_id >= 0:
+            snap["cam_pos"] = self.d.cam_xpos[self.cam_id].copy()
+            snap["cam_R"] = self.d.cam_xmat[self.cam_id].reshape(3, 3).copy()
+
+        with self._snap_lock:
+            self._snap = snap
+        self._scan_event.set()
+
+    def _lidar_worker(self):
+        """
+        Boucle du thread de publication : attend un instantané, publie le
+        nuage + TF, et repart. Latest-wins : si un nouvel instantané arrive
+        pendant un scan, il remplace le précédent (pas d'accumulation).
+        """
+        while not self._stop_event.is_set():
+            if not self._scan_event.wait(timeout=0.5):
+                continue
+            self._scan_event.clear()
+
+            with self._snap_lock:
+                snap = self._snap
+            if snap is None:
+                continue
+
+            t0 = time.monotonic()
+            try:
+                self._publish_scan(snap)
+                self.node.get_logger().info(
+                    f"LiDAR scan+publish: {(time.monotonic() - t0) * 1000.0:.1f} ms",
+                    throttle_duration_sec=5.0,
+                )
+            except Exception as exc:
+                self.node.get_logger().error(
+                    f"LiDAR worker: {exc}", throttle_duration_sec=2.0
+                )
+                continue
+
+    def _publish_scan(self, snap):
+        """Raycast + publication du nuage + TF, depuis le thread worker."""
+        directions_sensor = self._dirs_sensor
+        directions_world = directions_sensor @ snap["mid_R"].T
+
+        distances = self._raycast_distances(
+            self._m_ray,
+            self._d_ray,
+            snap["mid_pos"],
+            directions_world,
+            directions_sensor,
+        )
+
+        valid = (
+            (distances > 0.05)
+            & (distances <= self.max_range)
+        )
+        if np.any(valid):
+            points = (
+                directions_sensor[valid] * distances[valid, None]
+            ).astype(np.float32)
+        else:
+            points = np.empty((0, 3), dtype=np.float32)
+
+        header = self.Header()
+        header.stamp = self._stamp()
+        header.frame_id = "mid360_link"
+
+        self.cloud_pub.publish(
+            self.point_cloud2.create_cloud_xyz32(header, points)
+        )
+
+        self._publish_tf(snap)
+
+        self.node.get_logger().info(
+            f"MID360: {len(points)} points",
+            throttle_duration_sec=2.0,
+        )
+
+    # ------------------------------------------------------------------
     # Public update
     # ------------------------------------------------------------------
 
@@ -613,7 +926,11 @@ class G1ROS2Sensors:
         """
         Called from the MuJoCo simulation loop.
 
-        ROS publishing is throttled independently from the physics loop.
+        La caméra RGB-D est publiée ici (contexte GL contraint au thread
+        principal). Le LiDAR (raycast + TF + publication DDS) est délégué au
+        thread dédié : la boucle physique ne dépose qu'un instantané de
+        poses. Si le worker est indisponible (SIM_MID360_WORKER=0 ou échec
+        de démarrage), le chemin synchrone historique est utilisé.
         """
 
         if not self.ros_ok:
@@ -638,6 +955,12 @@ class G1ROS2Sensors:
             return
 
         self.last_publish_time = now
+
+        if self.worker_mode:
+            # Dépôt de l'instantané + réveil du worker : microsecondes,
+            # jamais bloquant pour la boucle physique.
+            self._handoff_snapshot()
+            return
 
         try:
             self._publish_tf()
@@ -668,6 +991,12 @@ class G1ROS2Sensors:
     def shutdown(self):
         if not self.ros_ok:
             return
+
+        if getattr(self, "worker_mode", False):
+            self._stop_event.set()
+            self._scan_event.set()
+            self._worker.join(timeout=2.0)
+            self.worker_mode = False
 
         if self.renderer is not None:
             self.renderer.close()
