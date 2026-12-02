@@ -1,0 +1,45 @@
+== /status ==
+{
+ "camera": {
+  "state": "direct",
+  "live": true,
+  "age_s": 0.42,
+  "stamp_ns": 1568357999977
+ },
+ "robot_pose": [
+  28.8213,
+  -1.4034,
+  -2.9091
+ ],
+ "robot_heading_xy": [
+  27.8483,
+  -1.6338
+ ],
+ "pelvis_position_xyz_map": [
+  28.8213,
+  -1.4034,
+  0.7794
+ ],
+ "action": "aborted",
+ "coverage": {
+  "sectors_covered": 0,
+  "sectors_total": 12
+ },
+ "last_scan_result": {
+  "state": "abandonn\u00e9",
+  "success": false,
+  "message": ""
+ },
+ "zone": {
+  "state": "idle",
+  "detail": ""
+ }
+}
+== /environment/map ==
+source: rgbd fresh: True
+frames_seen: 5024 frames_ingested: 1516 rejected_move: 3508 last_error: None
+cells_known: 27873 cells_free: 22609 cells_occupied: 5264
+depth_pixels_in_range: None
+points_camera: None points_after_tf: None points_xy_in_bounds: None
+clearance_m: None robot_radius_m: None safety_margin_m: None
+obstacles: 29

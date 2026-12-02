@@ -1,0 +1,8 @@
+data: '{"stand_command": 1.0, "stand_forced": false, "cmd": [-0.147024467587471, 0.10264214128255844, -0.07107573002576828], "auto_mode...'
+---
+===
+/g1_pipeline/loco_state
+/g1_pipeline/mission_cmd
+/g1_pipeline/mission_mode
+/g1_pipeline/mission_state
+/scan/view_event

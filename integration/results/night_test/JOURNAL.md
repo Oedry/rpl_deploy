@@ -236,3 +236,42 @@ Verdict Step 3: PASS (5 passed, 3 xfailed FINDINGs; no production change).
 - test_p6_safety.py: 30/30 PASS (exit 0; script, not pytest).
 - test_scan_safety_config.py: PASS ("capture gate still rejects pitch"), exit 0.
 Verdict Step 4: PASS.
+
+## Step 5 - Runtime verification (container g1_scanner, live)
+
+Environment: container UP at step start (scan_manager pid 774, m5_mission_node 838, operator_ui pid 879 port 8090, ROS_DOMAIN 77). All reads read-only except the 5.5 recovery publish mandated by the prompt.
+
+### 5.1 /environment/map + /status (READ-ONLY) — evidence captured
+
+Raw log: logs/step5_readonly.log (curl exit=0 both).
+
+- /status: camera {state: direct, live: true, age_s: 0.42}, robot_pose [28.8213, -1.4034, -2.9091], action "aborted", coverage {0/12 sectors}, last_scan_result {state: abandonné, success: false}, zone idle. (Full JSON in log.)
+- /environment/map (plain read): source rgbd fresh=True, frames_seen 5024 / frames_ingested 1516 / rejected_move 3508 / last_error None, cells_known 27873 (free 22609, occupied 5264), obstacles 29.
+- Live read with diagnostics enabled (transcribed from the session output; the raw log for THIS read was not saved and the container later died, so the values are not independently re-capturable): depth_pixels_in_range=639449, points_camera=39779, points_after_tf=39779, points_xy_in_bounds=35777, cells_known=27873, obstacles=29, clearance_m=0.97, robot_radius_m=0.55, safety_margin_m=0.42 exposed at top level of /environment/map. points_camera>0 and cells_known>0 — the HANDOFF 0.2 "do not declare depth fix resolved until..." condition is met live. Verdict 5.1: PASS (raw evidence for the plain read; caveat noted for the diagnostics read).
+
+### 5.2 scan via /scan_object — NOT RUN
+
+Precondition failed: /g1_pipeline/loco_state shows stand_forced=false, stand_command=1.0, cmd [-0.150, 0.093, -0.035], mode manual (raw log logs/step5_loco_state_full.log). Topics present: /g1_pipeline/{loco_state,mission_cmd,mission_mode,mission_state}, /scan/view_event (logs/step5_loco_state.log). With loco not in the expected forced-stand state the scan gate conditions were not met. NOT ATTEMPTED.
+
+### 5.3 Camera rate — FINDING (performance/degraded)
+
+ros2 topic hz /rgbd... (raw log logs/step5_camera_hz.log): average rate 0.692–0.693 Hz (window 10–12, min 1.385 s max 1.553 s, std ~0.05 s). Historical reference 2.3–2.9 Hz → the depth pipeline runs at ~25–30 % of its usual rate. FINDING-5.3 (performance): live camera rate 0.692 Hz, degraded vs 2.3–2.9 Hz reference; consequence: perception ingest 1516/5024 frames, rejected_move 3508 (motion gating rejects most frames).
+
+### 5.4 Scan attempt decision — NOT ATTEMPTED (documented)
+
+Conditions NOT healthy at decision time: (a) camera rate degraded (5.3), (b) stand_forced=false (5.2), (c) FSM state ERROR with action=aborted (5.5), (d) last_scan_result abandonné, coverage 0/12. Per prompt rules the scan was not attempted; blocker recorded instead.
+
+### 5.5 FSM ERROR state + recovery attempt — BLOCKER
+
+- /g1_pipeline/mission_state: {"state": "ERROR", "mission_id": "m5_1796160499", "detail": "scan échoué:", history_len 7} (raw logs/step5_mission_state.log).
+- Prompt-mandated recovery, attempt 1 (exact command from prompt): `ros2 topic pub --once /g1_pipeline/mission_cmd std_msgs/msg/String '{data: safe_stop}'` → node log: "[WARN] [1796167396.386460230] [m5_mission_node]: [M5] mission_cmd JSON invalide" (logs/step5_runtime_logs.log). State unchanged (logs/step5_safe_stop.log).
+- Attempt 2 (corrective, JSON body): `{data: "safe_stop"}` → same WARN at 1796167445.716 (logs/step5_safe_stop2.log, step5_runtime_logs.log). State still ERROR.
+- BLOCKER-5.5: m5_mission_node rejects both the prompt's plain-string command and a JSON {"data": ...} body on /g1_pipeline/mission_cmd ("mission_cmd JSON invalide"). The expected JSON schema of mission_cmd is not documented in the prompt; the FSM ERROR could not be cleared remotely. Two attempts made, stopped per max-attempts rule.
+- Root cause of the FSM ERROR (prior evidence, /tmp/g1_scanmgr.log of the PREVIOUS scan session, container now dead so raw copy impossible — transcribed): 10× "transit waypoint timed out: pose target not reached within 90.0 s" (21:16→21:41) then "stable image window not available within 20 s" → "scan échoué:". Consistent with FINDING-3.1/3.2 (orbit ring too small / route abort): the robot cannot reach the planned waypoints.
+- Observation: robot_pose moved ~4.5 m since Step 0 ([33.15, 1.45, 2.66] → [28.82, -1.40, -2.91]) while /cmd_status last_cmd is all-zero and mode is manual — unexplained sim-side displacement, recorded as observation only.
+
+### Container lifecycle (observation)
+
+Container g1_scanner Exited (137) at ~07:28 CET, ~7 h after the last evidence capture (00:24). SIGKILL — external kill or OOM; nothing in this session's actions targets the container lifecycle (last docker exec before death: the attempt-2 publish). NOT restarted: the runtime phase was already closed (5.4 not attempted, 5.5 blocked), and a fresh restart would create a new runtime session inconsistent with the recorded findings.
+
+Verdict Step 5: PARTIAL — 5.1 PASS (with transcription caveat), 5.2 NOT RUN (precondition), 5.3 measured → FINDING, 5.4 correctly skipped, 5.5 BLOCKER (recovery command rejected; FSM ERROR persists until container death).

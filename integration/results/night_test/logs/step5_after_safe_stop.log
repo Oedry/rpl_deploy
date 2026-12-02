@@ -1,0 +1,4 @@
+data: '{"state": "ERROR", "mission_id": "m5_1796160499", "detail": "scan \u00e9chou\u00e9:", "history_len": 7, "last_change_wall_s": 17...'
+---
+data: '{"mode": "manual", "watchdog": "ok", "estop": false, "watchdog_timeout_s": 5.0, "last_cmd": {"vx": 0.0, "vy": 0.0, "wz": 0.0}, "...'
+---

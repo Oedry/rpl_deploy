@@ -1,0 +1,19 @@
+== g1_scanmgr tail ==
+[WARN] [1796160590.264374213] [scan_manager]: transit waypoint timed out: pose target not reached within 90.0 s
+[WARN] [1796160866.457192404] [scan_manager]: transit waypoint timed out: pose target not reached within 90.0 s
+[WARN] [1796161161.768692577] [scan_manager]: transit waypoint timed out: pose target not reached within 90.0 s
+[WARN] [1796161341.824244477] [scan_manager]: transit waypoint timed out: pose target not reached within 90.0 s
+[WARN] [1796161521.841659425] [scan_manager]: transit waypoint timed out: pose target not reached within 90.0 s
+[WARN] [1796161701.899300609] [scan_manager]: transit waypoint timed out: pose target not reached within 90.0 s
+[WARN] [1796161881.932576424] [scan_manager]: transit waypoint timed out: pose target not reached within 90.0 s
+[WARN] [1796162061.965394153] [scan_manager]: transit waypoint timed out: pose target not reached within 90.0 s
+[WARN] [1796162242.000282157] [scan_manager]: transit waypoint timed out: pose target not reached within 90.0 s
+[ERROR] [1796162278.176260791] [scan_manager]: Error raised in execute callback: stable image window not available within 20 s
+== g1_mission tail ==
+1796160344.852686 [77]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+[INFO] [1796160344.921337047] [m5_mission_node]: [M5] orchestrateur de mission prêt (FSM IDLE) ; mode M4=manual
+[WARN] [1796162278.416540368] [m5_mission_node]: Goal state not set, assuming aborted. Goal ID: [157  71 211 207 129 140  74 200 148 123  53  29 141  13 211  29]
+[WARN] [1796167396.386460230] [m5_mission_node]: [M5] mission_cmd JSON invalide
+== g1_ui tail ==
+1796160347.158825 [77]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+[INFO] [1796160347.215713556] [operator_ui]: operator UI on http://127.0.0.1:8090
