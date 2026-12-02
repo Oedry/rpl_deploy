@@ -49,10 +49,11 @@ docker compose -f teleop_min/docker/compose.yaml run --rm g1_teleop \
     xvfb-run -a python3 teleop_min/run.py --sim --pad script --script "30:0.5,0,0" --duration 30 \
     --log teleop_min/logs/G2.csv
 
-# mode interactif sur l'écran du host (--view) : retirer `xvfb-run` de la
-# commande et décommenter DISPLAY + /tmp/.X11-unix dans compose.yaml, puis :
+# mode interactif sur l'écran du host (--view) — MODE ACTIF dans compose.yaml
+# depuis M-FINAL (DISPLAY + /tmp/.X11-unix + .Xauthority, xvfb-run retiré du CMD) :
 docker compose -f teleop_min/docker/compose.yaml run --rm g1_teleop \
-    python3 teleop_min/run.py --sim --view --condition --duration 60
+    python3 teleop_min/run.py --sim --view --condition --duration 90
+# variante headless (sous Xvfb), si besoin : ajouter xvfb-run -a devant la commande.
 
 # robot réel (network host + DDS 0 déjà en place, manette js1 passée au
 # container via devices:) — NON testé ici (pas de robot) :
@@ -72,6 +73,22 @@ Fallback sans manette dans le container : `PAD_ALLOW_NO_PAD=1` (déjà dans
 | G3 interactif `--view` + manette Xbox (js1) 60 s | **PASS** — 0 chute sur 60 s (consignes au neutre, pas d'opérateur humain derrière la manette dans ce run) |
 | G4 README + git status propre | **PASS** |
 
+## Gates M-FINAL (2026-12-02, validation finale avec opérateur humain dans Docker)
+
+Run scripté de référence : scène embarquée `rpl_flat_29dof.xml`, 30 s à vx=0.5,
+`dx` attendu 12,82 m (±2 %). G3 : conteneur en mode host display (compose.yaml :
+`DISPLAY` + `/tmp/.X11-unix` + `.Xauthority` actifs, `xvfb-run` retiré), opérateur
+humain sur Xbox Series S|X (js1, lecture directe js_event dans le conteneur),
+90 s en `--view --condition`, séquence : avant ~3 m → latéral → rotation complète
+→ arrêt 10 s → tentative de recul.
+
+| Gate | Résultat (2026-12-02) |
+|---|---|
+| G1 host `--sim` scripté 30 s vx=0.5, scène 29dof | **PASS** — 0 chute, `dx=12.8178 m` (±0.02 % de 12.82 m), log `logs/MFINAL_G1.csv` |
+| G2 docker headless, même run | **PASS** — 0 chute, `dx=12.8178 m`, parité conteneur/hôte exacte (0.00 %), log `logs/MFINAL_G2.csv` |
+| G3 docker host display, humain au stick, 90 s `--view --condition` | **PASS** — 0 chute (`z_min=0.650`, `rp_max=0.084`, 90.0 s, `fallen=False`) ; **2740 événements js1 kernel** reçus (axes 0/1/3/4), **182 changements de consigne** reçus par le runtime (corrélation événement↔consigne, `pad_alive=1` partout) ; avant `dx=+3.53 m`, latéral `dy=+1.30 m`, rotation **368°**, arrêt >10 s ; **`vx_cmd` min = +0.0000** (recul impossible, clamp vx∈[0,0.5] tenu), log `logs/MFINAL_G3.csv` |
+| G4 README à jour + git status propre | **PASS** |
+
 La référence `dx = 13.40 m` est mesurée avec la scène `rpl_flat_43dof.xml`
 (scène par défaut) ; la scène `rpl_flat_29dof.xml` est embarquée et donne
 `dx ≈ 12.82 m` sur le même run.
@@ -79,4 +96,4 @@ La référence `dx = 13.40 m` est mesurée avec la scène `rpl_flat_43dof.xml`
 ## Limites
 
 - Mode `--robot` non testé (pas de robot disponible) : backend DDS + mapping.md repris tels quels du runtime validé P7.
-- `xvfb-run` (rendu logiciel) par défaut dans le container ; le mode `--view` sur écran host nécessite de décommenter `DISPLAY` + `/tmp/.X11-unix`.
+- Le compose est en mode **host display actif** depuis M-FINAL (test G3 humain) : `xvfb-run` n'est plus dans le CMD ; pour un run headless, préfixer la commande de `xvfb-run -a`.

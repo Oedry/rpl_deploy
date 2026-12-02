@@ -35,6 +35,9 @@ services:
       # /dev/shm distincts ; ce profil force UDPv4 dès le démarrage (même fichier
       # monté dans g1_simulation et g1_reconstruction). Identique à la référence.
       - ./fastdds_udp.xml:/fastdds/fastdds_udp.xml:ro
+      # mode interactif host display (ACTIF — test G3 humain M-FINAL) :
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ${XAUTHORITY:-~/.Xauthority}:/root/.Xauthority:ro
     devices:
       # manette physique passée au container (téléopération)
       - /dev/input/js1:/dev/input/js1
@@ -42,11 +45,12 @@ services:
       ROS_DOMAIN_ID: 0          # même domaine que g1_reconstruction
       FASTRTPS_DEFAULT_PROFILES_FILE: /fastdds/fastdds_udp.xml
       PAD_ALLOW_NO_PAD: "1"     # fallback : stance sans manette dans le container
-      # Affichage interactif sur le host (--view) à la place de xvfb-run :
-      # retirer xvfb-run de command: et décommenter :
-      # DISPLAY: ${DISPLAY}
-      # QT_X11_NO_MITSHM: "1"
-    # volumes additionnels pour le mode interactif host :
-    #   - /tmp/.X11-unix:/tmp/.X11-unix
-    # CMD par défaut (sim headless avec enregistrement) ; surchargé par `run` ci-dessus.
-    command: xvfb-run -a python3 teleop_min/run.py --sim --record teleop_min/logs/docker_run.mp4
+      # Affichage interactif sur le host (--view) — MODE ACTIF (test G3 humain M-FINAL) :
+      DISPLAY: ${DISPLAY}
+      QT_X11_NO_MITSHM: "1"
+      XAUTHORITY: /root/.Xauthority
+    # CMD par défaut : sim interactive --view sur l'écran du host (pas de xvfb-run).
+    # Variante headless (enregistrement mp4 sous Xvfb), à restaurer si besoin :
+    #   command: xvfb-run -a python3 teleop_min/run.py --sim --record teleop_min/logs/docker_run.mp4
+    command: python3 teleop_min/run.py --sim --view --condition --duration 90 \
+        --log teleop_min/logs/MFINAL_G3.csv
