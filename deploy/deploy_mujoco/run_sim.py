@@ -135,6 +135,9 @@ def main() -> None:
 
     use_loco = args.only in ("all", "locomotion")
     use_hands = args.only in ("all", "hands")
+    manip_lock_override = os.environ.get("PAD_MANIP_LOCK")
+    if manip_lock_override not in (None, "0", "1"):
+        raise SystemExit("PAD_MANIP_LOCK doit valoir 0 ou 1")
 
     global HandsLeapController
     if use_hands and HandsLeapController is None:
@@ -221,10 +224,16 @@ def main() -> None:
     loco = LocomotionController(m, d, config, policy_path, xml_path, DEPLOY_DIR) if use_loco else None
     hands = HandsLeapController(m) if use_hands else None
 
-    # En mode manipulation (bras verrouillés), la locomotion est verrouillée :
-    # le robot reste en stance sur place, seul l'accroupissement (flèches haut/bas) est actif.
+    # Sans surcharge, conserver le comportement de référence. Le poste
+    # opérateur peut garder les bras sous arbitrage Leap tout en autorisant
+    # les commandes de locomotion.
     if loco is not None:
-        loco.manip_lock = arbiter.lock_arms_for_manip
+        loco.manip_lock = (
+            arbiter.lock_arms_for_manip if manip_lock_override is None
+            else manip_lock_override == "1"
+        )
+        if use_hands and not loco.manip_lock:
+            print("[MANIP] locomotion active ; bras sous arbitrage Leap.", flush=True)
 
     # --- M4.1 : pont de commande autonome optionnel (PAD_CMD_BRIDGE=1), OFF par défaut.
     # Mailbox thread-safe + arbitrage manuel/autonome + watchdog : le callback ROS

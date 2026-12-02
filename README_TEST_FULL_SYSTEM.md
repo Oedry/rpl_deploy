@@ -12,10 +12,13 @@ UI opérateur web.
   vérifier avec `docker image inspect g1_scan:m2`).
 - Un serveur X local (le viewer MuJoCo) — ou aucun si mode headless.
 - RAM : 14 Go conseillé minimum (le conteneur est limité à 6 Go).
-- Aucun périphérique requis : pas de Leap Motion, webcam, manette, XR.
-- Variables d'environnement gérées par le script (ROS_DOMAIN_ID=77,
-  ROS_LOCALHOST_ONLY=1, rmw_cyclonedds_cpp) — ne pas les définir
-  manuellement dans le terminal hôte pour cet usage.
+- Leap Motion/Ultraleap (et son SDK Python) requis pour piloter les mains ;
+  le simulateur et l'UI démarrent aussi sans publisher.
+- ROS 2 Humble et CycloneDDS côté hôte requis pour le publisher Leap.
+  Le conteneur utilise le réseau host afin que le publisher hôte et le
+  simulateur partagent le même domaine DDS local.
+- Une manette reste facultative. Le script fixe ROS_DOMAIN_ID=77,
+  ROS_LOCALHOST_ONLY=1 et rmw_cyclonedds_cpp dans le conteneur.
 
 ## 2. Démarrage — une commande
 
@@ -31,11 +34,22 @@ HEADLESS=1 ./scripts/start_g1_scanner.sh
 ```
 
 Le script démarre et **vérifie** chaque composant avant de passer au
-suivant :
+suivant, notamment `/status` depuis l'hôte (HTTP 200, type JSON valide,
+corps JSON parsable), une image RGB-D complète et une frame JPEG émise par
+`/stream.mjpeg`. L'UI écoute uniquement sur `127.0.0.1`; Docker utilise
+le réseau host pour permettre au publisher Leap hôte de joindre ROS 2.
+Le script construit l'overlay `g1_interfaces` sous
+`/tmp/g1_scanner_ros_ws` à chaque lancement. Les modules Python `g1_recon`
+sont exécutés directement depuis la worktree montée (sans installation
+editable, incompatible avec le setuptools présent dans l'image).
+Un ancien conteneur sans label n'est arrêté que si son image et son montage
+`<worktree> -> /rpl` correspondent exactement à cette worktree.
 
 1. conteneur Docker `g1_scanner` (image g1_scan:m2) ;
-2. simulateur RPL (scène `rpl_terrain_29dof_m3`, pont M3, pont M4,
-   boucle physique effectivement en cours) ;
+2. simulateur G1 43 DoF sur RICO
+   (`deploy/deploy_mujoco/scene/rico_scene_g1_43dof_static.xml`) avec
+   `configs/rpl_lane_43dof.yaml`, les deux mains, les ponts M3/M4 et la
+   boucle physique effectivement en cours ;
 3. scan_manager (action `scan_object_exec`) ;
 4. orchestrateur de mission M5 (façade `/scan_object`) ;
 5. UI opérateur (port 8090) ;
@@ -43,6 +57,27 @@ suivant :
 
 À la fin, il affiche l'URL de l'UI. Variables utiles :
 `UI_PORT=8090` (défaut), `NAME=g1_scanner` (défaut), `IMAGE=g1_scan:m2`.
+
+### Publisher Leap Motion (terminal séparé)
+
+Lancer le publisher sur l'hôte avec le SDK Ultraleap disponible dans
+l'environnement Python actif. Il utilise les topics et types déjà attendus
+par le contrôleur des mains (`PoseArray` et `PoseStamped`) :
+
+```bash
+source /opt/ros/humble/setup.bash
+export ROS_DOMAIN_ID=77 ROS_LOCALHOST_ONLY=1
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+export CYCLONEDDS_URI=/home/camille/Documents/rpl_m4/integration/config/cyclonedds.xml
+cd /home/camille/Documents/rpl_m4/deploy/deploy_mujoco
+python leap_ros_publisher.py
+```
+
+Le publisher émet `/leap_motion/left/fingers`, `/leap_motion/right/fingers`,
+`/leap_motion/left/wrist_pose` et `/leap_motion/right/wrist_pose`. Le
+simulateur attend ces flux sans désactiver la locomotion; le script de
+démarrage conserve le verrou d'arbitrage des bras et autorise les commandes
+de déplacement.
 
 ## 3. Vérification
 
@@ -58,7 +93,9 @@ curl -s http://127.0.0.1:8090/status | python3 -m json.tool
 docker exec g1_scanner bash -c '
   source /opt/ros/humble/setup.bash
   export ROS_DOMAIN_ID=77 ROS_LOCALHOST_ONLY=1 RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+  export CYCLONEDDS_URI=/rpl/integration/config/cyclonedds.xml
   ros2 topic list
+  ros2 topic echo --once /joint_states
   timeout 5 ros2 topic echo --once /clock
   timeout 5 ros2 topic hz /camera/color/image_raw'
 ```
@@ -66,7 +103,9 @@ docker exec g1_scanner bash -c '
 Topics attendus : `/clock`, `/tf`, `/tf_static`, `/joint_states`,
 `/imu/data`, `/camera/color/image_raw`, `/camera/depth/image_rect_raw`,
 `/camera/color/camera_info`, `/camera/depth/camera_info`, `/cmd_vel`,
-`/cmd_vel_manual`, `/estop`, `/g1_pipeline/mission_state`.
+`/cmd_vel_manual`, `/estop`, `/g1_pipeline/mission_state` et les quatre
+topics Leap ci-dessus. `/joint_states` doit contenir 43 joints non libres,
+dont 14 joints de mains.
 
 ## 4. UI opérateur
 
@@ -74,6 +113,7 @@ Ouvrir **http://127.0.0.1:8090/** (console G1 Scanner, en anglais).
 
 - Vue RGB et depth live, vue de dessus (environment map), état robot
   (pose réelle issue des TF), diagnostic capteurs.
+- La liste « Environnements » ne propose que RICO.
 - Définir la zone/mission de scan, démarrer (`Start scan`),
   pause/reprise/annulation, arrêt d'urgence (`Stop` → estop durable).
 - Bouton **Precision: off/ON (0.3x)** : téléopération de précision —
@@ -99,7 +139,7 @@ Ouvrir **http://127.0.0.1:8090/** (console G1 Scanner, en anglais).
 
 ```bash
 docker exec g1_scanner bash -c '
-  source /opt/ros/humble/setup.bash && source /rpl/integration/scanner/ros_ws/install/setup.bash
+  source /opt/ros/humble/setup.bash && source /tmp/g1_scanner_ros_ws/install/setup.bash
   export ROS_DOMAIN_ID=77 ROS_LOCALHOST_ONLY=1 RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
   ros2 topic pub --once /g1_pipeline/mission_cmd std_msgs/msg/String \
     "{data: \"\"{\\\"cmd\\\":\\\"start\\\",\\\"x\\\":0.9,\\\"y\\\":0.0,\\\"z\\\":0.2,\\\"bounding_radius\\\":0.45,\\\"view_count\\\":4}\"\"}"
@@ -126,7 +166,9 @@ display hôte. En headless, seuls les flux ROS/caméras sont disponibles
 Ordre : arrêt locomoteur sécurisé (mission en cours → safe stop) →
 arrêt des composants scanner → arrêt des bridges → arrêt du conteneur.
 Le script ne touche QUE le conteneur `g1_scanner` (jamais d'autres
-conteneurs ou processus). Vérification :
+conteneurs ou processus). Le publisher Leap lancé séparément sur l'hôte
+n'est pas arrêté par ce script : l'arrêter avec Ctrl+C dans son terminal.
+Vérification :
 
 ```bash
 docker ps --format '{{.Names}}' | grep g1_scanner   # ne doit rien afficher
@@ -142,8 +184,10 @@ ss -tlnp | grep 8090                                # port libéré
 | Viewer MuJoCo absent (mode non-headless) | `xhost +local:docker` sur l'hôte, relancer sans HEADLESS |
 | GLFW / X11 error au lancement headless | le script utilise déjà Xvfb ; vérifier `docker exec g1_scanner grep -i glfw /tmp/g1_sim.log` |
 | gladLoadGL / EGL error | utiliser `HEADLESS=1` (rendu EGL) — bug amdgpu connu |
-| UI injoignable | `docker logs g1_scanner` ; vérifier le mapping de port `-p 127.0.0.1:8090:8090` |
+| UI injoignable | `docker logs g1_scanner` ; vérifier que le serveur écoute sur `127.0.0.1:${UI_PORT}` |
+| Publisher Leap sans messages | vérifier ROS_DOMAIN_ID=77, `CYCLONEDDS_URI`, le SDK Ultraleap et le branchement du capteur |
 | Flux RGB absent | `docker exec g1_scanner tail -40 /tmp/g1_sim.log` (backend EGL/CPU) |
+| Conteneur `g1_scanner` refusé par le script | le script ne réutilise que le conteneur étiqueté par cette worktree ; un conteneur non étiqueté ou issu d'une autre worktree reste intact |
 | RAM saturée | ne lancer qu'une instance ; `docker stats g1_scanner` |
 | Mission PAUSED (watchdog) | flux /cmd_vel interrompu > 5 s ; relancer la mission depuis l'UI |
 
@@ -151,17 +195,20 @@ ss -tlnp | grep 8090                                # port libéré
 
 - `/status` : camera live (age < 1 s), robot_pose non nulle, coverage
   qui progresse pendant une mission.
-- Fréquences observées (machine de référence, RTF ~0.3 en charge) :
-  RGB ~5.6 Hz, depth ~5.6 Hz, /clock 50 Hz... (voir
-  docs/M5_INTEGRATION_REPORT.md pour les mesures exactes).
+- Le lancement vérifie qu'une image récente est reçue, mais ne garantit
+  pas une fréquence cible : mesurer RGB/depth sur la machine et la scène
+  réellement utilisées avant d'annoncer un débit.
 - Mission test (§5) : passe par CAPTURING à chaque viewpoint, termine
   COMPLETED avec reconstruction exportée, ou PAUSED/ERROR avec détail
   exploitable.
 
 ## 10. Limitations connues (voir docs/M5_INTEGRATION_REPORT.md)
 
-- Calibration D435i provisoire (montage hackathon non confirmé, offset
-  3 cm) — intrinsics/extrinsics identifiés PROVISOIRES.
+- RICO 43 DoF utilise `head_camera` pour les images couleur et profondeur
+  simulées ; la résolution vient de `integrated_session.yaml` et la
+  calibration est une approximation MuJoCo, pas une calibration matérielle.
+- Le rig D435i et son montage provisoire (offset 3 cm) ne s'appliquent qu'aux
+  scènes qui contiennent explicitement `d435_color`/`d435_depth`.
 - Limites vitesse autonome PROVISOIRES (vx 0.32, wz 0.4, cap virage
   0.25) — enveloppe de sécurité, pas la caractérisation complète.
 - Défaut STAND/WALK unidirectionnel du contrôleur natif : contourné par

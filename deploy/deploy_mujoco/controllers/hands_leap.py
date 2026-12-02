@@ -310,12 +310,18 @@ class HandsLeapController:
         finger_targets: dict[str, float] = {}
 
         for side in ("left", "right"):
-            for i in range(3):
-                diff_f = target_curls[side][i] - self.smoothed_curls[side][i]
-                self.smoothed_curls[side][i] += float(np.clip(diff_f, -max_finger_delta, max_finger_delta))
+            # Après expiration du watchdog, garder la dernière consigne au lieu
+            # de poursuivre une cible Leap devenue périmée.
+            if active[side]:
+                for i in range(3):
+                    diff_f = target_curls[side][i] - self.smoothed_curls[side][i]
+                    self.smoothed_curls[side][i] += float(np.clip(
+                        diff_f, -max_finger_delta, max_finger_delta))
 
-                diff_w = wrap_angle(target_wrists[side][i] - self.smoothed_wrists[side][i])
-                self.smoothed_wrists[side][i] += float(np.clip(diff_w, -max_wrist_delta, max_wrist_delta))
+                    diff_w = wrap_angle(
+                        target_wrists[side][i] - self.smoothed_wrists[side][i])
+                    self.smoothed_wrists[side][i] += float(np.clip(
+                        diff_w, -max_wrist_delta, max_wrist_delta))
 
             finger_targets.update(self._compute_finger_targets(side, self.smoothed_curls[side]))
 

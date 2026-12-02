@@ -14,12 +14,53 @@
 set -uo pipefail
 
 NAME="${NAME:-g1_scanner}"
+IMAGE="${IMAGE:-g1_scan:m2}"
 UI_PORT="${UI_PORT:-8090}"
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OWNER_LABEL="io.rpl.g1-scanner.workspace"
 
 log() { echo "[stop_g1_scanner] $*"; }
 
-if ! docker ps --format '{{.Names}}' | grep -qx "$NAME"; then
-    log "conteneur $NAME absent (déjà arrêté) — rien à faire"
+is_legacy_container_for_this_worktree() {
+    local image mounts
+    image="$(docker inspect --format '{{.Config.Image}}' "$NAME")" || return 1
+    [[ "$image" == "$IMAGE" ]] || return 1
+    mounts="$(docker inspect --format \
+        '{{range .Mounts}}{{.Source}}=>{{.Destination}};{{end}}' "$NAME")" \
+        || return 1
+    [[ "$mounts" == *"$REPO_DIR=>/rpl;"* ]]
+}
+
+command -v docker >/dev/null || {
+    log "ERREUR : docker requis"
+    exit 1
+}
+
+if ! docker inspect "$NAME" >/dev/null 2>&1; then
+    log "conteneur $NAME absent — rien à faire"
+    exit 0
+fi
+
+OWNER="$(docker inspect --format \
+    '{{ index .Config.Labels "io.rpl.g1-scanner.workspace" }}' "$NAME")" || {
+    log "ERREUR : impossible de vérifier le propriétaire du conteneur $NAME"
+    exit 1
+}
+if [[ "$OWNER" != "$REPO_DIR" ]]; then
+    if [[ -z "$OWNER" ]] && is_legacy_container_for_this_worktree; then
+        log "ancien conteneur reconnu par son image et son montage exact sur /rpl"
+    else
+        log "ERREUR : conteneur $NAME non géré par cette worktree ($OWNER) — refus de l'arrêter"
+        exit 1
+    fi
+fi
+
+if ! docker ps --format '{{.Names}}' | grep -Fxq "$NAME"; then
+    log "suppression du conteneur arrêté $NAME de cette worktree"
+    docker rm "$NAME" >/dev/null || {
+        log "ERREUR : impossible de supprimer le conteneur arrêté $NAME"
+        exit 1
+    }
     exit 0
 fi
 
@@ -33,22 +74,28 @@ sleep 4
 # 2. arrêt des composants python (SIGTERM puis SIGKILL localisés)
 log "arrêt des composants scanner/UI..."
 docker exec "$NAME" bash -c '
-for pat in "g1_recon.operator_ui" "m5_mission_node" "g1_recon.scan_manager" "ros2 bag record"; do
+for pat in "[g]1_recon.operator_ui" "[m]5_mission_node" "[g]1_recon.scan_manager"; do
     pkill -TERM -f "$pat" 2>/dev/null || true
 done
 sleep 3
-for pat in "g1_recon.operator_ui" "m5_mission_node" "g1_recon.scan_manager" "ros2 bag record"; do
+for pat in "[g]1_recon.operator_ui" "[m]5_mission_node" "[g]1_recon.scan_manager"; do
     pkill -KILL -f "$pat" 2>/dev/null || true
 done' || true
 sleep 2
 
 # 3. arrêt du conteneur (simulateur inclus)
 log "arrêt du simulateur (conteneur $NAME)..."
-docker stop -t 10 "$NAME" >/dev/null || true
-docker rm -f "$NAME" >/dev/null 2>&1 || true
+docker stop -t 10 "$NAME" >/dev/null || {
+    log "ERREUR : docker n'a pas arrêté le conteneur $NAME"
+    exit 1
+}
+docker rm "$NAME" >/dev/null || {
+    log "ERREUR : impossible de supprimer le conteneur arrêté $NAME"
+    exit 1
+}
 
 # 4. vérification
-if docker ps -a --format '{{.Names}}' | grep -qx "$NAME"; then
+if docker inspect "$NAME" >/dev/null 2>&1; then
     log "ERREUR : le conteneur $NAME subsiste"
     exit 1
 fi
