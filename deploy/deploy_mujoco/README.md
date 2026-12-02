@@ -1,3 +1,5 @@
+> **Nouvelle configuration G1-D Dex2/5** : [Guide de lancement et validation](../../LISEZMOI_G1D.md). Les instructions ci-dessous concernent le robot original.
+
 # deploy_mujoco — déploiement MuJoCo (G1 / H1) et téléop manette
 
 Jumeaux MuJoCo des policies entraînées avec `unitree_rl_gym`, dont la téléop

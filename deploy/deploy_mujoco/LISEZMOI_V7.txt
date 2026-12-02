@@ -1,0 +1,27 @@
+G1-D V7 — Pinces paralleles officielles Dex1-1 (deux mors)
+Prerequis: projet manipulation_G1D_Dex2 avec correctif V5 et lanceur V6.
+Extraire le contenu de cette archive dans manipulation/deploy/deploy_mujoco en remplacant les fichiers.
+Le mode par defaut est maintenant dex1; --hand dex2_5 conserve le modele a cinq doigts.
+Le robot bipede original reste selectionnable avec --robot original.
+
+python run_sim.py --only locomotion --scene flat
+python run_sim.py --only locomotion --scene flat --no-pad
+  G ferme les deux pinces, H les ouvre (sans Leap, clic dans le viewer).
+python run_sim.py --drive-test --scene flat
+python run_sim.py --lift-test
+python run_sim.py --only all --scene flat
+  Avec Leap Motion: rapprocher pouce et index pour fermer la pince.
+  O: calibration distance ouverte; F: calibration distance fermee, tenir 3 s.
+  Les quatre topics et le publisher sont inchanges. Le mode --hand dex2_5 garde le retargeting precedent.
+
+Modele: URDF fourni g1_d_with_dex1_1.urdf, 44 liens, 32 articulations mobiles internes, 24 actionneurs (simulation).
+Chaque pince a deux articulations prismatiques, axes opposes, 0 a 41 mm, 20 N et 0.2 m/s par articulation.
+Les deux mors reçoivent une consigne commune; ce n'est pas une identification de la transmission reelle.
+Fermeture de consigne limitee a q=5 mm par mors pour eviter le recouvrement des enveloppes convexes des mors en fermeture symetrique. Limites officielles conservees.
+Les maillages visuels officiels et donnees inertielles sont intacts. Les collisions des mors utilisent les enveloppes convexes des parties distales de prehension, sans les chariots internes (approximation de contact). --official-contacts restaure uniquement les contacts roulants originaux; les collisions des mors restent approximees.
+Les scenes _traction reprennent exactement les echelles de collision des roulettes de la V5.
+Le changement de masse des mains peut modifier la dynamique de la base et du levage. Retester.
+
+Validation effectuee: compilation Python; syntaxe XML; references des maillages dans archive d'origine et patch; limites et axes des mors; 5 cas de consigne (0, 0.5, 1, hors bornes); repères de paume; comptage des actionneurs; absence d'intersection des enveloppes convexes des mors distaux aux positions symetriques testees q=5,10,20,30,41 mm.
+Non valide: compilation MJCF dans MuJoCo, contacts dynamiques, saisie, pilotage Leap, locomotion et levage avec la nouvelle masse. MuJoCo indisponible dans cet environnement.
+Le script build_g1d_dex1.py regenere les deux scenes de base et le manifeste en utilisant les maillages de collision de mors inclus. Les deux scenes traction sont livrees pregenerees avec les echelles V5.

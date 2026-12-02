@@ -1,0 +1,7 @@
+Correctif G1-D V4 (experimental)
+Copier run_g1d.py et controllers/g1d.py dans deploy/deploy_mujoco, en conservant la structure. Sauvegarder les anciens fichiers. Ne plus utiliser run_g1d_lift_stable.py (V3) qui surcharge le controleur.
+python run_sim.py --lift-test
+python run_sim.py --drive-test --scene flat
+python run_sim.py --only locomotion --scene flat --pad-debug
+Aucun changement des XML, masses, geometries, limites de force ou de position. Les moteurs de levage utilisent un amortissement natif MuJoCo a l'execution; gains proposes 3000 N/m, 600 N s/m. La consigne de vitesse reste limitee a 0.05 m/s par etage, ce qui ne constitue pas une garantie de vitesse physique stricte.
+Le test de levage verifie aussi l'erreur absolue par etage a 5 mm pres. Le test de base mesure translation, rotation, forces normales et couples. Aucun test MuJoCo effectue ici (module absent). Syntaxe Python verifiee.

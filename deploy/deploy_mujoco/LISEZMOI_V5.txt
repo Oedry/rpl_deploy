@@ -1,0 +1,31 @@
+G1-D V5 - correctif experimental de traction et levage
+Extraire dans manipulation/deploy/deploy_mujoco et remplacer run_g1d.py et controllers/g1d.py.
+Les deux fichiers XML _traction sont nouveaux; conserver les scenes originales et tous les assets.
+
+python run_sim.py --lift-test
+python run_sim.py --drive-test --scene flat
+python run_sim.py --only locomotion --scene flat --pad-debug
+python run_sim.py --only locomotion
+
+Retour aux collisions originales: ajouter --official-contacts. Le controleur V5 reste actif.
+Ne pas utiliser run_g1d_lift_stable.py (V3) qui surcharge le controleur.
+
+Les roues motrices ne supportaient aucune charge dans le test V4. Les meshes des roulettes
+arriere descendent de 5,22 mm sous les roues motrices dans le modele nominal. V5 reduit
+uniquement le rayon effectif des quatre maillages de collision des roulettes (X/Z), pour
+obtenir un retrait de 2 mm par rapport aux roues motrices en position nominale. Les STL,
+les geometries visuelles, transformations articulaires, masses, inerties, moteurs et limites
+sont inchanges. Il s'agit d'une approximation de collision et non d'une correction officielle
+Unitree ni d'un modele de suspension valide. Des interpenetrations visuelles locales sont possibles.
+Pas de force de traction artificielle; le chassis reste dynamique, les roulettes passives.
+
+Levage: compensation du biais V4, amortissement natif 600 N s/m, gain P 3000 N/m, gain I
+2000 N/(m s), contribution integrale limitee a +/-60 N et integration conditionnelle.
+Limites moteur 500 N et courses 210 mm conservees, tolerance du test 5 mm inchangee.
+
+Validation effectuee ici: syntaxe Python, XML parses, fichiers de mesh accessibles, invariance
+exacte des attributs de joints, corps, inerties, moteurs, sites, exclusions, geoms non cibles.
+Calcul des enveloppes statiques des STL et retrait nominal de 2 mm. Pas de test dynamique:
+MuJoCo indisponible dans cet environnement. Verifier charges normales >10 N par roue au repos
+et en avance, translation >0,10 m et rotation positive >0,15 rad lors du test. Seuils diagnostiques
+et non specifications Unitree. Verifier aussi collisions, stabilite et performances en scene metro.

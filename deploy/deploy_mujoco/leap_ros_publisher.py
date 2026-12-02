@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 
 for _ros_path in (
     "/opt/ros/humble/local/lib/python3.10/dist-packages",
@@ -44,7 +45,7 @@ class LeapRosPublisher(Node, leap.Listener):
             },
         }
 
-        self.latest_hands = {"left": None, "right": None}
+        self.latest_hands = (0.0, None, {"left": None, "right": None})
         self.logged_first_frame = False
         self.timer = self.create_timer(0.01, self.publish_cb)
 
@@ -86,7 +87,7 @@ class LeapRosPublisher(Node, leap.Listener):
                     "fingers": fingers_data,
                 }
 
-            self.latest_hands = snapshot
+            self.latest_hands = (time.monotonic(), self.get_clock().now().to_msg(), snapshot)
             if not self.logged_first_frame and (snapshot["left"] or snapshot["right"]):
                 self.get_logger().info("Flux poignet + 5 doigts actif sur /leap_motion/*.")
                 self.logged_first_frame = True
@@ -94,8 +95,9 @@ class LeapRosPublisher(Node, leap.Listener):
             self.get_logger().error(f"Erreur dans on_tracking_event : {e}")
 
     def publish_cb(self):
-        now = self.get_clock().now().to_msg()
-        snapshot = self.latest_hands
+        received, now, snapshot = self.latest_hands
+        if now is None or time.monotonic() - received > 0.15:
+            return
 
         for side in ("left", "right"):
             hand_data = snapshot[side]
