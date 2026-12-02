@@ -1,0 +1,37 @@
+# All units SI. Gains and ergonomic mapping are simulation tuning, not Unitree parameters.
+scene: metro
+simulation_dt: 0.002
+control_decimation: 10
+max_forward: 0.45
+max_yaw: 0.8
+forward_accel: 0.5
+yaw_accel: 1.0
+wheel_kv: 2.0
+height_initial: 0.20 # sum of both prismatic stages (m)
+height_speed: 0.06 # total extension/s; each stage limited to 0.05 m/s
+# Conservative fractions of URDF ranges; static convex-hull checks, not hardware calibration.
+finger_closure_fraction: [0.65, 0.65, 0.65, 0.65, 0.65]
+leap_position_gain: 1.0
+leap_timeout: 0.30
+ik_damping: 0.045
+ik_orientation_weight: 0.22
+ik_max_step: 0.10
+ik_iterations: 8
+# User-adjustable Xbox SDL joystick indices (Windows drivers may differ).
+pad:
+  forward_axis: 1
+  yaw_axis: 3
+  stop_button: 0
+  quit_button: 7
+  height_up_button: 5
+  height_down_button: 4
+  deadzone: 0.15
+# Initial arm pose: forearms approximately forward; roll opens arms away from torso.
+initial_arm:
+  shoulder_pitch: 0.0
+  shoulder_roll: 0.28
+  shoulder_yaw: 0.0
+  elbow: 0.25
+  wrist_roll: 0.0
+  wrist_pitch: 0.0
+  wrist_yaw: 0.0
