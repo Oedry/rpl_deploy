@@ -286,3 +286,5 @@ git status -sb -> ## dev/3d_reconstruction...origin/dev/3d_reconstruction [ahead
 git log --oneline origin/dev/3d_reconstruction..HEAD -> 27 commits (8 nuit + 19 préexistants locaux, base 7ae4c65 et avant)
 ```
 La branche contient 27 commits non poussés : les 8 commits « night » au-dessus de l'historique local préexistant (M5a..M5d, baseline 7ae4c65). Poussée unique, sans force.
+
+Push effectué : `8ca647c..e48176a dev/3d_reconstruction -> dev/3d_reconstruction` (exit 0, sans force). Ce dernier commit (portée du push) est local par construction — post-push.
