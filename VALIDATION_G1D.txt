@@ -1,0 +1,16 @@
+test_drive_lift_math (__main__.Static.test_drive_lift_math) ... ok
+test_ik_math (__main__.Static.test_ik_math) ... ok
+test_meshes_collisions (__main__.Static.test_meshes_collisions) ... ok
+test_metro_references (__main__.Static.test_metro_references) ... ok
+test_mjcf_frames (__main__.Static.test_mjcf_frames) ... ok
+test_motors (__main__.Static.test_motors) ... ok
+test_retarget (__main__.Static.test_retarget) ... ok
+test_source_assembly (__main__.Static.test_source_assembly) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.180s
+
+OK
+
+MuJoCo runtime: NOT RUN (module unavailable, pip install failed due DNS/network).
+ROS/Xbox/Leap: NOT RUN.

@@ -1,0 +1,6 @@
+mujoco>=3.3,<4
+numpy>=1.26,<3
+pygame>=2.5,<3
+PyYAML>=6,<7
+# ROS 2 rclpy and geometry_msgs are installed by ROS/Pixi, not pip.
+# Ultraleap Python SDK is required only on the publisher machine.

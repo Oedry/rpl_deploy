@@ -1,3 +1,5 @@
+> **Nouvelle configuration G1-D Dex2/5** : [Guide de lancement et validation](LISEZMOI_G1D.md). Les instructions ci-dessous concernent le robot original.
+
 <div align="center">
   <h1 align="center">Unitree RL GYM</h1>
   <p align="center">

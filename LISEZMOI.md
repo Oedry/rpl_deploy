@@ -1,3 +1,5 @@
+> **Nouvelle configuration G1-D Dex2/5** : [Guide de lancement et validation](LISEZMOI_G1D.md). Les instructions ci-dessous concernent le robot original.
+
 # deploy_mujoco + lane RPL — guide de lancement
 
 Package autonome : MuJoCo 3.17 + policy RPL (ONNX) sur robot G1 29 dof.
