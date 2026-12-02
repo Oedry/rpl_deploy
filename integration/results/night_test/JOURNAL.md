@@ -275,3 +275,14 @@ Conditions NOT healthy at decision time: (a) camera rate degraded (5.3), (b) sta
 Container g1_scanner Exited (137) at ~07:28 CET, ~7 h after the last evidence capture (00:24). SIGKILL — external kill or OOM; nothing in this session's actions targets the container lifecycle (last docker exec before death: the attempt-2 publish). NOT restarted: the runtime phase was already closed (5.4 not attempted, 5.5 blocked), and a fresh restart would create a new runtime session inconsistent with the recorded findings.
 
 Verdict Step 5: PARTIAL — 5.1 PASS (with transcription caveat), 5.2 NOT RUN (precondition), 5.3 measured → FINDING, 5.4 correctly skipped, 5.5 BLOCKER (recovery command rejected; FSM ERROR persists until container death).
+
+## Step 7 - Push (fin de run)
+
+Pré-vérifications (sorties brutes) :
+```
+git branch --show-current -> dev/3d_reconstruction
+git remote -v -> origin git@github.com:Oedry/rpl_deploy.git (fetch/push)
+git status -sb -> ## dev/3d_reconstruction...origin/dev/3d_reconstruction [ahead 27]
+git log --oneline origin/dev/3d_reconstruction..HEAD -> 27 commits (8 nuit + 19 préexistants locaux, base 7ae4c65 et avant)
+```
+La branche contient 27 commits non poussés : les 8 commits « night » au-dessus de l'historique local préexistant (M5a..M5d, baseline 7ae4c65). Poussée unique, sans force.
