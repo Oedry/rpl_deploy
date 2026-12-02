@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-run_sim.py — Point d'entrée modulaire (Merge_global) :
-  - Charge la scène métro Rico (ou terrain RPL) et le modèle G1 43 DDL (3 doigts)
-  - Orchestre locomotion RL + bras IA webcam (manip_bras) + mains Leap Motion (hands_leap)
-  - Touche B : bascule avec délai de 3s entre mode mobile (+ balancier RL) et mode stationnaire (+ bras IA + mains Leap)
+run_sim.py — Point d'entrée modulaire unifié (Locomotion + Bras + Mains simultanés) :
+  - Charge systématiquement la scène métro Rico (ou le modèle G1-D / Dex1 configuré)
+  - Fonctionne avec ou sans manette physique (émulation joystick virtuel + repli clavier)
+  - Fusionne en permanence déplacement et manipulation (plus de bascule mobile/neutre)
 """
 
 import argparse
+import glob
 import os
 import sys
 import time
@@ -35,9 +36,115 @@ from arbiter import JointArbiter
 from controllers.locomotion import LocomotionController
 from utils.math_tools import pd_control
 
-# Imports paresseux : rclpy/ROS 2 n'est requis que si hands ou arms est actif
 HandsLeapController = None
 ManipBrasController = None
+
+
+class _VirtualJoystick:
+    """Joystick virtuel compatible pygame permettant de lancer la simulation sans manette physique."""
+
+    def __init__(self, device_id: int = 0):
+        self._id = int(device_id)
+        self._initialized = True
+
+    def init(self) -> None:
+        self._initialized = True
+
+    def quit(self) -> None:
+        self._initialized = False
+
+    def get_init(self) -> bool:
+        return self._initialized
+
+    def get_id(self) -> int:
+        return self._id
+
+    def get_instance_id(self) -> int:
+        return self._id
+
+    def get_guid(self) -> str:
+        return "00000000000000000000000000000000"
+
+    def get_name(self) -> str:
+        return "Clavier Virtuel (Sans Manette)"
+
+    def get_power_level(self) -> str:
+        return "wired"
+
+    def get_numaxes(self) -> int:
+        return 6
+
+    def get_axis(self, axis_number: int) -> float:
+        return 0.0
+
+    def get_numballs(self) -> int:
+        return 0
+
+    def get_ball(self, ball_number: int) -> tuple[float, float]:
+        return (0.0, 0.0)
+
+    def get_numbuttons(self) -> int:
+        return 12
+
+    def get_button(self, button_number: int) -> bool:
+        return False
+
+    def get_numhats(self) -> int:
+        return 1
+
+    def get_hat(self, hat_number: int) -> tuple[int, int]:
+        return (0, 0)
+
+
+def _ensure_virtual_gamepad_if_needed() -> bool:
+    """Injecte un joystick virtuel dans pygame si aucune manette physique n'est connectée."""
+    try:
+        import pygame
+        if not pygame.get_init():
+            pygame.init()
+        if not pygame.joystick.get_init():
+            pygame.joystick.init()
+        if pygame.joystick.get_count() == 0:
+            pygame.joystick.get_count = lambda: 1  # type: ignore[assignment]
+            pygame.joystick.Joystick = lambda device_id=0: _VirtualJoystick(device_id)  # type: ignore[assignment]
+            print("[SCRIPT] Aucune manette détectée -> émulation manette virtuelle activée.", flush=True)
+            return True
+    except Exception as e:
+        print(f"[SCRIPT] Initialisation pygame/joystick ignorée ({e})", flush=True)
+    return False
+
+
+def _find_default_config() -> str:
+    search_dirs = [
+        os.path.join(DEPLOY_DIR, "configs"),
+        os.path.join(LEGGED_GYM_ROOT_DIR, "deploy/deploy_mujoco/configs"),
+    ]
+    for d in search_dirs:
+        p = os.path.join(d, "rpl_lane_43dof.yaml")
+        if os.path.exists(p):
+            return p
+    for d in search_dirs:
+        matches = sorted(glob.glob(os.path.join(d, "*43dof*.yaml")))
+        if matches:
+            return matches[0]
+    return "g1_terrain.yaml"
+
+
+def _find_metro_scene() -> str | None:
+    scene_dirs = [
+        os.path.join(DEPLOY_DIR, "scene"),
+        os.path.join(LEGGED_GYM_ROOT_DIR, "deploy/deploy_mujoco/scene"),
+    ]
+    for d in scene_dirs:
+        exact = os.path.join(d, "rico_scene_g1_43dof_canette_mobileFsed.xml")
+        if os.path.exists(exact):
+            return exact
+    for pattern in ("rico_scene*43dof*.xml", "rico_scene*.xml"):
+        for d in scene_dirs:
+            matches = sorted(glob.glob(os.path.join(d, pattern)))
+            if matches:
+                return matches[0]
+    return None
 
 
 def resolve_paths(config_arg: str) -> tuple[str, str, dict]:
@@ -57,7 +164,7 @@ def resolve_paths(config_arg: str) -> tuple[str, str, dict]:
 
     xml_path = config["xml_path"].replace("{LEGGED_GYM_ROOT_DIR}", LEGGED_GYM_ROOT_DIR)
 
-    default_metro_scene = os.path.join(DEPLOY_DIR, "scene/rico_scene_g1_43dof_canette_mobileFsed.xml")
+    metro_scene = _find_metro_scene()
     pad_scene = os.environ.get("PAD_SCENE", "").strip()
     if pad_scene:
         if not os.path.isabs(pad_scene):
@@ -65,19 +172,24 @@ def resolve_paths(config_arg: str) -> tuple[str, str, dict]:
         if not os.path.exists(pad_scene):
             raise FileNotFoundError(f"[SCRIPT] PAD_SCENE introuvable : {pad_scene}")
         xml_path = pad_scene
-    elif os.path.exists(default_metro_scene) and "43dof" in os.path.basename(config_path):
-        xml_path = default_metro_scene
+    elif metro_scene is not None:
+        xml_path = metro_scene
+    else:
+        print(
+            f"[SCRIPT] ATTENTION : scène métro introuvable dans {DEPLOY_DIR}/scene, repli sur {xml_path}",
+            flush=True,
+        )
 
     return config_path, xml_path, config
 
 
+def _is_end_effector_joint(jname: str) -> bool:
+    return ("_hand_" in jname) or ("_gripper_" in jname)
+
+
 def main() -> None:
-    default_cfg = (
-        "configs/rpl_lane_43dof.yaml"
-        if os.path.exists(os.path.join(DEPLOY_DIR, "configs/rpl_lane_43dof.yaml"))
-        else "g1_terrain.yaml"
-    )
-    parser = argparse.ArgumentParser(description="Simulateur modulaire Unitree G1 43 DDL (Métro Rico)")
+    default_cfg = _find_default_config()
+    parser = argparse.ArgumentParser(description="Simulateur unifié Unitree G1 / G1-D (Déplacement + Manipulation)")
     parser.add_argument("config_file", type=str, nargs="?", default=default_cfg, help="Fichier YAML de configuration")
     parser.add_argument(
         "--only",
@@ -86,10 +198,20 @@ def main() -> None:
         choices=["all", "locomotion", "hands", "arms"],
         help="Modules actifs : 'all' (défaut), 'locomotion', 'hands' ou 'arms'",
     )
+    parser.add_argument(
+        "--no-hands",
+        action="store_true",
+        help="Désactive les mains/pinces Leap Motion (les garde neutres à 0 rad)",
+    )
+    parser.add_argument(
+        "--no-loco",
+        action="store_true",
+        help="Désactive le contrôleur de déplacement et fige la base sur place",
+    )
     args = parser.parse_args()
 
-    use_loco = args.only in ("all", "locomotion")
-    use_hands = args.only in ("all", "hands")
+    use_loco = (args.only in ("all", "locomotion")) and not args.no_loco
+    use_hands = (args.only in ("all", "hands")) and not args.no_hands
     use_arms = args.only in ("all", "arms")
 
     global HandsLeapController, ManipBrasController
@@ -101,7 +223,7 @@ def main() -> None:
             if args.only == "hands":
                 print(f"[SCRIPT] --only hands nécessite ROS 2 Humble : source /opt/ros/humble/setup.zsh ({e})", flush=True)
                 sys.exit(1)
-            print(f"[SCRIPT] ROS 2/Leap indisponible -> mode mains OFF ({e})", flush=True)
+            print(f"[SCRIPT] ROS 2/Leap indisponible -> mode mains/pinces OFF ({e})", flush=True)
             use_hands = False
 
     if use_arms and ManipBrasController is None:
@@ -112,11 +234,11 @@ def main() -> None:
             if args.only == "arms":
                 print(f"[SCRIPT] --only arms nécessite ROS 2 Humble : source /opt/ros/humble/setup.zsh ({e})", flush=True)
                 sys.exit(1)
-            print(f"[SCRIPT] ROS 2/Bras webcam indisponible -> mode bras IA OFF ({e})", flush=True)
+            print(f"[SCRIPT] ROS 2/Bras indisponible -> mode bras OFF ({e})", flush=True)
             use_arms = False
 
     config_path, xml_path, config = resolve_paths(args.config_file)
-    print(f"[SCRIPT] Mode   : {args.only}", flush=True)
+    print(f"[SCRIPT] Mode   : {args.only} (loco={use_loco}, arms={use_arms}, hands={use_hands})", flush=True)
     print(f"[SCRIPT] Config : {config_path}", flush=True)
     print(f"[SCRIPT] Scène  : {xml_path}", flush=True)
 
@@ -162,11 +284,11 @@ def main() -> None:
     else:
         body_joint_names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, i + 1) or "" for i in range(ndof)]
 
-    # Indexation des 14 actionneurs des doigts Dex3-1 (*_hand_*)
+    # Indexation générique des actionneurs d'effecteurs (Dex3 *_hand_* ou Dex1 *_gripper_*)
     hand_actuators = []
     for j in range(m.njnt):
         jname = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j) or ""
-        if "_hand_" in jname:
+        if _is_end_effector_joint(jname):
             v_adr = int(m.jnt_dofadr[j])
             m.dof_damping[v_adr] = max(float(m.dof_damping[v_adr]), 0.025)
 
@@ -175,7 +297,7 @@ def main() -> None:
         if jnt_id < 0:
             continue
         jname = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, jnt_id) or ""
-        if "_hand_" in jname:
+        if _is_end_effector_joint(jname):
             is_pos_servo = (
                 m.actuator_biastype[act_id] == mujoco.mjtBias.mjBIAS_AFFINE
                 and m.actuator_gainprm[act_id, 0] > 0.0
@@ -183,27 +305,26 @@ def main() -> None:
             hand_actuators.append(
                 (act_id, jname, int(m.jnt_qposadr[jnt_id]), int(m.jnt_dofadr[jnt_id]), is_pos_servo)
             )
-    print(f"[SCRIPT] {len(hand_actuators)} actionneurs de doigts Dex3-1 indexés.", flush=True)
+    print(f"[SCRIPT] {len(hand_actuators)} actionneurs de mains/pinces indexés.", flush=True)
 
-    # Mode manipulation actif au démarrage si mains ou bras IA sont actifs
-    start_in_manip = use_hands or use_arms
-    arbiter = JointArbiter(m, default_angles, body_joint_names, lock_arms_for_manip=start_in_manip)
-    loco = LocomotionController(m, d, config, policy_path, xml_path, DEPLOY_DIR) if use_loco else None
+    # Mode unifié permanent : déplacement et manipulation sont toujours actifs ensemble
+    always_manip = bool(use_hands or use_arms)
+    arbiter = JointArbiter(m, default_angles, body_joint_names, lock_arms_for_manip=always_manip)
+
+    loco = None
+    using_virtual_pad = False
+    if use_loco:
+        using_virtual_pad = _ensure_virtual_gamepad_if_needed()
+        try:
+            loco = LocomotionController(m, d, config, policy_path, xml_path, DEPLOY_DIR)
+        except (Exception, SystemExit) as e:
+            if args.only == "locomotion":
+                raise
+            print(f"[SCRIPT] LocomotionController indisponible ({e}) -> repli base fixe.", flush=True)
+            loco = None
+
     arms = ManipBrasController(m) if use_arms else None
     hands = HandsLeapController(m) if use_hands else None
-
-    if loco is not None:
-        loco.manip_lock = arbiter.lock_arms_for_manip
-        if getattr(loco, "rpl_lane", None) is not None:
-            loco.rpl_lane.mask_arms_obs = arbiter.lock_arms_for_manip
-
-    if os.environ.get("PAD_MANIP_LOCK", "0") == "1":
-        arbiter.lock_arms_for_manip = True
-        if loco is not None:
-            loco.manip_lock = True
-            if getattr(loco, "rpl_lane", None) is not None:
-                loco.rpl_lane.mask_arms_obs = True
-        print("[SCRIPT] PAD_MANIP_LOCK=1 : mode manipulation forcé (stance seule + accroupissement)", flush=True)
 
     fixed_root_qpos = None
     if loco is None:
@@ -227,76 +348,68 @@ def main() -> None:
     KEY_TO_BTN = {ord("L"): 3, ord("M"): 4}
 
     class _PadProxy:
-        def __init__(self, pad):
+        def __init__(self, pad, keep_manip: bool):
             self._pad = pad
             self.virtual_buttons: set[int] = set()
+            self.virtual_axes: dict[int, float] = {}
+            self.keep_manip: bool = keep_manip
 
         def __getattr__(self, name):
             return getattr(self._pad, name)
 
+        def get_numaxes(self):
+            return max(int(self._pad.get_numaxes()), 6)
+
+        def get_axis(self, i):
+            if i in self.virtual_axes:
+                return float(self.virtual_axes[i])
+            return float(self._pad.get_axis(i)) if i < self._pad.get_numaxes() else 0.0
+
         def get_numbuttons(self):
-            return max(int(self._pad.get_numbuttons()), 11)
+            return max(int(self._pad.get_numbuttons()), 12)
 
         def get_button(self, i):
+            # Maintient le signal manip actif en permanence dans le contrôleur de déplacement
+            if i == 1 and self.keep_manip:
+                return True
             if i in self.virtual_buttons:
                 return True
             return bool(self._pad.get_button(i)) if i < self._pad.get_numbuttons() else False
 
     pad_proxy = None
     if loco is not None:
-        pad_proxy = _PadProxy(loco.pad)
+        pad_proxy = _PadProxy(loco.pad, always_manip)
         loco.pad = pad_proxy
-
-    MODE_SWITCH_DELAY_SEC = 3.0
-    pending_manip_mode: bool | None = None
-    pending_switch_time: float = 0.0
-    last_countdown_sec: int = -1
-
-    def _apply_manip_mode(target_manip: bool) -> None:
-        arbiter.lock_arms_for_manip = target_manip
-        if target_manip:
-            for jname, (idx_in_body, _) in arbiter.arm_index_by_name.items():
-                arbiter.arm_targets[jname] = float(d.qpos[qpos_adr[idx_in_body]])
-            if arms is not None and hasattr(arms, "sync_from_qpos"):
-                arms.sync_from_qpos(d, qpos_adr, body_joint_names)
-            print(
-                "\n[MODE] MANIPULATION (B ON) : Stationnaire + Bras IA (épaules/coudes) + Mains Leap Motion (poignets/doigts)",
-                flush=True,
-            )
-        else:
-            print(
-                "\n[MODE] MOBILE (B OFF) : Locomotion manette + Balancier naturel des bras/poignets (policy RL)",
-                flush=True,
-            )
-        if loco is not None:
-            loco.manip_lock = target_manip
-            if getattr(loco, "rpl_lane", None) is not None:
-                loco.rpl_lane.mask_arms_obs = target_manip
+        loco.manip_lock = always_manip
+        if getattr(loco, "rpl_lane", None) is not None:
+            loco.rpl_lane.mask_arms_obs = always_manip
 
     def on_key(keycode: int) -> None:
-        nonlocal pending_manip_mode, pending_switch_time, last_countdown_sec
         if pad_proxy is not None and keycode in KEY_TO_BTN:
             pad_proxy.virtual_buttons.add(KEY_TO_BTN[keycode])
             return
-        if keycode in (ord("B"), ord("b")):
-            if pending_manip_mode is not None:
-                pending_manip_mode = None
-                last_countdown_sec = -1
-                print("\n[MODE] Basculement annulé.", flush=True)
-            else:
-                pending_manip_mode = not arbiter.lock_arms_for_manip
-                pending_switch_time = time.monotonic() + MODE_SWITCH_DELAY_SEC
-                last_countdown_sec = -1
-                dest = "MANIPULATION (B ON)" if pending_manip_mode else "MOBILE (B OFF)"
-                print(
-                    f"\n[MODE] Passage en {dest} dans {MODE_SWITCH_DELAY_SEC:.0f}s — mets-toi en place...",
-                    flush=True,
-                )
-        elif keycode == 265 and loco is not None:  # flèche haut
+        if pad_proxy is not None and keycode in (ord("I"), ord("i")):
+            pad_proxy.virtual_axes[1] = float(np.clip(pad_proxy.virtual_axes.get(1, 0.0) - 0.35, -1.0, 1.0))
+            return
+        if pad_proxy is not None and keycode in (ord("K"), ord("k")):
+            pad_proxy.virtual_axes[1] = float(np.clip(pad_proxy.virtual_axes.get(1, 0.0) + 0.35, -1.0, 1.0))
+            return
+        if pad_proxy is not None and keycode == 263:  # flèche gauche
+            pad_proxy.virtual_axes[3] = float(np.clip(pad_proxy.virtual_axes.get(3, 0.0) - 0.40, -1.0, 1.0))
+            return
+        if pad_proxy is not None and keycode == 262:  # flèche droite
+            pad_proxy.virtual_axes[3] = float(np.clip(pad_proxy.virtual_axes.get(3, 0.0) + 0.40, -1.0, 1.0))
+            return
+        if pad_proxy is not None and keycode == 32:  # Espace -> stop
+            pad_proxy.virtual_axes.clear()
+            print("[CLAVIER] Vitesse déplacement remise à zéro.", flush=True)
+            return
+
+        if keycode == 265 and loco is not None:  # flèche haut
             loco.nudge_height(+0.02)
         elif keycode == 264 and loco is not None:  # flèche bas
             loco.nudge_height(-0.02)
-        elif keycode in (ord("A"), ord("a"), ord("Q"), ord("q")) and arms is not None:
+        elif keycode in (ord("A"), ord("a"), ord("Q"), ord("q"), ord("R"), ord("r")) and arms is not None:
             arms.on_key(keycode)
         elif hands is not None:
             hands.on_key(keycode)
@@ -309,24 +422,14 @@ def main() -> None:
             viewer.cam.azimuth = 145.0
             viewer.cam.elevation = -18.0
 
-            print("[SCRIPT] Simulation prête. Fermer la fenêtre ou appuyer sur Start pour arrêter.", flush=True)
-            print("[SCRIPT] Touches : B = bascule Mobile (RL) <-> Stationnaire (délai 3s) | ↑/↓ ou L/M = accroupissement", flush=True)
-            print("[SCRIPT] Mains Leap : O = ouvert | F = fermé | N = neutre | W = poignets Leap", flush=True)
+            print("[SCRIPT] Simulation prête (mode unifié déplacement + manipulation actif).", flush=True)
+            print("[SCRIPT] Touches : R = reset bras | ↑/↓ ou L/M = hauteur", flush=True)
+            if using_virtual_pad:
+                print("[SCRIPT] Clavier sans manette : I/K = avancer/reculer | ←/→ = tourner | Espace = stop", flush=True)
+            if use_hands:
+                print("[SCRIPT] Mains/Pinces Leap : O = ouvert | F = fermé | N = neutre | W = poignets Leap", flush=True)
             while viewer.is_running():
                 step_start = time.time()
-
-                if pending_manip_mode is not None:
-                    remaining = pending_switch_time - time.monotonic()
-                    if remaining <= 0.0:
-                        target_mode = pending_manip_mode
-                        pending_manip_mode = None
-                        last_countdown_sec = -1
-                        _apply_manip_mode(target_mode)
-                    else:
-                        sec_left = int(remaining - 1e-6) + 1
-                        if sec_left != last_countdown_sec:
-                            last_countdown_sec = sec_left
-                            print(f"[MODE] Basculement dans {sec_left}...", flush=True)
 
                 if fixed_root_qpos is not None:
                     d.qpos[0:7] = fixed_root_qpos
@@ -367,7 +470,10 @@ def main() -> None:
                     log_now = (counter % (control_decimation * 50) == 0)
 
                     if loco is not None:
+                        loco.manip_lock = always_manip
                         body_cmd = loco.step(counter)
+                        loco.manip_lock = always_manip
+                        arbiter.lock_arms_for_manip = always_manip
                         arbiter.update_locomotion(body_cmd)
                         if loco.quit_requested:
                             break
