@@ -1,0 +1,22 @@
+services:
+  reconstruction:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: g1_reconstruction
+    network_mode: host
+    ipc: host
+    volumes:
+      - ../ros2_ws:/workspace/ros2_ws
+      - ../config:/workspace/config
+      - ../tools:/workspace/tools
+      - ../exports:/workspace/exports
+      # transport DDS UDP-only (meme profil que g1_simulation) : Fast DDS
+      # privilegie par defaut des locators SHM que ce container ne peut pas
+      # ouvrir dans l'autre container -> discovery OK mais donnees perdues.
+      - ../../deploy/deploy_mujoco/docker/fastdds_udp.xml:/fastdds/fastdds_udp.xml:ro
+    environment:
+      - ROS_DOMAIN_ID=0
+      - FASTRTPS_DEFAULT_PROFILES_FILE=/fastdds/fastdds_udp.xml
+      - DISPLAY=${DISPLAY}
+    command: ros2 launch g1_reconstruction reconstruction_mujoco.launch.py

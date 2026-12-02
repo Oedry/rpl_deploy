@@ -1,0 +1,28 @@
+mode: mujoco
+
+lidar:
+  topic: /g1/mid360/points
+  frame: mid360_link
+
+camera:
+  color_topic: /g1/d435i/color/image_raw
+  depth_topic: /g1/d435i/depth/image_raw
+  camera_info_topic: /g1/d435i/color/camera_info
+  frame: d435_link
+  depth_scale: 1000.0
+  depth_trunc: 3.0
+
+fusion:
+  sync_slop: 0.05 # tolérance temporelle en secondes entre LiDAR et caméra
+  output_topic: /fusion/points
+
+reconstruction:
+  target_frame: base_link
+  roi:
+    min: [0.3, -1.0, -0.5]  # [x_min, y_min, z_min] en mètres dans base_link
+    max: [3.0,  1.0,  1.8]  # [x_max, y_max, z_max]
+  voxel_size: 0.015         # 1.5 cm
+  outlier_nb_neighbors: 20
+  outlier_std_ratio: 2.0
+  export_dir: /workspace/exports
+  auto_export_interval: 5.0 # sauvegarde un .ply toutes les 5s (0.0 pour désactiver)

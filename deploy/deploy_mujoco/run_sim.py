@@ -10,6 +10,11 @@ import os
 import sys
 import time
 
+try:
+    from ros2_sensors import G1ROS2Sensors
+except ImportError:
+    G1ROS2Sensors = None
+
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 os.environ.setdefault("ORT_NUM_THREADS", "2")
 
@@ -121,6 +126,46 @@ def main() -> None:
     m = mujoco.MjModel.from_xml_path(xml_path)
     d = mujoco.MjData(m)
     m.opt.timestep = simulation_dt
+
+        # ------------------------------------------------------------------
+    # Optional ROS 2 sensor bridge
+    # ------------------------------------------------------------------
+    ros2_sensors = None
+
+    if os.environ.get("SIM_ROS2_SENSORS", "0") == "1":
+        if G1ROS2Sensors is None:
+            raise RuntimeError(
+                "[ROS2 SENSOR] ros2_sensors.py could not be imported"
+            )
+
+        ros2_sensors = G1ROS2Sensors(
+            m,
+            d,
+            lidar_topic=os.environ.get(
+                "SIM_MID360_TOPIC",
+                "/g1/mid360/points",
+            ),
+            publish_rate_hz=float(
+                os.environ.get("SIM_MID360_RATE", "10.0")
+            ),
+            horizontal_samples=int(
+                os.environ.get("SIM_MID360_H_SAMPLES", "180")
+            ),
+            vertical_samples=int(
+                os.environ.get("SIM_MID360_V_SAMPLES", "32")
+            ),
+            vertical_fov_deg=float(
+                os.environ.get("SIM_MID360_V_FOV", "30.0")
+            ),
+            max_range=float(
+                os.environ.get("SIM_MID360_MAX_RANGE", "40.0")
+            ),
+        )
+
+        if not ros2_sensors.ros_ok:
+            raise RuntimeError(
+                "[ROS2 SENSOR] ROS 2 initialisation failed"
+            )
 
     qpos_adr = np.arange(7, 7 + ndof, dtype=int)
     dof_adr = np.arange(6, 6 + ndof, dtype=int)
@@ -309,6 +354,9 @@ def main() -> None:
                 prev_x, prev_y = float(d.qpos[0]), float(d.qpos[1])
                 mujoco.mj_step(m, d)
 
+                if ros2_sensors is not None:
+                    ros2_sensors.update()
+
                 viewer.cam.lookat[0] += float(d.qpos[0]) - prev_x
                 viewer.cam.lookat[1] += float(d.qpos[1]) - prev_y
 
@@ -339,6 +387,8 @@ def main() -> None:
             loco.close()
         if hands is not None:
             hands.close()
+        if ros2_sensors is not None:
+            ros2_sensors.shutdown()
 
 
 if __name__ == "__main__":
