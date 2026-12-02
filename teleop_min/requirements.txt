@@ -1,0 +1,10 @@
+# teleop_min — dépendances minimales SANS torch (versions = venv rpl_deploy validé).
+# Le SDK Unitree pour --robot (unitree_sdk2py 1.0.1, non publié sur PyPI, même pin
+# que le venv) est dans requirements-robot.txt.
+numpy==2.2.6
+mujoco==3.17.0
+onnxruntime==1.23.2
+pygame==2.6.1            # lib manette utilisée par le repo (SDL)
+PyYAML==6.0.3
+imageio==2.37.0          # frames offscreen (mode headless / Wayland)
+imageio-ffmpeg==0.8.2    # assemblage mp4 de la capture headless

@@ -1,0 +1,11 @@
+# Requirements docker de teleop_min — SANS torch (règle absolue M-PACK) :
+# fastsac = ONNX (onnxruntime). Pins = venv rpl_deploy validé (G1-G3).
+mujoco==3.17.0
+numpy==2.2.6
+onnxruntime==1.23.2
+pygame==2.6.1            # lib manette du repo (SDL)
+PyYAML==6.0.3
+imageio==2.37.0          # frames offscreen (enregistrement headless)
+imageio-ffmpeg==0.8.2    # assemblage mp4
+# SDK Unitree pour le mode --robot (non publié sur PyPI), même pin que le venv (1.0.1) :
+git+https://github.com/unitreerobotics/unitree_sdk2_python.git@814556d15970dd2ecf1c9984e845ca02ab07e206

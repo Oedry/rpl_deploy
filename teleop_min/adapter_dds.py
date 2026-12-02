@@ -1,0 +1,125 @@
+# PROVENANCE (mission M-PACK) : copié depuis rpl_deploy @ c07d5fa20b9e15a7a5c08fcc9efc299bfda71ef4 — deploy/deploy_real/adapter_dds.py. inchangé (imports unitree_sdk2py en local, --robot uniquement).
+# CHANGEMENTS (M1.7) : fichier 100 % nouveau (deploy/deploy_real/adapter_dds.py).
+# Adapter DDS réel (unitree_sdk2_python) pour le G1 EDU 29dof (SDK2 lowlevel, PC
+# 192.168.123.99/24). RÈGLE ABSOLUE 4 : aucune connexion réseau sans le flag --robot :
+#   - DDSStubBackend est injecté par défaut et lève une erreur explicite à tout usage ;
+#   - DDSBackend (vrai) n'est construit que si --robot est passé explicitement.
+# Toutes les valeurs SDK (topics, types unitree_hg, Mode.PR, mode moteur=1, CRC,
+# mode_machine recopié) viennent de l'exemple officiel g1_low_level_example.py du repo
+# unitree_sdk2_python — cf. mapping.md. Aucune valeur inventée.
+import time
+
+import numpy as np
+
+from backend import Backend, G1_NUM_MOTOR
+
+# Constantes sourcées (exemple officiel unitree_sdk2_python example/g1/low_level/
+# g1_low_level_example.py + configs/g1.yaml du repo) :
+LOWCMD_TOPIC = "rt/lowcmd"       # g1_low_level_example.py / configs/g1.yaml
+LOWSTATE_TOPIC = "rt/lowstate"   # idem
+MODE_PR = 0                      # Mode.PR = 0 (Series Control Pitch/Roll)
+MOTOR_MODE_ENABLE = 1            # motor_cmd[i].mode = 1 -> Enable
+
+
+class DDSStubBackend(Backend):
+    """Stub sans réseau : toute tentative lève une erreur explicite (mode SÉCURITÉ)."""
+
+    name = "dds-stub"
+
+    def _refuse(self):
+        raise RuntimeError(
+            "[DDS] connexion réelle REFUSÉE : relancer avec le flag explicite --robot "
+            "(aucune tentative réseau par défaut, règle absolue 4)."
+        )
+
+    def read_state(self):
+        self._refuse()
+
+    def write_cmd(self, cmd):
+        self._refuse()
+
+    def advance(self, dt):
+        self._refuse()
+
+
+class DDSBackend(Backend):
+    """Backend DDS réel — construit UNIQUEMENT avec --robot (jamais en sim/mock).
+
+    Imports unitree_sdk2py faits ici, en local : runtime.py et teleop.py restent
+    sans aucun import SDK (règle absolue 2).
+    """
+
+    name = "dds"
+
+    def __init__(self, network_interface: str = ""):
+        from unitree_sdk2py.core.channel import (  # noqa: local import, --robot only
+            ChannelFactoryInitialize,
+            ChannelPublisher,
+            ChannelSubscriber,
+        )
+        from unitree_sdk2py.idl.default import (
+            unitree_hg_msg_dds__LowCmd_,
+            unitree_hg_msg_dds__LowState_,
+        )
+        from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_, LowState_
+        from unitree_sdk2py.utils.crc import CRC
+
+        if network_interface:
+            ChannelFactoryInitialize(0, network_interface)   # ex. interface vers 192.168.123.99/24
+        else:
+            ChannelFactoryInitialize(0)
+        self._LowCmd_ = LowCmd_
+        self._LowState_ = LowState_
+        self._pub = ChannelPublisher(LOWCMD_TOPIC, LowCmd_)
+        self._pub.Init()
+        self._lowstate = None
+        self._lowstate_t = -1.0
+        self._sub = ChannelSubscriber(LOWSTATE_TOPIC, LowState_)
+        self._sub.Init(self._on_lowstate, 10)
+        self._crc = CRC()
+        self._cmd = unitree_hg_msg_dds__LowCmd_()
+        print(f"[DDS] backend réel initialisé : topics {LOWCMD_TOPIC}/{LOWSTATE_TOPIC}, "
+              f"type unitree_hg (robot 192.168.123.99/24)", flush=True)
+
+    def _on_lowstate(self, msg) -> None:
+        self._lowstate = msg
+        self._lowstate_t = time.time()
+
+    def read_state(self):
+        s = self._lowstate
+        if s is None:
+            return None  # watchdog lowstate du runtime (perte -> tenue puis stop)
+        return {
+            "t": float(s.tick) / 1000.0 if hasattr(s, "tick") else self._lowstate_t,
+            "base_pos": np.zeros(3),  # non exposé par LowState_ hg (pas de base odom) -> neutre
+            "base_quat": np.asarray(s.imu_state.quaternion, dtype=np.float64),  # w,x,y,z
+            "base_lin_vel": np.zeros(3),
+            "base_ang_vel": np.asarray(s.imu_state.gyroscope, dtype=np.float64),  # gyro corps
+            "imu_quaternion": np.asarray(s.imu_state.quaternion, dtype=np.float64),
+            "imu_gyroscope": np.asarray(s.imu_state.gyroscope, dtype=np.float64),
+            "imu_accelerometer": np.asarray(s.imu_state.accelerometer, dtype=np.float64),
+            "joint_q": np.array([s.motor_state[i].q for i in range(G1_NUM_MOTOR)], dtype=np.float64),
+            "joint_dq": np.array([s.motor_state[i].dq for i in range(G1_NUM_MOTOR)], dtype=np.float64),
+            "mode_machine": int(s.mode_machine),  # recopié dans chaque cmd (exemple SDK)
+        }
+
+    def write_cmd(self, cmd: dict) -> None:
+        c = self._cmd
+        c.mode_pr = int(cmd.get("mode_pr", MODE_PR))            # Mode.PR = 0 (exemple SDK)
+        c.mode_machine = int(cmd.get("mode_machine", 0))         # recopié du lowstate
+        for i in range(G1_NUM_MOTOR):
+            m = c.motor_cmd[i]
+            m.mode = int(cmd["mode"][i]) if "mode" in cmd else MOTOR_MODE_ENABLE  # 1=Enable
+            m.q = float(cmd["q"][i])
+            m.dq = float(cmd["dq"][i])
+            m.tau = float(cmd["tau"][i])
+            m.kp = float(cmd["kp"][i])
+            m.kd = float(cmd["kd"][i])
+        c.crc = self._crc.Crc(c)   # CRC obligatoire avant Write (exemple SDK g1_low_level)
+        self._pub.Write(c)
+
+    def advance(self, dt: float) -> None:
+        time.sleep(float(dt))  # le robot avance en temps réel ; le writer cadence à 500 Hz
+
+    def close(self) -> None:
+        pass

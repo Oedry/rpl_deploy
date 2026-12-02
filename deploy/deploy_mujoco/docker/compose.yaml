@@ -1,0 +1,47 @@
+# Container de simulation MuJoCo G1 (run_sim.py + bridge ROS2 ros2_sensors.py).
+# Le container g1_reconstruction reste séparé (reconstruction/docker/compose.yaml) ;
+# les deux sont en network_mode: host -> même domaine DDS, pas de réseau bridge.
+#
+# Lancement (depuis la racine du dépôt) :
+#   docker compose -f deploy/deploy_mujoco/docker/compose.yaml up
+#
+# Debug (shell interactif dans le container) :
+#   docker compose -f deploy/deploy_mujoco/docker/compose.yaml run --rm g1_simulation bash
+#
+# Le code est monté depuis le host : toute modif de run_sim.py / configs / scènes
+# est prise en compte sans rebuild. Variables du bridge : SIM_ROS2_SENSORS,
+# SIM_MID360_*, PAD_* (voir run_sim.py / ros2_sensors.py).
+
+services:
+  g1_simulation:
+    build:
+      context: ../../..                                  # racine du dépôt
+      dockerfile: deploy/deploy_mujoco/docker/Dockerfile
+    image: g1_simulation:humble
+    container_name: g1_simulation
+    network_mode: host
+    init: true
+    stdin_open: true
+    tty: true
+    working_dir: /workspace/rpl_deploy/deploy/deploy_mujoco
+    volumes:
+      # racine du dépôt (legged_gym/, deploy/, ...) montée en lecture-écriture
+      - ../../..:/workspace/rpl_deploy
+      # transport DDS UDP-only : en network_mode: host les deux containers ont
+      # des /dev/shm distincts, et Fast DDS (actif par défaut) annonce des
+      # locators SHM que l'autre container ne peut pas ouvrir -> discovery OK
+      # mais données perdues. Ce profil force UDPv4 des le démarrage des
+      # processus ROS 2. Même fichier monté dans g1_reconstruction.
+      - ./fastdds_udp.xml:/fastdds/fastdds_udp.xml:ro
+    environment:
+      ROS_DOMAIN_ID: 0          # même domaine que g1_reconstruction
+      FASTRTPS_DEFAULT_PROFILES_FILE: /fastdds/fastdds_udp.xml
+      SIM_ROS2_SENSORS: "1"     # active le bridge ros2_sensors.py
+      PAD_ALLOW_NO_PAD: "1"     # stance sans manette dans le container
+      # Affichage interactif sur le host (viewer MuJoCo réel) à la place de
+      # xvfb-run : retirer xvfb-run de command: et décommenter :
+      # DISPLAY: ${DISPLAY}
+      # QT_X11_NO_MITSHM: "1"
+    # volumes additionnels pour le viewer interactif sur le host :
+    #   - /tmp/.X11-unix:/tmp/.X11-unix
+    command: xvfb-run -a python3 run_sim.py configs/rpl_lane_43dof.yaml --only locomotion

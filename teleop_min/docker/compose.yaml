@@ -1,0 +1,52 @@
+# Container de téléopération G1 fastsac (teleop_min/run.py --sim|--robot).
+# Même pattern que deploy/deploy_mujoco/docker/compose.yaml (référence) :
+# network_mode: host + domaine DDS 0, comme g1_reconstruction (reconstruction/docker/)
+# qui tourne sur le même host.
+#
+# Lancement (depuis la racine du worktree rpl_teleop_min) :
+#   docker compose -f teleop_min/docker/compose.yaml up            # sim headless par défaut (CMD)
+#   docker compose -f teleop_min/docker/compose.yaml run --rm g1_teleop \
+#       xvfb-run -a python3 teleop_min/run.py --sim --pad script --script "30:0.5,0,0" --duration 30
+#   docker compose -f teleop_min/docker/compose.yaml run --rm g1_teleop \
+#       python3 teleop_min/run.py --robot --iface eth0             # robot réel (NON testé sans robot)
+#
+# Debug (shell interactif) :
+#   docker compose -f teleop_min/docker/compose.yaml run --rm g1_teleop bash
+#
+# Le code du worktree est monté depuis le host : toute modif de teleop_min/ est prise
+# en compte sans rebuild.
+
+services:
+  g1_teleop:
+    build:
+      context: ../..                                  # racine du worktree rpl_teleop_min
+      dockerfile: teleop_min/docker/Dockerfile
+    image: g1_teleop:humble
+    container_name: g1_teleop
+    network_mode: host
+    init: true
+    stdin_open: true
+    tty: true
+    working_dir: /workspace/rpl_teleop_min
+    volumes:
+      # racine du worktree montée en lecture-écriture (code teleop_min/ en volume)
+      - ../..:/workspace/rpl_teleop_min
+      # transport DDS UDP-only : en network_mode: host les containers ont des
+      # /dev/shm distincts ; ce profil force UDPv4 dès le démarrage (même fichier
+      # monté dans g1_simulation et g1_reconstruction). Identique à la référence.
+      - ./fastdds_udp.xml:/fastdds/fastdds_udp.xml:ro
+    devices:
+      # manette physique passée au container (téléopération)
+      - /dev/input/js1:/dev/input/js1
+    environment:
+      ROS_DOMAIN_ID: 0          # même domaine que g1_reconstruction
+      FASTRTPS_DEFAULT_PROFILES_FILE: /fastdds/fastdds_udp.xml
+      PAD_ALLOW_NO_PAD: "1"     # fallback : stance sans manette dans le container
+      # Affichage interactif sur le host (--view) à la place de xvfb-run :
+      # retirer xvfb-run de command: et décommenter :
+      # DISPLAY: ${DISPLAY}
+      # QT_X11_NO_MITSHM: "1"
+    # volumes additionnels pour le mode interactif host :
+    #   - /tmp/.X11-unix:/tmp/.X11-unix
+    # CMD par défaut (sim headless avec enregistrement) ; surchargé par `run` ci-dessus.
+    command: xvfb-run -a python3 teleop_min/run.py --sim --record teleop_min/logs/docker_run.mp4

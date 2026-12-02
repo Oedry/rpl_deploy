@@ -1,0 +1,5 @@
+# Dépendances du mode --robot (en PLUS de requirements.txt).
+# unitree_sdk2py n'est pas sur PyPI : installé depuis le dépôt officiel Unitree, commit 814556d (version 1.0.1)
+# (même version que le venv rpl_deploy validé).
+-r requirements.txt
+git+https://github.com/unitreerobotics/unitree_sdk2_python.git@814556d15970dd2ecf1c9984e845ca02ab07e206
