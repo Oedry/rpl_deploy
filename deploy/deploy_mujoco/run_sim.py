@@ -175,7 +175,20 @@ def main() -> None:
     rpl_act = None
     body_joint_names = []
 
-    if obs_format == "rpl" and m.njnt > 1 + ndof:
+    if obs_format == "fastsac":
+        # fastsac : mapping actionneurs PAR NOM TOUJOURS (même pour un modèle 29 DDL),
+        # via build_rpl_actuator_mapping qui protège les actionneurs de base libre
+        # fx..tz. La pose par défaut fastsac vient du YAML (jamais de STAND RPL).
+        from rpl_lane import BODY_JOINT_NAMES
+        from rpl_actuators import build_rpl_actuator_mapping
+        body_joint_names = list(BODY_JOINT_NAMES)
+        _fmap = build_rpl_actuator_mapping(m, BODY_JOINT_NAMES)
+        qpos_adr = _fmap.qpos_adr
+        dof_adr = _fmap.dof_adr
+        rpl_act = _fmap.ctrl_idx
+        print(f"[SCRIPT] fastsac : mapping par nom de {ndof} joints corps "
+              f"({len(_fmap.base_actuator_ids)} actionneurs de base libre protégés).", flush=True)
+    elif obs_format == "rpl" and m.njnt > 1 + ndof:
         from rpl_lane import BODY_JOINT_NAMES, STAND
         body_joint_names = list(BODY_JOINT_NAMES)
         if np.allclose(default_angles, 0.0):
@@ -325,6 +338,10 @@ def main() -> None:
             hands.on_key(keycode)
 
     counter = 0
+    # Expérimental (mesure RTF) : SIM_VIEWER_SYNC_POLICY=1 -> viewer.sync() une seule
+    # fois par tick policy (50 Hz) au lieu de chaque pas physique (500 Hz). Quantifie
+    # le coût du rendu dans la lenteur de simulation. Aucun effet si la variable absente.
+    viewer_sync_policy_only = os.environ.get("SIM_VIEWER_SYNC_POLICY", "0") == "1"
     try:
         with mujoco.viewer.launch_passive(m, d, key_callback=on_key) as viewer:
             viewer.cam.lookat[:] = [float(d.qpos[0]), float(d.qpos[1]), float(d.qpos[2]) + 0.10]
@@ -347,7 +364,7 @@ def main() -> None:
                     tau = np.clip(tau, m.actuator_ctrlrange[:, 0], m.actuator_ctrlrange[:, 1])
 
                 d.ctrl[:] = 0.0
-                if obs_format == "rpl" and rpl_act is not None:
+                if obs_format in ("rpl", "fastsac") and rpl_act is not None:
                     ok = rpl_act >= 0
                     d.ctrl[rpl_act[ok]] = tau[ok]
                 elif m.nu > tau.shape[0]:
@@ -392,7 +409,8 @@ def main() -> None:
                         wrist_ov, finger_tgt = hands.step(log=log_now)
                         arbiter.update_hands(wrist_ov, finger_tgt)
 
-                viewer.sync()
+                if not viewer_sync_policy_only or counter % control_decimation == 0:
+                    viewer.sync()
 
                 time_until_next_step = m.opt.timestep - (time.time() - step_start)
                 if time_until_next_step > 0:
