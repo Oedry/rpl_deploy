@@ -26,24 +26,25 @@ def test_perturbation_differente_si_graine_differe():
 
 
 def test_perturbation_bornee_par_tolerances():
+    tol = load_tolerances()
     p = PosePerturber(seed=7)
     for _ in range(200):
         q = p.perturb(0.0, 0.0, 0.0, z=0.79)
-        assert abs(q["x"]) <= DEFAULT_TOLERANCES["x_m"] + 1e-9
-        assert abs(q["y"]) <= DEFAULT_TOLERANCES["y_m"] + 1e-9
-        assert abs(q["yaw"]) <= DEFAULT_TOLERANCES["yaw_rad"] + 1e-9
-        assert abs(q["roll"]) <= DEFAULT_TOLERANCES["roll_rad"] + 1e-9
-        assert abs(q["pitch"]) <= DEFAULT_TOLERANCES["pitch_rad"] + 1e-9
-        assert abs(q["z"] - 0.79) <= DEFAULT_TOLERANCES["z_m"] + 1e-9
+        assert abs(q["x"]) <= tol["x_m"] + 1e-9
+        assert abs(q["y"]) <= tol["y_m"] + 1e-9
+        assert abs(q["yaw"]) <= tol["yaw_rad"] + 1e-9
+        assert abs(q["roll"]) <= tol["roll_rad"] + 1e-9
+        assert abs(q["pitch"]) <= tol["pitch_rad"] + 1e-9
+        assert abs(q["z"] - 0.79) <= tol["z_m"] + 1e-9
 
 
-def test_tolerances_par_defaut_valeurs_initiales():
-    """Valeurs initiales imposées par la mission (remplacées après mesure C)."""
+def test_tolerances_valeurs_mesurees_c2():
+    """Tolérances remplacées par les mesures C.2 (voir perturbation_tolerances.yaml)."""
     tol = load_tolerances()
-    assert tol["x_m"] == 0.10 and tol["y_m"] == 0.10
-    assert tol["yaw_rad"] == pytest.approx(0.1745)
-    assert tol["roll_rad"] == 0.05 and tol["pitch_rad"] == 0.05
-    assert tol["z_m"] == 0.03
+    assert tol["x_m"] == pytest.approx(0.12) and tol["y_m"] == pytest.approx(0.12)
+    assert tol["yaw_rad"] == pytest.approx(0.20)
+    assert tol["roll_rad"] == pytest.approx(0.08) and tol["pitch_rad"] == pytest.approx(0.08)
+    assert tol["z_m"] == pytest.approx(0.03)
 
 
 # --------------------------------------------------------------------------- g
