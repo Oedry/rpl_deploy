@@ -1,9 +1,17 @@
+#include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <iostream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
 #include <thread>
 
 #include <unitree/robot/g1/loco/g1_loco_api.hpp>
 #include <unitree/robot/g1/loco/g1_loco_client.hpp>
+
+#include "g1_sensors.hpp"
 
 std::vector<float> stringToFloatVector(const std::string &str) {
   std::vector<float> result;
@@ -56,7 +64,72 @@ int main(int argc, char const *argv[]) {
   for (const auto &arg_pair : args) {
     std::cout << "Processing command: [" << arg_pair.first << "] with param: ["
               << arg_pair.second << "] ..." << std::endl;
-    if (arg_pair.first == "network_interface") {
+    // Clés qui ne sont que des paramètres des commandes capteurs
+    if (arg_pair.first == "network_interface" ||
+        arg_pair.first == "pcd_frames" || arg_pair.first == "cloud_topic" ||
+        arg_pair.first == "imu_topic" || arg_pair.first == "sensor_timeout") {
+      continue;
+    }
+
+    // --- Capteurs (étape 1) -------------------------------------------------
+    //   --save_pcd=scan.pcd [--pcd_frames=10] [--cloud_topic=...]
+    //   --print_imu=5        (affiche 5 échantillons IMU)
+    //   --lidar_info         (état de réception lidar + IMU pendant 2 s)
+    if (arg_pair.first == "save_pcd" || arg_pair.first == "print_imu" ||
+        arg_pair.first == "lidar_info") {
+      auto opt = [&](const std::string &k, const std::string &def) {
+        return args.count(k) ? args[k] : def;
+      };
+      g1s::LidarImuReceiver rx(opt("cloud_topic", g1s::kDefaultCloudTopic),
+                               opt("imu_topic", g1s::kDefaultImuTopic));
+      rx.Start();
+      const double timeout = std::stod(opt("sensor_timeout", "5"));
+
+      if (arg_pair.first == "save_pcd") {
+        size_t n = (size_t)std::max(1, std::stoi(opt("pcd_frames", "10")));
+        if (!rx.WaitForClouds(n, timeout)) {
+          std::cerr << "Timeout : " << rx.BufferedFrames() << "/" << n
+                    << " frames reçues sur " << rx.cloud_topic() << std::endl;
+          if (rx.BufferedFrames() == 0) return 1;
+        }
+        g1s::CloudFrame cloud;
+        rx.GetRecentCloud(n, cloud);
+        if (!g1s::SavePcd(arg_pair.second, cloud)) {
+          std::cerr << "Echec écriture " << arg_pair.second << std::endl;
+          return 1;
+        }
+        std::cout << "PCD sauvegardé : " << arg_pair.second << " ("
+                  << cloud.pts.size() << " points, frame_id=" << cloud.frame_id
+                  << ")" << std::endl;
+      } else if (arg_pair.first == "print_imu") {
+        int count = arg_pair.second.empty() ? 5 : std::stoi(arg_pair.second);
+        uint64_t last = 0;
+        auto t0 = std::chrono::steady_clock::now();
+        while (count > 0 &&
+               std::chrono::duration<double>(std::chrono::steady_clock::now() - t0)
+                       .count() < timeout) {
+          g1s::ImuSample s;
+          if (rx.GetLatestImu(s) && s.seq != last) {
+            last = s.seq;
+            std::printf("imu t=%.3f gyro=(%.3f %.3f %.3f) acc=(%.2f %.2f %.2f)\n",
+                        s.stamp, s.gyro[0], s.gyro[1], s.gyro[2], s.acc[0],
+                        s.acc[1], s.acc[2]);
+            --count;
+          }
+          std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        if (count > 0) std::cerr << "Timeout : pas assez de données IMU" << std::endl;
+      } else {  // lidar_info
+        std::this_thread::sleep_for(std::chrono::seconds(2));
+        std::cout << "lidar : " << rx.CloudCount() << " msgs / 2 s sur "
+                  << rx.cloud_topic() << "\nimu   : " << rx.ImuCount()
+                  << " msgs / 2 s sur " << rx.imu_topic() << std::endl;
+        g1s::CloudFrame c;
+        if (rx.GetLatestCloud(c))
+          std::cout << "dernier nuage : " << c.pts.size()
+                    << " points, frame_id=" << c.frame_id << std::endl;
+      }
+      std::cout << "Done!" << std::endl;
       continue;
     }
 

@@ -56,3 +56,20 @@ add_executable(g1_hand_sdk_example high_level/g1_hand_sdk_example.cpp)
 target_link_libraries(g1_hand_sdk_example unitree_sdk2)
 add_executable(g1_xbox_ctrl high_level/g1_xbox_ctrl.cpp)
 target_link_libraries(g1_xbox_ctrl unitree_sdk2)
+
+# --- Étape 1 : capteurs -----------------------------------------------------
+# g1_sensors.hpp est header-only : g1_xbox_ctrl et g1_loco_client l'incluent
+# via le dossier high_level/.
+target_include_directories(g1_loco_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/high_level)
+target_include_directories(g1_xbox_ctrl   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/high_level)
+
+# Capture RGBD RealSense : uniquement si librealsense2 est installé
+# (à compiler sur le PC2 du robot, où la D435i est branchée).
+find_package(realsense2 QUIET)
+if(realsense2_FOUND)
+    add_executable(g1_rgbd_capture high_level/g1_rgbd_capture.cpp)
+    target_link_libraries(g1_rgbd_capture ${realsense2_LIBRARY})
+    target_include_directories(g1_rgbd_capture PRIVATE ${realsense2_INCLUDE_DIR})
+else()
+    message(STATUS "librealsense2 non trouvée : g1_rgbd_capture non compilé")
+endif()

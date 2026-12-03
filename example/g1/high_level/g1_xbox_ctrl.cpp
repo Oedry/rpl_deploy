@@ -21,7 +21,17 @@
 //   Start (menu)      : BalanceStand
 //   Back              : Sit
 //   RB                : Squat
+//   LB                : sauvegarder un PCD du lidar (N dernières frames fusionnées)
+//   L3 (clic stick G) : afficher l'état des capteurs (lidar / IMU)
 //   Bouton Xbox       : quitter (StopMove puis exit)
+//
+// Options (--cle=valeur) :
+//   --network_interface=eth0   --js_device=/dev/input/js0
+//   --cloud_topic=rt/utlidar/cloud_livox_mid360
+//   --imu_topic=rt/utlidar/imu_livox_mid360
+//   --pcd_dir=./pcd            dossier de sortie des PCD
+//   --pcd_frames=10            nb de frames lidar fusionnées par PCD
+//   --no_sensors=1             désactive la réception lidar/IMU
 
 #include <fcntl.h>
 #include <poll.h>
@@ -34,12 +44,19 @@
 #include <csignal>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <algorithm>
+#include <cstdlib>
 #include <map>
+#include <memory>
 #include <string>
 #include <thread>
 
 #include <unitree/robot/g1/loco/g1_loco_api.hpp>
 #include <unitree/robot/g1/loco/g1_loco_client.hpp>
+
+#include "g1_sensors.hpp"
 
 // ---------------------------------------------------------------------------
 // Paramètres à ajuster
@@ -81,7 +98,13 @@ static int64_t NowMs() {
 int main(int argc, char const *argv[]) {
   // --- Parsing des arguments (même style que l'exemple officiel) ---
   std::map<std::string, std::string> args = {
-      {"network_interface", "lo"}, {"js_device", "/dev/input/js0"}};
+      {"network_interface", "lo"},
+      {"js_device", "/dev/input/js0"},
+      {"cloud_topic", g1s::kDefaultCloudTopic},
+      {"imu_topic", g1s::kDefaultImuTopic},
+      {"pcd_dir", "./pcd"},
+      {"pcd_frames", "10"},
+      {"no_sensors", "0"}};
   for (int i = 1; i < argc; ++i) {
     std::string arg = argv[i];
     if (arg.substr(0, 2) == "--") {
@@ -119,13 +142,34 @@ int main(int argc, char const *argv[]) {
   client.Init();
   client.SetTimeout(10.f);
 
+  // --- Capteurs : lidar Mid360 + IMU (réception passive, thread DDS) ---
+  std::unique_ptr<g1s::LidarImuReceiver> sensors;
+  const size_t pcd_frames = (size_t)std::max(1, std::atoi(args["pcd_frames"].c_str()));
+  if (args["no_sensors"] != "1") {
+    try {
+      sensors.reset(new g1s::LidarImuReceiver(args["cloud_topic"],
+                                              args["imu_topic"],
+                                              std::max<size_t>(50, pcd_frames)));
+      sensors->Start();
+      std::filesystem::create_directories(args["pcd_dir"]);
+      std::printf("Capteurs : %s | %s | PCD -> %s (%zu frames)\n",
+                  args["cloud_topic"].c_str(), args["imu_topic"].c_str(),
+                  args["pcd_dir"].c_str(), pcd_frames);
+    } catch (const std::exception &e) {
+      std::fprintf(stderr, "Capteurs indisponibles (%s) : contrôle seul.\n",
+                   e.what());
+      sensors.reset();
+    }
+  }
+
   int fsm_id = -1;
   client.GetFsmId(fsm_id);
   std::printf("Manette : %s | interface : %s | fsm_id robot : %d\n",
               args["js_device"].c_str(), args["network_interface"].c_str(),
               fsm_id);
   std::printf("A=Start+Debout  B=Stop  X/Y=Low/HighStand  Start=BalanceStand"
-              "  Back=Sit  RB=Squat  Bouton Xbox=quitter\n");
+              "  Back=Sit  RB=Squat  LB=Save PCD  L3=Etat capteurs"
+              "  Bouton Xbox=quitter\n");
 
   std::signal(SIGINT, OnSigint);
 
@@ -183,6 +227,37 @@ int main(int argc, char const *argv[]) {
             std::printf("[RB] Squat\n");
             client.Squat();
             break;
+          case XB_LB: {  // sauvegarde PCD
+            if (!sensors) { std::printf("[LB] capteurs désactivés\n"); break; }
+            g1s::CloudFrame cloud;
+            if (!sensors->GetRecentCloud(pcd_frames, cloud) || cloud.pts.empty()) {
+              std::printf("[LB] aucun nuage reçu sur %s\n",
+                          args["cloud_topic"].c_str());
+              break;
+            }
+            std::time_t t = std::time(nullptr);
+            char ts[32];
+            std::strftime(ts, sizeof(ts), "%Y%m%d_%H%M%S", std::localtime(&t));
+            std::string path = args["pcd_dir"] + "/cloud_" + ts + ".pcd";
+            if (g1s::SavePcd(path, cloud))
+              std::printf("[LB] PCD sauvegardé : %s (%zu points, frame_id=%s)\n",
+                          path.c_str(), cloud.pts.size(), cloud.frame_id.c_str());
+            else
+              std::fprintf(stderr, "[LB] échec écriture %s\n", path.c_str());
+            break;
+          }
+          case XB_L3: {  // état capteurs
+            if (!sensors) { std::printf("[L3] capteurs désactivés\n"); break; }
+            g1s::ImuSample imu;
+            std::printf("[L3] lidar: %llu msgs | imu: %llu msgs\n",
+                        (unsigned long long)sensors->CloudCount(),
+                        (unsigned long long)sensors->ImuCount());
+            if (sensors->GetLatestImu(imu))
+              std::printf("     imu gyro=(%.3f %.3f %.3f) acc=(%.2f %.2f %.2f)\n",
+                          imu.gyro[0], imu.gyro[1], imu.gyro[2],
+                          imu.acc[0], imu.acc[1], imu.acc[2]);
+            break;
+          }
           case XB_GUIDE:
             std::printf("[Xbox] Quitter\n");
             g_exit = 1;
