@@ -1,0 +1,74 @@
+# calibration.yaml — extrinsèques et intrinsèques de référence D435i / MID-360.
+#
+# RÔLE DE CE FICHIER : il décrit la calibration du robot RÉEL. En simulation, les
+# TF et les intrinsèques viennent DIRECTEMENT de MuJoCo (camera head_camera du
+# XML, poses des bodies) : ce fichier n'est PAS utilisé par la sim. Les valeurs
+# de la section `simulation` sont une COPIE de ce que MuJoCo produit, maintenue
+# par un test (virtual_camera/tests/test_calibration.py) qui la compare au
+# modèle : si le XML ou ros2_sensors.py change, le test échoue et il faut
+# mettre ce fichier à jour. Sur le robot réel, les TF statiques (d435_link,
+# mid360_link) sont publiés depuis ce fichier — INCONNU à ce jour : les
+# extrinsèques réelles n'existent pas dans le dépôt (voir section `real`).
+
+simulation:
+  # Source : deploy/deploy_mujoco/scene/g1_43dof_freebase_local.xml l.264
+  #   <camera name="head_camera" pos="0.06 0.0 0.45" euler="0 -0.8 -1.57" fovy="58"/>
+  # head_camera est attachée à torso_link, convention MuJoCo (-Z visée).
+  camera:
+    name: head_camera
+    parent_frame: torso_link        # corps MuJoCo porteur (cam_bodyid)
+    pos_in_parent_m: [0.06, 0.0, 0.45]
+    euler_rpy_rad: [0.0, -0.8, -1.57]   # euler MuJoCo (séquence xyz du compiler), radians
+    frame: d435_link                # publié par ros2_sensors._publish_tf
+    optical_frame: d435_color_optical_frame   # rotation diag(1,-1,-1) depuis d435_link
+    width: 640                      # SIM_D435_WIDTH
+    height: 480                     # SIM_D435_HEIGHT
+    fovy_deg: 58.0                  # FOV vertical MuJoCo
+    fx: 432.97                      # (H/2)/tan(fovy/2) — calculé, voir test
+    fy: 432.97
+    cx: 320.0
+    cy: 240.0
+    distortion_model: plumb_bob
+    distortion_coeffs: [0.0, 0.0, 0.0, 0.0, 0.0]   # pas de distorsion en sim
+    depth_scale_mm_per_unit: 1.0    # depth 16UC1, 1 unité = 1 mm (ros2_sensors._publish_camera)
+    # znear/zfar : m.vis.map.znear * m.stat.extent — DÉPENDENT DE LA SCÈNE
+    # (mesuré 2026, voir CAMERA_VIRTUELLE_RAPPORT.md écart 4) :
+    depth_near_m:
+      rpl_terrain_43dof: 0.0200     # extent 2.000
+      rico_scene_g1_43dof_static: 0.0200   # extent 4.000
+    depth_far_m:
+      rpl_terrain_43dof: 100.0
+      rico_scene_g1_43dof_static: 200.0
+
+  # Source : ros2_sensors.py (SIM_MID360_*, gabarit Livox MID360)
+  lidar:
+    frame: mid360_link
+    parent_frame: torso_link
+    horizontal_samples: 180
+    vertical_samples: 48
+    vertical_fov_deg: [-7.0, 52.0]  # gabarit capteur (monté tête en bas sur le G1)
+    max_range_m: 40.0
+
+real:
+  # INCONNU : aucune calibration réelle dans le dépôt (ni extrinsèques
+  # d435_link/torso_link, ni intrinsèques usine). Où trouver / comment mesurer :
+  #   - Intrinsèques RGB : realsense-viewer -> export Calibration (rs2_intrinsics),
+  #     ou `rs-enumerate-devices --compact` ; fiche Intel D435i (doc 337029-017).
+  #   - Extrinsèques caméra/torseur : mesurer sur le G1 réel la pose de la D435i
+  #     montée sur la tête (plans + fixes) : calibrage par cible (ArUco/chessboard)
+  #     ou URDF Unitree si disponible chez Unitree.
+  #   - Extrinsèques MID-360 : notice d'installation Unitree (pose du capteur
+  #     dans le torse) + calibrage LiDAR-caméra (ex. livox_camera_calib).
+  camera:
+    pos_in_torso_link_m: INCONNU
+    rpy_in_torso_link_rad: INCONNU
+    fx_fy: INCONNU
+    cx_cy: INCONNU
+    distortion_coeffs: INCONNU
+    # Fiche Intel D435i (à re-vérifier sur le PDF officiel, doc 337029-017) :
+    depth_fov_deg: [87.0, 58.0]     # confirmé (realsenseai.com, fiche D435i)
+    rgb_fov_deg: [69.0, 42.0]       # ordre de grandeur fiche Intel, à confirmer
+    min_depth_m: 0.28               # nominal (min-min 0.105 m), à confirmer
+    depth_error: "<2% à 4 m (conditions optimales), à confirmer"
+  lidar:
+    mounting: INCONNU               # pose mid360_link/torso_link réelle
