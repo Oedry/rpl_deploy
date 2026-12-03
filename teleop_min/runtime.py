@@ -36,6 +36,8 @@ from backend import G1_NUM_MOTOR, make_damping_cmd, make_lowcmd
 #   z < 0.30 m ou |roll| > 0.8 ou |pitch| > 0.8  -> chute
 FALL_Z = 0.30
 FALL_RP = 0.8
+RAMP_S = 3.0    # §4 : montée progressive depuis la pose mesurée
+STAB_S = 2.0    # §4 : stabilisation à vitesse nulle avant d'accepter la manette
 
 
 @dataclass
@@ -91,6 +93,8 @@ class Runtime:
         self.events: list[str] = []
         self._lowstate_lost_since: float | None = None
         self._started = False              # §2 : premier lowstate reçu
+        self.q_start: np.ndarray | None = None   # §4 : pose mesurée au 1er lowstate
+        self._policy_started = False             # §4 : reset fait après la montée
         self._pad_silent_since: float | None = None
         self._pad_last_spoke: float | None = None
         self._csv_f = None
@@ -187,14 +191,24 @@ class Runtime:
                 self.cmd[:] = slew_toward(self.cmd, self._clamp_cmd(raw), cfg.slew_rate,
                                           cfg.write_dt)
 
-            # --- policy 50 Hz (tick 0 = amorçage historique, comme la lane homie)
+            # --- §4 : montée de RAMP_S depuis la pose mesurée, consignes à zéro,
+            # puis STAB_S de stabilisation (policy active, vitesse nulle) avant la manette
             if lowstate_ok:
-                if self.tick % decim == 0:
-                    if self.tick == 0:
-                        self.policy.reset(state, self.cmd, base_height=cfg.base_height)
-                        self.target[:] = self.policy.lane.default_angles
-                    else:
+                if self.q_start is None:
+                    self.q_start = np.asarray(state["joint_q"], dtype=np.float64).copy()
+                if now < RAMP_S:
+                    a = now / RAMP_S
+                    self.target[:] = (1 - a) * self.q_start + a * self.policy.lane.default_angles
+                    self.cmd[:] = 0.0
+                elif not self._policy_started:
+                    self.policy.reset(state, self.cmd, base_height=cfg.base_height)
+                    self._policy_started = True
+                elif now < RAMP_S + STAB_S:
+                    if self.tick % decim == 0:
                         self.target[:] = self.policy.step(state, self.cmd, base_height=cfg.base_height)
+                    self.cmd[:] = 0.0
+                elif self.tick % decim == 0:
+                    self.target[:] = self.policy.step(state, self.cmd, base_height=cfg.base_height)
 
             # --- writer 500 Hz : PD dans le MOTEUR (§1) : tau=0 côté PC, la loi
             # kp*(q_des-q)+kd*(dq_des-dq)+tau est calculée par le driver (réel) ou
