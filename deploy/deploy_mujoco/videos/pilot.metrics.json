@@ -1,0 +1,29 @@
+{
+  "tag": "rpl_terrain_29dof_track_run0",
+  "scene": "rpl_terrain_29dof.xml",
+  "cam": "track",
+  "vx": 0.6,
+  "duration_s": 10.0,
+  "dx_m": 5.028,
+  "x_fin": 5.028,
+  "zmin": 0.726,
+  "rpmax": 0.073,
+  "y_absmax": 0.121,
+  "fallen": false,
+  "fall_t": null,
+  "wall_s": 7.9,
+  "render_s": 5.7,
+  "n_frames": 301,
+  "log": "/tmp/rpl_demo/rpl_terrain_29dof_track_run0.csv",
+  "out": "videos/pilot.mp4",
+  "ffprobe": {
+    "codec": "h264",
+    "width": 1280,
+    "height": 720,
+    "fps": 30.0,
+    "nb_frames": "301",
+    "duration_s": 10.033
+  },
+  "wall_total_s": 8.6,
+  "render_s_per_frame_ms": 18.9
+}

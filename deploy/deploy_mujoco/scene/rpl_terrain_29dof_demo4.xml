@@ -1,0 +1,240 @@
+<mujoco model="rpl_terrain_g1_29dof">
+<!--
+CHANGEMENTS (M-D4, 100 % ADDITIF) : rpl_terrain_29dof_demo4.xml — COPIE de la scène
+ORIGINALE rpl_terrain_29dof.xml (parcours FAR-FALCON de référence, structures y<=-1.25
+intactes) + PARCOURS-GAUNTLET : succession de BARRIÈRES PLEINE LARGEUR (contourner est
+impossible par construction ; les débris isolés du slalom sont retirés, seuls 3 débris
+<10 cm restent soudés sur le chemin direct).
+
+Largeur des barrières justifiée par la DÉRIVE MESURÉE (logs CSV runs M-D3) + marge :
+run enrichi3 avant : y ∈ [-0,11 ; +4,21] (|y|max = 4,21 m) ; run arrière : couloir
+y ∈ [-2,27 ; -0,76]. Bande praticable couverte : y ∈ [-1,2 ; +9,0] (dérive mesurée M-D4 : le robot a longé
+le bord à y=+5,14 puis dérivé jusqu'à y=+8,3 à x=10 en contournant B3 par le nord ;
+marge élargie en conséquence ; limite sud -1,2 = bord des structures originales).
+
+Barrières (dimensions papier arXiv 2602.03002 uniquement), toutesPLEINE LARGEUR
+y ∈ [-5,5 ; +9,0] (les structures originales du parcours FAR-FALCON occupent
+x 1,25..6,65 / y -4,4..-1,25 : les barrières sont donc placées à x >= 7,5, où le
+sol est libre sur toute la bande ; la dérive mesurée M-D4 atteint y=+8,3 et
+y=-5,5, d'où la bande retenue avec marge). De x=0 vers +x :
+- B1 seuil pleine largeur hauteur 22 cm = valeur PAPIER INFÉRIEURE des marches
+  (papier : marches 22-30 cm ; ajustée après mesures : volée 3x25 cm = blocage sur
+  la 2e marche, 2x25 cm = chute sur la 1re, 2x22 cm = chute au désamorçage du top
+  0,44 — 3/3 runs chaque fois), profondeur 0,30 m, x 7,50..7,80, top 0,22 m ;
+- B2 champ de stepping stones dense : plots 25x25 cm (papier : pierres 25 cm),
+  2 rangées x (9,00 / 9,85, entraxe 0,85 m = trou 60 cm papier en x) x rangées y
+  espacées de 0,30 m (5 cm entre plots, non praticable), hauteur 0,10 m (hauteur non
+  fixée par le papier ; ajustée après mesures : 0,30 m = chute M-D2, 0,15 m avec
+  trous 60 cm en y = chute x=9,62 t=19,0 s et x=9,95 t=20,9 s, 3/3 runs). Couvre
+  toute la bande sans trou praticable ni sur les côtés ;
+- B3 mur de caisses contiguës hauteur 20 cm (papier : 10-25 cm, franchissable d'un
+  pas), épaisseur 0,30 m en x=11,50, pleine largeur (24 caisses de 0,60 m) ;
+- B4 pente 20° pleine largeur, x 12,50..14,00 (monte vers +x, gain ~0,51 m ; longueur
+  réduite d'un cran après chute latérale au bord de la pente, t=26,2 s, 3/3 runs) ;
+- couloir arrière (spawn vx=-0,6 à y≈-2) : 2 rangées x (-4,50 / -5,35) x 4 pierres
+  espacées 0,30 m en y (h 0,10 m ; ajusté après mesure : pierres espacées 0,85 m en y
+  h 0,15 m = chute arrière x=-4,85/y=-2,6 t=13,5 s, 3/3 runs) et mur de 4 caisses
+  en x=-8,5, couvrant y -2,6..-1,4 (h ramenée à 0,10 m après mesure : h=20 cm en
+  marche arrière = chute x=-8,60 t=19,3 s, 3/3 runs).
+-->
+<!-- FAR-FALCON-Terrains humanoidverse/data/robots/g1/scene_g1_29dof_terrains_freebase_real.xml (sim2sim course). -->
+  <option timestep="0.002" iterations="50" solver="Newton"/>
+  <include file="g1_29dof_freebase_local.xml"/>
+
+  <statistic center="0 0 0.5" extent="2.0"/>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="-130" elevation="-20"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3"
+      markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" directional="true" />
+    <geom name="floor" size="0 0 0.05" type="plane" material="groundplane" group="2"/>
+
+    <!-- Row Y = -2.0 -->
+    <!-- 5 steps -->
+    <geom pos="1.25 -2.0 0.075" type="box" size="0.125 0.75 0.075" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom pos="1.5 -2.0 0.225" type="box" size="0.125 0.75 0.075" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom pos="1.75 -2.0 0.375" type="box" size="0.125 0.75 0.075" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom pos="2.00 -2.0 0.525" type="box" size="0.125 0.75 0.075" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom pos="2.50 -2.0 0.675" type="box" size="0.375 0.75 0.075" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <!-- Stepping Stones - Columns (0.25x0.25x0.5m) -->
+    <!-- Two-Columns Stones -->
+    <geom pos="3.175 -2.175 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <geom pos="3.175 -1.875 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <geom pos="3.775 -2.175 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <geom pos="3.775 -1.875 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <geom pos="4.375 -2.175 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <geom pos="4.375 -1.875 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <geom pos="4.975 -2.175 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <geom pos="4.975 -1.875 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <!-- A Platform -->
+    <geom pos="6.0 -2.0 0.7" type="box" size="0.65 0.65 0.05" quat="1.0 0.0 0.0 0.0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <!-- A Platform -->
+    <geom pos="6.0 -3.75 0.7" type="box" size="0.65 0.65 0.05" quat="1.0 0.0 0.0 0.0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <!-- Single Column Stones -->
+    <!-- With Small Gaps (5cm) -->
+    <!-- <geom pos="4.263 -4.000 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <geom pos="4.563 -4.000 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <geom pos="4.863 -4.000 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <geom pos="5.163 -4.000 0.375" type="box" size="0.125 0.125 0.375" quat="1 0 0 0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" /> -->
+    <!-- End of Stepping Stones -->
+    <!-- A Platform -->
+    <geom pos="4.45 -3.75 0.7" type="box" size="0.65 0.65 0.05" quat="1.0 0.0 0.0 0.0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1" />
+    <!-- A Slope -->
+    <geom pos="2.875 -3.75 0.35" type="box" size="1.0 0.7 0.05" quat="0.9848 0.0 -0.17365 0.0" group="2" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <!-- ===== M-D4 gauntlet : barrières pleine largeur y -1.2..+5.0 ===== -->
+         (robot sur le top 0,44 puis roulé en arrière, t=9,1 s, 3/3). B1 ramenée à un
+         seuil unique de 22 cm pleine largeur. Documenté. -->
+         haut de la 2e marche (z=1,27, x=2,83) sans chute mais sans franchir, 3/3 runs.
+         Volée ramenée à 2 marches de 25 cm (top 0,50 m, franchissable mesuré). Documenté. -->
+    <!-- ===== M-D4 gauntlet : barrières pleine largeur y -5.5..+9.0 ===== -->
+    <geom name="g4_b1_seuil22" pos="7.650 +1.750 0.110" type="box" size="0.15 7.25 0.110" quat="1 0 0 0" group="2" rgba="0.95 0.90 0.20 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_0" pos="9.00 -5.40 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_1" pos="9.00 -5.10 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_2" pos="9.00 -4.80 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_3" pos="9.00 -4.50 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_4" pos="9.00 -4.20 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_5" pos="9.00 -3.90 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_6" pos="9.00 -3.60 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_7" pos="9.00 -3.30 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_8" pos="9.00 -3.00 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_9" pos="9.00 -2.70 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_10" pos="9.00 -2.40 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_11" pos="9.00 -2.10 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_12" pos="9.00 -1.80 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_13" pos="9.00 -1.50 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_14" pos="9.00 -1.20 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_15" pos="9.00 -0.90 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_16" pos="9.00 -0.60 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_17" pos="9.00 -0.30 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_18" pos="9.00 -0.00 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_19" pos="9.00 +0.30 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_20" pos="9.00 +0.60 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_21" pos="9.00 +0.90 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_22" pos="9.00 +1.20 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_23" pos="9.00 +1.50 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_24" pos="9.00 +1.80 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_25" pos="9.00 +2.10 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_26" pos="9.00 +2.40 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_27" pos="9.00 +2.70 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_28" pos="9.00 +3.00 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_29" pos="9.00 +3.30 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_30" pos="9.00 +3.60 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_31" pos="9.00 +3.90 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_32" pos="9.00 +4.20 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_33" pos="9.00 +4.50 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_34" pos="9.00 +4.80 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_35" pos="9.00 +5.10 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_36" pos="9.00 +5.40 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_37" pos="9.00 +5.70 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_38" pos="9.00 +6.00 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_39" pos="9.00 +6.30 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_40" pos="9.00 +6.60 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_41" pos="9.00 +6.90 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_42" pos="9.00 +7.20 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_43" pos="9.00 +7.50 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_44" pos="9.00 +7.80 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_45" pos="9.00 +8.10 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_46" pos="9.00 +8.40 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_47" pos="9.00 +8.70 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_48" pos="9.85 -5.40 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_49" pos="9.85 -5.10 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_50" pos="9.85 -4.80 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_51" pos="9.85 -4.50 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_52" pos="9.85 -4.20 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_53" pos="9.85 -3.90 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_54" pos="9.85 -3.60 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_55" pos="9.85 -3.30 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_56" pos="9.85 -3.00 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_57" pos="9.85 -2.70 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_58" pos="9.85 -2.40 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_59" pos="9.85 -2.10 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_60" pos="9.85 -1.80 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_61" pos="9.85 -1.50 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_62" pos="9.85 -1.20 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_63" pos="9.85 -0.90 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_64" pos="9.85 -0.60 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_65" pos="9.85 -0.30 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_66" pos="9.85 -0.00 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_67" pos="9.85 +0.30 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_68" pos="9.85 +0.60 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_69" pos="9.85 +0.90 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_70" pos="9.85 +1.20 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_71" pos="9.85 +1.50 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_72" pos="9.85 +1.80 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_73" pos="9.85 +2.10 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_74" pos="9.85 +2.40 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_75" pos="9.85 +2.70 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_76" pos="9.85 +3.00 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_77" pos="9.85 +3.30 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_78" pos="9.85 +3.60 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_79" pos="9.85 +3.90 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_80" pos="9.85 +4.20 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_81" pos="9.85 +4.50 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_82" pos="9.85 +4.80 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_83" pos="9.85 +5.10 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_84" pos="9.85 +5.40 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_85" pos="9.85 +5.70 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_86" pos="9.85 +6.00 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_87" pos="9.85 +6.30 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_88" pos="9.85 +6.60 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_89" pos="9.85 +6.90 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_90" pos="9.85 +7.20 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_91" pos="9.85 +7.50 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_92" pos="9.85 +7.80 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_93" pos="9.85 +8.10 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_94" pos="9.85 +8.40 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_stone_95" pos="9.85 +8.70 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_0" pos="11.500 -5.10 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_1" pos="11.500 -4.50 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_2" pos="11.500 -3.90 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_3" pos="11.500 -3.30 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_4" pos="11.500 -2.70 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_5" pos="11.500 -2.10 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_6" pos="11.500 -1.50 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_7" pos="11.500 -0.90 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_8" pos="11.500 -0.30 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_9" pos="11.500 +0.30 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_10" pos="11.500 +0.90 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_11" pos="11.500 +1.50 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_12" pos="11.500 +2.10 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_13" pos="11.500 +2.70 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_14" pos="11.500 +3.30 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_15" pos="11.500 +3.90 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_16" pos="11.500 +4.50 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_17" pos="11.500 +5.10 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_18" pos="11.500 +5.70 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_19" pos="11.500 +6.30 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_20" pos="11.500 +6.90 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_21" pos="11.500 +7.50 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_22" pos="11.500 +8.10 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_crate_23" pos="11.500 +8.70 0.100" type="box" size="0.15 0.30 0.100" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_slope20" pos="13.250 +1.750 0.255" type="box" size="0.75 7.25 0.05" quat="0.9848 0.0 -0.17365 0.0" group="2" rgba="0.4 0.7 0.9 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_debris_0" pos="1.5 +0.11 0.040" type="cylinder" size="0.06 0.040" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_debris_1" pos="4.5 +0.33 0.040" type="cylinder" size="0.06 0.040" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_debris_2" pos="6.5 +0.47 0.040" type="cylinder" size="0.06 0.040" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_stone_0" pos="-4.50 -2.45 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_stone_1" pos="-4.50 -2.15 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_stone_2" pos="-4.50 -1.85 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_stone_3" pos="-4.50 -1.55 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_stone_4" pos="-5.35 -2.45 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_stone_5" pos="-5.35 -2.15 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_stone_6" pos="-5.35 -1.85 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_stone_7" pos="-5.35 -1.55 0.050" type="box" size="0.125 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.95 0.55 0.10 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_crate_0" pos="-8.500 -2.35 0.050" type="box" size="0.15 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_crate_1" pos="-8.500 -2.10 0.050" type="box" size="0.15 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_crate_2" pos="-8.500 -1.85 0.050" type="box" size="0.15 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+    <geom name="g4_back_crate_3" pos="-8.500 -1.60 0.050" type="box" size="0.15 0.125 0.050" quat="1 0 0 0" group="2" rgba="0.9 0.3 0.3 1" margin="0.01" solimp="0.99 0.99 0.01" solref="0.005 1"/>
+  </worldbody>
+
+</mujoco>

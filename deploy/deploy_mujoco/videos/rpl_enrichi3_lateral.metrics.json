@@ -1,0 +1,29 @@
+{
+  "tag": "rpl_terrain_29dof_demo3_lateral_run0",
+  "scene": "rpl_terrain_29dof_demo3.xml",
+  "cam": "lateral",
+  "vx": 0.6,
+  "duration_s": 30.0,
+  "dx_m": 14.703,
+  "x_fin": 14.703,
+  "zmin": 0.705,
+  "rpmax": 0.117,
+  "y_absmax": 4.209,
+  "fallen": false,
+  "fall_t": null,
+  "wall_s": 25.0,
+  "render_s": 16.3,
+  "n_frames": 901,
+  "log": "/tmp/rpl_demo/rpl_terrain_29dof_demo3_lateral_run0.csv",
+  "out": "videos/rpl_enrichi3_lateral.mp4",
+  "ffprobe": {
+    "codec": "h264",
+    "width": 1280,
+    "height": 720,
+    "fps": 30.0,
+    "nb_frames": "901",
+    "duration_s": 30.033
+  },
+  "wall_total_s": 25.8,
+  "render_s_per_frame_ms": 18.1
+}

@@ -1,0 +1,29 @@
+{
+  "tag": "rpl_terrain_29dof_demo_track_pip_run0",
+  "scene": "rpl_terrain_29dof_demo.xml",
+  "cam": "track_pip",
+  "vx": 0.6,
+  "duration_s": 30.0,
+  "dx_m": 14.182,
+  "x_fin": 14.182,
+  "zmin": 0.617,
+  "rpmax": 0.649,
+  "y_absmax": 2.51,
+  "fallen": false,
+  "fall_t": null,
+  "wall_s": 27.2,
+  "render_s": 20.3,
+  "n_frames": 901,
+  "log": "/tmp/rpl_demo/rpl_terrain_29dof_demo_track_pip_run0.csv",
+  "out": "videos/rpl_angle_pip.mp4",
+  "ffprobe": {
+    "codec": "h264",
+    "width": 1280,
+    "height": 720,
+    "fps": 30.0,
+    "nb_frames": "901",
+    "duration_s": 30.033
+  },
+  "wall_total_s": 28.4,
+  "render_s_per_frame_ms": 22.5
+}

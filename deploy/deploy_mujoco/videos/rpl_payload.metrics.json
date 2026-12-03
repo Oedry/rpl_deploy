@@ -1,0 +1,29 @@
+{
+  "tag": "rpl_terrain_29dof_payload_track_run0",
+  "scene": "rpl_terrain_29dof_payload.xml",
+  "cam": "track",
+  "vx": 0.6,
+  "duration_s": 30.0,
+  "dx_m": 13.71,
+  "x_fin": 13.71,
+  "zmin": 0.722,
+  "rpmax": 0.082,
+  "y_absmax": 1.778,
+  "fallen": false,
+  "fall_t": null,
+  "wall_s": 24.4,
+  "render_s": 17.4,
+  "n_frames": 901,
+  "log": "/tmp/rpl_demo/rpl_terrain_29dof_payload_track_run0.csv",
+  "out": "videos/rpl_payload.mp4",
+  "ffprobe": {
+    "codec": "h264",
+    "width": 1280,
+    "height": 720,
+    "fps": 30.0,
+    "nb_frames": "901",
+    "duration_s": 30.033
+  },
+  "wall_total_s": 25.3,
+  "render_s_per_frame_ms": 19.3
+}

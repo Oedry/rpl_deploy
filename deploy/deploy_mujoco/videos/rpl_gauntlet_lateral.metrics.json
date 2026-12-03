@@ -1,0 +1,29 @@
+{
+  "tag": "rpl_terrain_29dof_demo4_lateral_run0",
+  "scene": "rpl_terrain_29dof_demo4.xml",
+  "cam": "lateral",
+  "vx": 0.6,
+  "duration_s": 40.0,
+  "dx_m": 13.253,
+  "x_fin": 13.253,
+  "zmin": 0.67,
+  "rpmax": 0.509,
+  "y_absmax": 1.087,
+  "fallen": false,
+  "fall_t": null,
+  "wall_s": 31.0,
+  "render_s": 22.8,
+  "n_frames": 1201,
+  "log": "/tmp/rpl_demo/rpl_terrain_29dof_demo4_lateral_run0.csv",
+  "out": "videos/rpl_gauntlet_lateral.mp4",
+  "ffprobe": {
+    "codec": "h264",
+    "width": 1280,
+    "height": 720,
+    "fps": 30.0,
+    "nb_frames": "1201",
+    "duration_s": 40.033
+  },
+  "wall_total_s": 31.7,
+  "render_s_per_frame_ms": 19.0
+}
