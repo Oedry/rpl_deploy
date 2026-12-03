@@ -25,4 +25,7 @@ reconstruction:
   outlier_nb_neighbors: 20
   outlier_std_ratio: 2.0
   export_dir: /workspace/exports
-  auto_export_interval: 5.0
+  auto_export_interval: 5.0keyframes:
+  burst_gap_s: 0.5    # fin de rafale après ce silence (s, temps mural)
+  min_sharpness: 0.0  # variance Laplacien minimale pour écrire un keyframe
+  export_subdir: keyframes

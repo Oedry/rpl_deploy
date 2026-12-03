@@ -31,6 +31,7 @@ setup(
             'fusion_node = g1_reconstruction.fusion_node:main',
             'reconstruction_node = g1_reconstruction.reconstruction_node:main',
             'lidar_projection_debug = g1_reconstruction.lidar_projection_debug:main',
+            'keyframe_selector = g1_reconstruction.keyframe_selector:main',
         ],
     },
 )
