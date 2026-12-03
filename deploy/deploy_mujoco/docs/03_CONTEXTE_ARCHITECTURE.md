@@ -74,11 +74,11 @@ charge le modèle MuJoCo, spawn au sol, boucle 50 Hz : manette → cmd →
    intercale les 14 joints des mains dans l'arbre XML → jamais de slices fixes
    (`qpos[7:36]`) : remapping **par nom** (`BODY_JOINT_NAMES` → `qposadr`/`dofadr`/`rpl_act`).
 2. **Boucle 100 % physique** : aucun contrôleur n'écrit dans `qpos`/`qvel` pendant
-   la sim (seule exception : `--only hands` fige la racine). Toutes les commandes
+   la sim. Toutes les commandes
    passent par `data.ctrl` (PD 500 Hz).
-3. **Arbitrage bras/poignets (`JointArbiter`)** : épaules/coudes verrouillés en
-   `ARM_MANIP_POSE` quand le module mains est actif (touche `B`) ; poignets overridés
-   par Leap si `wrist_enabled` (`W`) et main détectée ; doigts (14) 100 % Leap.
+3. **Arbitrage bras (`JointArbiter`)** : épaules/coudes verrouillés en `ARM_MANIP_POSE`
+   (touche `B`). Le pilotage Leap des mains du G1 à jambes (`hands_leap.py`) a été retiré :
+   un seul contrôleur Leap, celui du G1-D, dans `deploy/g1d_mains`.
 4. **Verrou manipulation** : bras verrouillés → `manip_lock` → `target_cmd=0` et
    `stand=0` : le robot reste en stance (pas de déplacement, pas de bascule), seul
    l'accroupissement (flèches ↑/↓, `base_height`) est actif.

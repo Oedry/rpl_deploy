@@ -1,3 +1,8 @@
+> ⚠ **Unitree G1-D (version à roues) : ne lancez PAS `deploy/deploy_real/deploy_real.py`.** Ce code est
+> celui du G1 à jambes : il commande les moteurs de jambes (0-11), absents du G1-D, ramène taille et bras à
+> 0 rad avec des gains jusqu'à 300, et attend la télécommande du G1 à jambes. Pour le G1-D : voir
+> `../../LISEZMOI_G1D.md` et `../g1d_mains/README.md`.
+
 # Deploy on Physical Robot
 
 This code can deploy the trained network on physical robots. Currently supported robots include Unitree G1, H1, H1_2.

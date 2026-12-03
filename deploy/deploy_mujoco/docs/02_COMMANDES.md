@@ -14,13 +14,17 @@ cd ~/unitree/unitree_rl_gym/deploy/deploy_mujoco
 # locomotion manette seule (équivalent de l'ancien deploy_mujoco_pad.py)
 PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
   python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
-# mode complet : locomotion + mains Leap Motion (ROS 2 requis)
-PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml            # = --only all
 # scène métro rico 43 dof (spawn auto 32,0) : défaut quand la config est 43dof
-PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml --only all
+PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
 # variante explicite :
 PAD_SCENE=scene/rico_scene_g1_43dof_static.xml PAD_SPAWN_XY="32,0" \
-  PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml
+  PYTHONPATH=../.. python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
+```
+
+Les mains au Leap Motion (`--only hands`, `--only all`) ont été retirées de ce lanceur : un seul contrôleur
+Leap, celui du G1-D (poignets + pinces Dex1), dans `deploy/g1d_mains`.
+
+```bash
 ```
 
 ### Clavier (fenêtre 3D MuJoCo active)
@@ -29,12 +33,10 @@ PAD_SCENE=scene/rico_scene_g1_43dof_static.xml PAD_SPAWN_XY="32,0" \
 |---|---|
 | **`B`** | Verrouille/libère les **bras** (épaules+coudes, posture `ARM_MANIP_POSE`). Quand verrouillés → **mode manipulation** : locomotion verrouillée (voir ci-dessous) |
 | **Flèche `↑` / `↓`** | Hauteur cible du bassin (accroupissement), ±0,02 m par appui, bornes `min_cmd_height`/`max_cmd_height` (0,40–0,80 m) |
-| **`W`** | Active/coupe le pilotage Leap des **poignets** (3 doigts restent actifs) |
-| **`O` / `F` / `N`** | Calibration Leap : mains ouvertes / poings fermés / poignets neutres |
 
 ### Mode manipulation stabilisé (verrou locomotion)
 
-Quand les bras sont verrouillés (`B`, ON par défaut quand le module mains est actif) :
+Quand les bras sont verrouillés (`B`) :
 `LocomotionController.manip_lock=True` → `target_cmd` forcé à 0 (la manette est
 ignorée) et la policy appelée avec `stand=0` (`RplLane.step`) : le robot reste en
 **stance** sur place, aucune bascule arrière pendant la manipulation fine. Seul

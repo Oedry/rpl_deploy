@@ -46,8 +46,9 @@ PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
   python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
 # (lancé depuis deploy_mujoco ; PYTHONPATH=../.. résout legged_gym à la racine du dépôt)
 ```
-`run_sim.py` est le **point d'entrée unique** : `--only locomotion` (manette seule),
-`--only hands` (mains seules, racine figée), `all` (défaut : locomotion + mains).
+`run_sim.py` est le point d'entrée de la simulation : `--only locomotion` (manette seule, défaut).
+`--only hands` et `--only all` sont retirés : le seul contrôleur Leap est celui du G1-D, dans
+`deploy/g1d_mains` (voir son README).
 Signes que ça marche au démarrage :
 ```
 [SCRIPT] Mode   : locomotion
