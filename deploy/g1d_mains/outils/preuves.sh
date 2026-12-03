@@ -38,6 +38,20 @@ etape "Simulation MuJoCo, autotest (mains synthétiques, perte de main gauche 12
 etape "Simulation MuJoCo, Ctrl-C (SIGINT) au bout de 20 s : retour à la pose de départ puis arrêt" \
   timeout --preserve-status -s INT 20 "$PY" -B -m g1d_mains --mode sim --source synthetique --headless
 
+# Caméras (lecture seule) : il faut un écran pour la fenêtre.
+if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+  "$PY" -B -m g1d_mains.serveur_cameras --duree 9 >>"$SORTIE.cameras.log" 2>&1 &
+  MIRE=$!
+  sleep 2
+  etape "Caméras : fenêtre contre la mire de test (127.0.0.1), 5 s" \
+    "$PY" -B -m g1d_mains.cameras --hote 127.0.0.1 --duree 5
+  wait "$MIRE" 2>/dev/null
+  etape "Caméras : vues MuJoCo tête + poignets pendant l'autotest (--cameras)" \
+    "$PY" -B -m g1d_mains --mode sim --source synthetique --headless --duree 20 --verifier --cameras
+else
+  echo; echo "=== Caméras : pas d'écran (DISPLAY vide), essais de fenêtre sautés" | tee -a "$SORTIE"
+fi
+
 # Chaîne DDS réelle (SDK Unitree, CRC) contre le simulateur DDS, interface lo, domaine 1.
 lancer_simulateur() {
   "$PY" -B -m g1d_mains.simulateur_dds --headless >>"$SORTIE.simulateur.log" 2>&1 &

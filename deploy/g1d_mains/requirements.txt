@@ -7,7 +7,8 @@ PyYAML==6.0.1
 pytest==8.3.4
 mujoco==3.2.7          # modes sim et sim-dds seulement
 cyclonedds==0.10.2     # exigé par unitree_sdk2py (suivre son README à la lettre)
-opencv-python==4.10.0.84  # dépendance déclarée par unitree_sdk2py
+opencv-python==4.10.0.84  # dépendance déclarée par unitree_sdk2py ; fenêtre des caméras
+pyzmq==26.2.0          # caméras : protocole du service d'images d'Unitree (teleimager)
 # SDK Unitree, figé sur un commit :
 unitree_sdk2py @ git+https://github.com/unitreerobotics/unitree_sdk2_python.git@814556d15970dd2ecf1c9984e845ca02ab07e206
 # Hors pip :

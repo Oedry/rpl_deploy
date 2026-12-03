@@ -69,8 +69,10 @@ leap_ros_publisher.py ─ROS 2──▶ sources.LeapROS ─▶ teleop.TeleopMain
 | `sources.py` | `LeapROS` (abonné ROS 2, rejet des trames répétées) ; `SourceSynthetique` (sim seulement) | rclpy (Leap) |
 | `teleop.py` | `TeleopMains` : main → cibles des 8 emplacements TELEOP ; neutre, perte/retour, recentrage, calibration pince ; `Restriction` (côtés, organes, échelle d'amplitude) pour le premier essai | — |
 | `__main__.py` | Lanceur : modes, confirmations, posture, boucle 100 Hz, retour, autotest `--verifier` | — |
+| `cameras.py` | Fenêtre des caméras (tête + 2 poignets), **processus séparé, lecture seule** ; protocole teleimager d'Unitree (REQ `GET_DATA` port 60000, puis SUB ZMQ d'images JPEG) ; ouverte par `--cameras` | pyzmq, OpenCV |
+| `serveur_cameras.py` | Service d'images de test au même protocole (mire, ou vues MuJoCo via `sim_mujoco.TacheCameras`), lié à 127.0.0.1 | pyzmq, OpenCV |
 | `outils/` | `verifier_mutations.py` (13 lignes de sécurité cassées une à une) ; `inclinaison_avant_bras.py` ; `preuves.sh` (tous les essais sans robot, sorties dans un fichier) | — |
-| `tests/` | 49 tests pytest (les 3 de `test_sim_mujoco.py` sont ignorés sans MuJoCo) | pytest |
+| `tests/` | 60 tests pytest (les 4 de `test_sim_mujoco.py` sont ignorés sans MuJoCo) | pytest |
 
 Fichiers modifiés hors du paquet : `deploy/deploy_mujoco/leap_ros_publisher.py` (trames neuves seulement,
 horodatées à la capture, plus de topic `pinch_gap`, erreurs écrites) ; `run_g1d.py`, `controllers/g1d.py`,
@@ -98,7 +100,9 @@ horodatées à la capture, plus de topic `pinch_gap`, erreurs écrites) ; `run_g
    (poignets+pinces, puis bras) à la pose de départ mesurée, **puis** arrêt de la publication.
 8. **Pince** : convention unique 0 = fermée ; aucune touche ni variable d'inversion ; serrage > 20 s →
    effort réduit ; ≥ 70 °C → plus d'effort de serrage (ouvrir reste possible).
-9. **Jamais** de `ReleaseMode`. Aucune requête aux services du robot par défaut ; `--interroger-services` :
+9. **Caméras hors du chemin de commande** : la fenêtre est un autre processus qui ne fait que recevoir des
+   images ; le pont ne l'attend jamais.
+10. **Jamais** de `ReleaseMode`. Aucune requête aux services du robot par défaut ; `--interroger-services` :
    lecture seule du sélecteur de modes, refus si un service est actif.
 
 ## 5. Ce qui est prouvé, ce qui ne l'est pas

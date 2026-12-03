@@ -50,6 +50,33 @@ leap:
   perime_s: 0.3               # main considérée perdue au-delà
   frequence_teleop_hz: 100
 
+# Caméras (affichage seulement : rien n'est envoyé au robot). Le G1-D diffuse ses caméras avec le service
+# d'images d'Unitree (teleimager, sur l'ordinateur de développement PC2) : une config sur le port 60000
+# (requête « GET_DATA »), puis une image JPEG par message ZMQ sur le port de chaque caméra.
+cameras:
+  hote_robot: 192.168.123.164   # PC2 du robot (xr_teleoperate --img-server-ip) ; à confirmer avec les mentors
+  hote_sim: 127.0.0.1           # simulateur (simulateur_dds --cameras) ou mire (serveur_cameras)
+  port_config: 60000
+  delai_config_s: 1.0
+  perime_s: 1.0                 # au-delà : « pas d'image » affiché sur la vignette
+  largeur_fenetre: 960
+  # Ports par défaut si le service ne donne pas sa config (ports par défaut de teleimager).
+  flux:
+    head_camera: 55555
+    left_wrist_camera: 55556
+    right_wrist_camera: 55557
+  sim:
+    fps: 10
+    hauteur: 240
+    largeur: 320
+    # Montages dans le MJCF. Tête : d435_joint de l'URDF G1 officiel (torse -> caméra : 0,0576 / 0,0175 / 0,4299 m,
+    # tangage 0,831 rad vers le bas), ramené au repère head_link du G1-D. Poignets : liens caméra de l'URDF G1-D
+    # (axe optique = x du lien). Valeurs de simulation, approchées.
+    montages:
+      head_camera: {corps: head_link, pos: [0.0537, 0.0175, 0.4739], xyaxes: [0, -1, 0, 0.7385, 0, 0.6743], fovy: 58}
+      left_wrist_camera: {corps: left_dex1_camera_link, pos: [0, 0, 0], xyaxes: [0, 0, 1, 0, 1, 0], fovy: 70}
+      right_wrist_camera: {corps: right_dex1_camera_link, pos: [0, 0, 0], xyaxes: [0, 0, 1, 0, 1, 0], fovy: 70}
+
 sim:
   scene: ../deploy_mujoco/scene/g1d_dex1_1_traction_contacts.xml
   base_fixe: true             # supprime la liaison libre du châssis : le test ne roule pas

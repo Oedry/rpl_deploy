@@ -18,6 +18,10 @@ Commandes en cours d'essai (taper puis Entrée ; touches N/O/F/Q dans la fenêtr
   n  recentrer les poignets (milieu de course) sur la main actuelle
   o  calibrer la pince « main ouverte » (après 3 s)      f  calibrer « main fermée »
   q  quitter : retour lent à la pose de départ, puis arrêt de la publication
+
+Caméras (--cameras) : une fenêtre séparée affiche la tête et les deux poignets (lecture seule, autre
+processus : elle ne peut ni ralentir la publication ni faire bouger le robot).
+Robot : service d'images du PC2 ; sim : vues MuJoCo ; sim-dds : lancer le simulateur avec --cameras.
 """
 
 from __future__ import annotations
@@ -26,10 +30,12 @@ import argparse
 import math
 import os
 import queue
+import subprocess
 import sys
 import threading
 import time
 import traceback
+from pathlib import Path
 from typing import Any
 
 from g1d_mains.config import Config, charger, pose_posture
@@ -178,6 +184,31 @@ class Verificateur:
         return 1 if echecs else 0
 
 
+def lancer_fenetre_cameras(hote: str, config: str | None) -> subprocess.Popen | None:
+    """Ouvre la fenêtre des caméras dans un processus séparé. Un échec est écrit, la téléop continue."""
+    commande = [sys.executable, "-m", "g1d_mains.cameras", "--hote", hote]
+    if config:
+        commande += ["--config", str(Path(config).resolve())]
+    try:
+        proc = subprocess.Popen(commande, cwd=Path(__file__).resolve().parents[1])
+    except OSError as e:
+        print(f"[G1D] fenêtre des caméras impossible à ouvrir : {e!r} (la téléop continue)", flush=True)
+        return None
+    print(f"[G1D] fenêtre des caméras ouverte (service d'images {hote}, processus {proc.pid})", flush=True)
+    return proc
+
+
+def fermer_fenetre_cameras(proc: subprocess.Popen | None) -> None:
+    """Ferme la fenêtre des caméras si elle est encore ouverte."""
+    if proc is None or proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=2.0)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         prog="python -m g1d_mains", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -199,6 +230,12 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
         "--echelle-amplitude", type=float, default=1.0, help="réduit l'amplitude des poignets, ]0, 1]"
     )
     p.add_argument("--headless", action="store_true", help="simulation sans fenêtre")
+    p.add_argument(
+        "--cameras", action="store_true", help="fenêtre des caméras tête + poignets (lecture seule)"
+    )
+    p.add_argument(
+        "--hote-cameras", default=None, help="adresse du service d'images (défaut : YAML, section cameras)"
+    )
     p.add_argument("--duree", type=float, default=None, help="arrêt automatique après N secondes de téléop")
     p.add_argument(
         "--verifier", action="store_true", help="autotest (sim + synthetique) : bilan et code de sortie"
@@ -241,6 +278,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915 
     commandes: queue.SimpleQueue = queue.SimpleQueue()
     arret_sim = threading.Event()
     emu = viewer = fil_sim = None
+    fenetre_cameras: subprocess.Popen | None = None
+    cameras_sim: Any = None
     source: Any = None
     transport: Any = None
     pont: PontMains | None = None
@@ -266,6 +305,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915 
                 with viewer.lock():
                     viewer.cam.lookat[:] = (0.15, 0.0, 1.0)
                     viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 1.8, 150.0, -20.0
+            if a.cameras:
+                from g1d_mains.sim_mujoco import TacheCameras  # noqa: PLC0415
+
+                cameras_sim = TacheCameras(emu, cfg)
             fil_sim = threading.Thread(target=emu.executer, args=(arret_sim, viewer), name="sim", daemon=True)
             fil_sim.start()
         else:
@@ -296,6 +339,9 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915 
             flush=True,
         )
 
+        if a.cameras:
+            defaut = cfg["cameras"]["hote_robot"] if a.mode == "reel" else cfg["cameras"]["hote_sim"]
+            fenetre_cameras = lancer_fenetre_cameras(str(a.hote_cameras or defaut), a.config)
         pont = PontMains(transport, cfg, envoyer)
         depart = pont.armer()
         _afficher_pose("pose de départ MESURÉE (rad ; pince 0 = fermée) :", depart)
@@ -388,6 +434,9 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915 
             fil_sim.join(timeout=2.0)
         if viewer is not None:
             viewer.close()
+        if cameras_sim is not None:
+            cameras_sim.fermer()
+        fermer_fenetre_cameras(fenetre_cameras)
     return code
 
 

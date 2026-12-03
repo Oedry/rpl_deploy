@@ -1,24 +1,27 @@
 # Demande de review : code destiné au G1-D
 
-> ⚠ **À FAIRE PAR L'ÉQUIPE AVANT D'ENVOYER** (sinon : champ vide = aller-retour, code jamais lancé = NO-GO) :
-> 1. remplir les champs marqués `À REMPLIR` ;
-> 2. sur le PC Linux du passage : `cd deploy && bash g1d_mains/outils/preuves.sh`, puis recopier dans
->    « Ce qui a été testé » les sorties MuJoCo et DDS du fichier `PREUVES-<date>.txt` produit ;
-> 3. remplacer `deploy/g1d_mains/requirements.txt` par `pip freeze` de ce PC ;
-> 4. committer, `git tag review-v2 && git push origin review-v2`, recopier le commit ci-dessous ;
-> 5. supprimer cet encadré.
+> ⚠ **Reste à compléter avant l'envoi** (puis supprimer cet encadré) :
+> 1. les champs `À REMPLIR` (système Ubuntu, commit) ;
+> 2. sous Ubuntu : `cd deploy && bash g1d_mains/outils/preuves.sh`, puis recopier les sorties dans la section
+>    « Sur le PC Ubuntu » et mettre à jour « Ce qui n'a PAS été testé » ;
+> 3. `pip freeze > deploy/g1d_mains/requirements.txt` sur ce PC ;
+> 4. commit, tag `review-v2`, push du tag, mail.
 
 ## Équipe
 
-- Nom de l'équipe : À REMPLIR
-- Membres (nom et compte GitHub) : À REMPLIR
-- Contact pendant le hackathon (Discord) : À REMPLIR
+- Nom de l'équipe : French Penguins
+- Membres (nom et compte GitHub) :
+  - Gabriel Chaillet — `Zircodymium`
+  - Théo Pernet — `letheodufutur`
+  - Daniel Tessier — `Oedry`
+- Contact pendant le hackathon : Théo Pernet — theo.pernet@utbm.fr
 
 ## Rendu
 
-- Dépôt : https://github.com/Oedry/rpl_deploy
+- Dépôt : https://github.com/Oedry/rpl_deploy (branche `g1d-mains`)
 - Tag de la version : `review-v2`
-- Commit (`git rev-parse HEAD`) : À REMPLIR après le commit
+- Commit (`git rev-parse HEAD`) : À REMPLIR — dernier commit de code avant celui qui complète cette demande.
+  À ce jour, le code est au commit `4a7f5c8` de `g1d-mains` ; il changera avec les commits de preuves.
 - Version précédente relue, et ce qui a changé depuis :
   - `review-v1` = commit `818edb0` (branche `Dex1`), note 6/20, NO-GO.
   - Nouveau dossier `deploy/g1d_mains/` : pont `rt/lowcmd` séparé (`pont.py`), seul écrivain des moteurs, sur le
@@ -27,7 +30,11 @@
   - Supprimés : `controllers/hands_leap.py`, `controllers/g1d_leap.py`, `run_g1d_lift_stable.py`,
     `LISEZMOI_V4…V8.txt`, le code mort de `controllers/g1d.py`. `run_g1d.py` ne fait plus de Leap.
   - `leap_ros_publisher.py` : n'envoie plus que les trames nouvelles, horodatées à la capture ; plus de `pinch_gap`.
+  - Docs : options supprimées retirées (`02_COMMANDES.md`…), avertissement « ne pas lancer `deploy_real.py` sur
+    le G1-D » en tête de `README.md` et de `deploy/deploy_real/README.md`.
   - Correspondance critique → correction → test : `deploy/g1d_mains/CONTEXTE_POUR_IA.md` §7.
+  - Non inclus : le commit `4698ae4` poussé depuis sur `Dex1` (`manip_bras.py`, `run_g1d.py`) : code des bras et
+    simulation de la base, hors du périmètre de cette demande et jamais exécuté par les commandes ci-dessous.
 
 ## Ce que fait le code sur le robot
 
@@ -51,6 +58,10 @@
   - rien d'autre par défaut. Avec l'option `--interroger-services` (désactivée par défaut) : une requête
     `CheckMode` en lecture seule au sélecteur de modes, jamais `ReleaseMode`.
   - côté Leap (ROS 2, `ROS_DOMAIN_ID=42`, PC capteur → notre PC) : `/leap_motion/{left,right}/{wrist_pose,fingers}`.
+  - avec l'option `--cameras` seulement (désactivée par défaut) : **réception** des images du service d'images
+    d'Unitree (teleimager) sur le PC2, `192.168.123.164` : requête de config sur le port 60000, puis abonnement
+    ZMQ aux ports 55555 (tête), 55556 et 55557 (poignets). Aucun message DDS ; processus séparé du pont.
+    Ce service doit être lancé de votre côté : à valider avec vous.
 - Vitesse maximale envoyée, par articulation :
 
   | Articulations | Vitesse max de la consigne publiée | Où |
@@ -74,8 +85,9 @@ Depuis le dossier `deploy/` du dépôt, ROS 2 sourcé, `export ROS_DOMAIN_ID=42`
   2. puis, si tout va bien : `python -m g1d_mains --mode reel --interface <interface> --envoyer`
 - Dépendances : `deploy/g1d_mains/requirements.txt` (versions figées ; À REMPLACER par `pip freeze` du PC de test).
   SDK : `unitree_sdk2_python` figé au commit `814556d`, `cyclonedds==0.10.2`.
-- Système testé : À REMPLIR (OS, Python) après `preuves.sh`. Les tests unitaires ont tourné sous Linux x86_64,
-  Python 3.13 (voir plus bas) ; cible : Ubuntu 22.04, Python 3.10.
+- Système testé :
+  - PC Ubuntu du passage : À REMPLIR (`lsb_release -ds`, `python3 --version`), avec `preuves.sh` ;
+  - machine de développement : Linux x86_64, Python 3.13, sans MuJoCo ni SDK Unitree (voir plus bas).
 
 ## Fichiers à relire
 
@@ -93,10 +105,13 @@ Liste exhaustive des fichiers exécutés par les deux commandes ci-dessus :
 - `deploy/g1d_mains/sources.py`
 - `deploy/g1d_mains/teleop.py`
 - sur le PC capteur : `deploy/deploy_mujoco/leap_ros_publisher.py`
+- avec `--cameras` seulement : `deploy/g1d_mains/cameras.py`, dans un processus séparé (lecture seule : il ne
+  publie rien et ne parle pas DDS)
 
 Hors périmètre (présents dans le dépôt, mais ne tournent pas au robot) :
 
-- `deploy/g1d_mains/sim_mujoco.py`, `deploy/g1d_mains/simulateur_dds.py` (simulation), `deploy/g1d_mains/outils/`,
+- `deploy/g1d_mains/sim_mujoco.py`, `deploy/g1d_mains/simulateur_dds.py`, `deploy/g1d_mains/serveur_cameras.py`
+  (simulation et images de test), `deploy/g1d_mains/outils/`,
   `deploy/g1d_mains/tests/`
 - tout `deploy/deploy_mujoco/` sauf `leap_ros_publisher.py` (simulation de la base et de la colonne)
 - `deploy/deploy_real/` : code du G1 à jambes, **à ne pas lancer sur le G1-D**
@@ -130,6 +145,12 @@ Chemins relatifs à `deploy/g1d_mains/`.
 
 ## Ce qui a été testé
 
+### Sur le PC Ubuntu du passage : À REMPLIR
+
+Coller ici, depuis `deploy/g1d_mains/PREUVES-<date>.txt`, chaque commande avec sa sortie : tests avec MuJoCo,
+mutations, autotest MuJoCo (`[VERIF] OK`), Ctrl-C, et la chaîne DDS (dry-run, envoi, simulateur coupé,
+simulateur absent). Le fichier `PREUVES-<date>.txt` est aussi committé avec ce tag.
+
 ### Sur la machine de développement (Linux x86_64, Python 3.13, sans MuJoCo, sans SDK Unitree, sans ROS)
 
 Le SDK Unitree, ROS 2 et le SDK Leap y sont remplacés par des modules factices ; MuJoCo par un robot cinématique
@@ -137,7 +158,7 @@ factice (`tests/test_lanceur.py`). Sorties complètes : `VALIDATION_G1D.txt`.
 
 ```
 $ cd deploy && python -m pytest g1d_mains/tests
-46 passed, 1 skipped          # le fichier ignoré : tests/test_sim_mujoco.py (MuJoCo absent)
+56 passed, 1 skipped          # 60 tests ; le fichier ignoré, tests/test_sim_mujoco.py (4 tests), demande MuJoCo
 
 $ python -B -m g1d_mains.outils.verifier_mutations    # 13 lignes de sécurité cassées une à une
 13/13 mutations détectées
@@ -165,23 +186,12 @@ coude = +1.57 rad -> -89.96°
 [G1D] publication arrêtée ; plus grand écart entre deux publications : 18 ms ; erreurs pont : 0
 ```
 
-### Sur le PC du passage (Linux, MuJoCo, SDK Unitree) : À REMPLIR avec `PREUVES-<date>.txt`
-
-Recopier, avec leurs sorties, au moins :
-- `python -m pytest g1d_mains/tests -v` (avec MuJoCo : les 3 tests de `test_sim_mujoco.py` doivent passer) ;
-- `python -m g1d_mains --mode sim --source synthetique --headless --duree 30 --verifier` (doit finir par `[VERIF] OK`) ;
-- contre le simulateur DDS (domaine 1, `lo`) : `python -m g1d_mains.simulateur_dds` puis
-  `python -m g1d_mains --mode sim-dds --source synthetique --envoyer --duree 25`, et le même en dry-run ;
-- le simulateur coupé en cours de route (« rt/lowstate muet : on tient la dernière consigne ») ;
-- facultatif : contre `unitree_mujoco` (G1 à jambes, voir `deploy/g1d_mains/README.md`) ;
-- avec le vrai Leap en simulation : `python -m g1d_mains --mode sim`, mains perdues puis revenues.
-
 ## Ce qui n'a PAS été testé
 
-- **Sur la machine de développement, MuJoCo n'a jamais tourné** : `sim_mujoco.py` et `simulateur_dds.py` n'y ont
-  pas été exécutés (À METTRE À JOUR après `preuves.sh`).
-- Le SDK Unitree réel (CycloneDDS, CRC) : seulement avec un SDK factice (À METTRE À JOUR après `preuves.sh`).
+- À METTRE À JOUR après `preuves.sh` : à ce jour, **MuJoCo n'a jamais tourné** (`sim_mujoco.py`,
+  `simulateur_dds.py`), ni le SDK Unitree réel (CycloneDDS, CRC), testé seulement avec un SDK factice.
 - ROS 2 et le SDK Leap réels : publieur et abonné testés avec des modules factices ; le sens des axes main →
   poignet avec un vrai Leap n'est pas vérifié (premier essai : un seul axe, petite amplitude).
 - Le robot G1-D : aucun essai, ni dry-run.
+- `unitree_mujoco` (simulateur officiel) : non essayé ; il n'a que le G1 à jambes, sans pinces.
 - Les seuils de température des pinces et l'anti-serrage sur un vrai moteur.

@@ -1,3 +1,5 @@
+# Simulation de la base et de la colonne (deploy/deploy_mujoco/run_g1d.py), hors test des mains.
+# Le test poignets + pinces a ses versions figées : deploy/g1d_mains/requirements.txt
 mujoco>=3.3,<4
 numpy>=1.26,<3
 pygame>=2.5,<3

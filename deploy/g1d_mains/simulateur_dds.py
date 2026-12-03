@@ -4,7 +4,7 @@ Lance l'émulateur MuJoCo derrière de vrais topics DDS : il s'abonne à `rt/low
 CRC du SDK vérifié) et publie `rt/lowstate` (LowState_). Le pont tourne alors EXACTEMENT comme sur le
 robot, avec `--mode sim-dds` : seuls le domaine et l'interface changent. Linux uniquement (CRC du SDK).
 
-    python -m g1d_mains.simulateur_dds            # terminal 1
+    python -m g1d_mains.simulateur_dds            # terminal 1 (--cameras : vues tête et poignets simulées)
     python -m g1d_mains --mode sim-dds --envoyer  # terminal 2
 """
 
@@ -24,6 +24,9 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", default=None)
     p.add_argument("--headless", action="store_true", help="sans fenêtre")
+    p.add_argument(
+        "--cameras", action="store_true", help="publie les vues simulées (tête, poignets) sur 127.0.0.1"
+    )
     args = p.parse_args()
     cfg = charger(args.config)
 
@@ -37,6 +40,11 @@ def main() -> None:
     from unitree_sdk2py.utils.crc import CRC  # noqa: PLC0415
 
     emu = EmulateurG1D(cfg)
+    cameras = None
+    if args.cameras:
+        from g1d_mains.sim_mujoco import TacheCameras  # noqa: PLC0415
+
+        cameras = TacheCameras(emu, cfg)
     ChannelFactoryInitialize(int(cfg["dds"]["domaine_sim"]), str(cfg["dds"]["interface_sim"]))
     crc = CRC()
     n_faux = 0
@@ -81,6 +89,8 @@ def main() -> None:
         print("[SIM-DDS] arrêt", flush=True)
     finally:
         arret.set()
+        if cameras is not None:
+            cameras.fermer()
 
 
 if __name__ == "__main__":

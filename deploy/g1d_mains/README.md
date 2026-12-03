@@ -123,6 +123,35 @@ main ouverte / fermée (capture après 3 s), `q` quitter.
 Tous dans `config_g1d_mains.yaml` (un seul endroit). Les constantes matérielles (emplacements, gains moteur,
 butées) sont dans `slots.py`, avec leurs sources.
 
+## Caméras : tête et poignets (lecture seule)
+
+Une fenêtre affiche la caméra de tête en haut et les deux caméras de poignet en dessous, avec leur cadence
+et un avertissement « PAS D'IMAGE » / « IMAGE FIGEE » au-delà d'1 s sans image. Elle tourne dans **son propre
+processus** et ne fait que recevoir : elle ne peut ni ralentir le fil qui publie `rt/lowcmd`, ni faire bouger le
+robot. `q` ou Échap ferment la fenêtre ; la téléop continue.
+
+Le G1-D diffuse ses caméras par le service d'images d'Unitree, **teleimager** (celui de xr_teleoperate), qui
+tourne sur son ordinateur de développement PC2 (`192.168.123.164` par défaut) : config demandée sur le port
+60000, puis une image JPEG par message ZMQ (tête 55555, poignet gauche 55556, poignet droit 55557 par défaut).
+**Ce service doit être lancé par l'équipe du robot** : nous ne nous connectons pas au PC2.
+
+```bash
+# Au robot, avec la téléop (une seule commande) :
+python -m g1d_mains --mode reel --interface <interface> --cameras
+# ou seule, dans un autre terminal :
+python -m g1d_mains.cameras                          # --hote <adresse> si le service est ailleurs
+
+# Sans robot : mire de test, ou vues MuJoCo
+python -m g1d_mains.serveur_cameras                  # terminal 1 : mire animée sur 127.0.0.1
+python -m g1d_mains.cameras --hote 127.0.0.1         # terminal 2
+python -m g1d_mains --mode sim --cameras             # simulation : caméras rendues par MuJoCo
+python -m g1d_mains.simulateur_dds --cameras         # sim-dds : puis python -m g1d_mains --mode sim-dds --cameras
+```
+
+En simulation, les caméras sont posées dans le MJCF (section `cameras.sim.montages` du YAML) : tête au
+montage de la D435 de l'URDF G1 officiel, poignets sur les liens caméra de l'URDF G1-D. Positions approchées.
+Sous Linux sans écran, le rendu demande `export MUJOCO_GL=egl`.
+
 ## Travailler sous Windows, tester sous Ubuntu
 
 Windows sert à modifier le code et à lancer ce qui ne demande pas DDS ; Ubuntu sert au test complet

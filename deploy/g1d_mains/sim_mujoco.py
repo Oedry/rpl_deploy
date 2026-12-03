@@ -70,8 +70,26 @@ def crc_interne(cmd: Any) -> int:
     return zlib.crc32(bytes(donnees))
 
 
+def ajouter_cameras(texte: str, montages: dict[str, dict[str, Any]]) -> str:
+    """Ajoute au MJCF une `<camera>` par montage, comme premier enfant du corps indiqué (`corps`).
+
+    `pos` dans le repère du corps ; `xyaxes` = axes x (droite de l'image) et y (haut de l'image) de la
+    caméra, qui regarde selon -z. Lève une erreur si un corps est absent.
+    """
+    for nom, m in montages.items():
+        motif = re.compile(rf'<body name="{re.escape(str(m["corps"]))}"[^>]*>')
+        trouve = motif.search(texte)
+        if trouve is None:
+            raise RuntimeError(f"caméra {nom} : corps {m['corps']!r} absent du MJCF")
+        pos = " ".join(f"{float(v):g}" for v in m["pos"])
+        axes = " ".join(f"{float(v):g}" for v in m["xyaxes"])
+        balise = f'<camera name="{nom}" pos="{pos}" xyaxes="{axes}" fovy="{float(m["fovy"]):g}" />'
+        texte = texte[: trouve.end()] + balise + texte[trouve.end() :]
+    return texte
+
+
 def charger_modele(mj: Any, cfg: Config) -> Any:
-    """Charge le MJCF de la scène ; avec `sim.base_fixe`, la liaison libre du châssis est retirée."""
+    """Charge le MJCF de la scène et ses caméras ; avec `sim.base_fixe`, sans liaison libre du châssis."""
     chemin = cfg.chemin_relatif(cfg["sim"]["scene"])
     texte = chemin.read_text(encoding="utf-8")
     texte = re.sub(
@@ -81,6 +99,7 @@ def charger_modele(mj: Any, cfg: Config) -> Any:
         texte, n = re.subn(r"<freejoint[^>]*/>", "", texte)
         if n != 1:
             raise RuntimeError(f"{chemin.name} : {n} liaison(s) libre(s) trouvée(s), 1 attendue")
+    texte = ajouter_cameras(texte, cfg["cameras"]["sim"]["montages"])
     return mj.MjModel.from_xml_string(texte)
 
 
@@ -106,6 +125,7 @@ class EmulateurG1D:
         self.n_coupures = 0
         self._coupe = True
         self._abonnes: list[Callable[[EtatBas], None]] = []
+        self._taches: list[tuple[float, Callable[[], None]]] = []  # (période en s simulées, fonction)
         self._kd_pose: dict[int, float] = {}
         self.moteurs: dict[int, tuple[int, int, int]] = {}  # emplacement -> (qadr, dofadr, actionneur)
         for i, e in TABLE.items():
@@ -177,6 +197,10 @@ class EmulateurG1D:
         with self._verrou:
             self._cmd = cmd
             self._t_cmd = float(self.d.time)
+
+    def ajouter_tache(self, periode_s: float, fonction: Callable[[], None]) -> None:
+        """Appelle `fonction` toutes les `periode_s` secondes simulées, dans le fil de la simulation."""
+        self._taches.append((periode_s, fonction))
 
     def abonner(self, rappel: Callable[[EtatBas], None]) -> None:
         """`rappel` reçoit chaque `rt/lowstate` simulé (500 Hz de temps simulé)."""
@@ -257,6 +281,8 @@ class EmulateurG1D:
         dt = float(self.m.opt.timestep)
         pas_etat = max(1, round(0.002 / dt))
         pas_vue = max(1, round((1.0 / 60.0) / dt))
+        pas_taches = [(max(1, round(periode / dt)), f) for periode, f in self._taches]
+        erreurs_taches = 0
         t0, n = time.monotonic(), 0
         while not arret.is_set():
             if viewer is not None and not viewer.is_running():
@@ -275,6 +301,14 @@ class EmulateurG1D:
                 etat = self.etat()
                 for rappel in self._abonnes:
                     rappel(etat)
+            for pas_tache, tache in pas_taches:
+                if n % pas_tache == 0:
+                    try:
+                        tache()
+                    except Exception as e:  # noqa: BLE001 - une tâche annexe (caméras) n'arrête pas la physique
+                        erreurs_taches += 1
+                        if erreurs_taches == 1 or erreurs_taches % 100 == 0:
+                            print(f"[SIM] erreur de tâche n°{erreurs_taches} : {e!r}", flush=True)
             if viewer is not None and n % pas_vue == 0:
                 viewer.sync()
             if temps_reel:
@@ -320,3 +354,73 @@ class TransportMuJoCo:
 def chemin_scene(cfg: Config) -> Path:
     """Chemin absolu du MJCF utilisé."""
     return cfg.chemin_relatif(cfg["sim"]["scene"])
+
+
+class RenduCameras:
+    """Vues des caméras simulées (rendu MuJoCo hors écran), créées et lues dans le fil de la simulation."""
+
+    def __init__(self, emulateur: EmulateurG1D, noms: list[str], hauteur: int, largeur: int) -> None:
+        """Crée le moteur de rendu (contexte OpenGL du fil courant)."""
+        mj = emulateur.mj
+        for nom in noms:
+            if mj.mj_name2id(emulateur.m, mj.mjtObj.mjOBJ_CAMERA, nom) < 0:
+                raise RuntimeError(f"caméra {nom} absente du modèle")
+        self.emulateur = emulateur
+        self.noms = noms
+        self._rendu = mj.Renderer(emulateur.m, hauteur, largeur)
+
+    def images(self) -> dict[str, np.ndarray]:
+        """Une image BGR par caméra."""
+        sortie = {}
+        for nom in self.noms:
+            self._rendu.update_scene(self.emulateur.d, camera=nom)
+            sortie[nom] = np.ascontiguousarray(self._rendu.render()[:, :, ::-1])
+        return sortie
+
+    def fermer(self) -> None:
+        """Libère le contexte de rendu."""
+        self._rendu.close()
+
+
+class TacheCameras:
+    """Publie les vues simulées sur le service d'images de test (`serveur_cameras`), à la cadence du YAML.
+
+    Le moteur de rendu est créé au premier appel, donc dans le fil de la simulation. En cas d'échec (pas
+    d'OpenGL, par exemple), l'erreur est écrite une fois et les caméras sont coupées : la physique continue.
+    """
+
+    def __init__(self, emulateur: EmulateurG1D, cfg: Config) -> None:
+        """Ouvre le service d'images (127.0.0.1) et inscrit la tâche dans l'émulateur."""
+        from g1d_mains import serveur_cameras  # noqa: PLC0415 - pyzmq seulement si les caméras sont demandées
+
+        s = cfg["cameras"]["sim"]
+        self.emulateur = emulateur
+        self.noms = list(cfg["cameras"]["flux"])
+        self.hauteur, self.largeur = int(s["hauteur"]), int(s["largeur"])
+        self.serveur = serveur_cameras.depuis_config(cfg)
+        self._rendu: RenduCameras | None = None
+        self.actif = True
+        emulateur.ajouter_tache(1.0 / float(s["fps"]), self)
+
+    def __call__(self) -> None:
+        """Rend et publie une image par caméra."""
+        if not self.actif:
+            return
+        try:
+            if self._rendu is None:
+                self._rendu = RenduCameras(self.emulateur, self.noms, self.hauteur, self.largeur)
+                print(f"[SIM] caméras simulées publiées : {', '.join(self.noms)}", flush=True)
+            for nom, image in self._rendu.images().items():
+                self.serveur.publier(nom, image)
+        except Exception as e:  # noqa: BLE001 - les caméras sont annexes : on les coupe, la physique continue
+            self.actif = False
+            print(
+                f"[SIM] caméras simulées coupées : {e!r} (sous Linux sans écran : export MUJOCO_GL=egl)",
+                flush=True,
+            )
+
+    def fermer(self) -> None:
+        """Libère le rendu et le service d'images."""
+        if self._rendu is not None:
+            self._rendu.fermer()
+        self.serveur.fermer()

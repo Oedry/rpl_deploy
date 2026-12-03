@@ -1,3 +1,8 @@
+> ⚠ **Unitree G1-D (version à roues) : ne lancez PAS `deploy/deploy_real/deploy_real.py`.** Ce code est
+> celui du G1 à jambes : il commande les moteurs de jambes (0-11), absents du G1-D, ramène taille et bras à
+> 0 rad avec des gains jusqu'à 300, et attend la télécommande du G1 à jambes. Pour le G1-D : voir
+> `LISEZMOI_G1D.md` et `deploy/g1d_mains/README.md`.
+
 > **Nouvelle configuration G1-D Dex2/5** : [Guide de lancement et validation](LISEZMOI_G1D.md). Les instructions ci-dessous concernent le robot original.
 
 <div align="center">
@@ -123,6 +128,8 @@ The default model is located at `deploy/pre_train/{robot}/motion.pt`; custom-tra
 ---
 
 ### 4. Sim2Real (Physical Deployment)
+
+> ⚠ Not for the Unitree G1-D (wheeled): see the warning at the top of this file.
 
 Before deploying to the physical robot, ensure it’s in debug mode. Detailed steps can be found in the [Physical Deployment Guide](deploy/deploy_real/README.md):
 

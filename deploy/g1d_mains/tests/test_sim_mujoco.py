@@ -56,3 +56,21 @@ def test_posture_puis_poignet_et_pince(cfg):
         pont.arreter()
         arret.set()
         fil.join(timeout=2.0)
+
+
+def test_cameras_simulees_rendent_des_images(cfg):
+    from g1d_mains.sim_mujoco import RenduCameras
+
+    emu = EmulateurG1D(cfg)
+    noms = list(cfg["cameras"]["flux"])
+    try:
+        rendu = RenduCameras(emu, noms, 240, 320)
+    except Exception as e:  # noqa: BLE001 - pas d'OpenGL hors écran sur cette machine
+        pytest.skip(f"rendu hors écran indisponible (essayer MUJOCO_GL=egl) : {e!r}")
+    try:
+        images = rendu.images()
+    finally:
+        rendu.fermer()
+    assert set(images) == set(noms)
+    for image in images.values():
+        assert image.shape == (240, 320, 3) and image.std() > 1.0  # pas une image uniforme
