@@ -83,6 +83,10 @@ class DDSBackend(Backend):
         self._sub.Init(self._on_lowstate, 10)
         self._crc = CRC()
         self._cmd = unitree_hg_msg_dds__LowCmd_()
+        self._next = None            # §10 : prochaine échéance (cadence sur deadline)
+        self._overruns = 0           # §10 : nombre de dépassements d'échéance
+        self._period_max = 0.0       # §10 : période max constatée (s)
+        self._last_adv = None
         print(f"[DDS] backend réel initialisé : topics {LOWCMD_TOPIC}/{LOWSTATE_TOPIC}, "
               f"type unitree_hg (robot 192.168.123.99/24)", flush=True)
 
@@ -148,7 +152,20 @@ class DDSBackend(Backend):
         self._pub.Write(c)
 
     def advance(self, dt: float) -> None:
-        time.sleep(float(dt))  # le robot avance en temps réel ; le writer cadence à 500 Hz
+        # §10 : cadence sur échéance (et non sleep(dt) après le calcul)
+        now = time.monotonic()
+        if self._last_adv is not None:
+            self._period_max = max(self._period_max, now - self._last_adv)
+        self._last_adv = now
+        if self._next is None:
+            self._next = now
+        retard = self._next - now
+        if retard > 0:
+            time.sleep(retard)
+        else:
+            self._overruns += 1          # à journaliser ; si fréquent : problème
+            self._next = time.monotonic()
+        self._next += float(dt)
 
     def close(self) -> None:
         pass

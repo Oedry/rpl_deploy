@@ -191,6 +191,9 @@ def main() -> int:
           f"rp_max={stats['rp_max']:.3f} ticks={stats['ticks']} "
           f"dx={dx if dx is None else round(dx, 4)} dy={dy if dy is None else round(dy, 4)}",
           flush=True)
+    if hasattr(backend, "_overruns"):   # §10 : cadence DDS journalisée en fin de run
+        print(f"[RUN] cadence DDS : dépassements={backend._overruns} "
+              f"période_max={backend._period_max * 1000:.1f} ms", flush=True)
 
     if args.record:
         frames = args.record.rsplit(".", 1)[0] + "_frames"
