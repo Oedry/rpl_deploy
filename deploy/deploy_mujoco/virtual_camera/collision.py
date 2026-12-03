@@ -8,6 +8,12 @@ conaffinity=0 — classes 'visuel' de la scène métro) : ce sont les mêmes rè
 que le contact MuJoCo. Les geoms de collision (groupe 3, hulls) comptent.
 
 Rejet si distance < marge (défaut 0.02 m) ou si contact effectif (d.ncon).
+
+EXCLUSIONS (nominales pour un robot debout) : les geoms PLAN (le sol) — le
+robot posé dessus génère contacts et distance nulle en permanence. Une
+pénétration du sol n'est donc pas détectée par ce check : c'est couvert par la
+procédure de placement (descente au contact, virtual_robot.settle_to_ground).
+Limitation documentée dans le rapport.
 """
 
 import numpy as np
@@ -40,6 +46,8 @@ def _scene_collision_geom_ids(m, robot_ids: np.ndarray) -> np.ndarray:
     for g in range(m.ngeom):
         if g in robot:
             continue
+        if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE:
+            continue  # sol : contact nominal du robot debout (voir docstring)
         if int(m.geom_contype[g]) == 0 and int(m.geom_conaffinity[g]) == 0:
             continue  # visuel pur (classe 'visuel' de la scène métro)
         out.append(g)
@@ -47,9 +55,10 @@ def _scene_collision_geom_ids(m, robot_ids: np.ndarray) -> np.ndarray:
 
 
 def _bounding_sphere(m, g: int) -> tuple[np.ndarray, float]:
+    """Centre de la sphère englobante dans le repère du BODY du geom + rayon."""
     center = np.asarray(m.geom_pos[g], dtype=np.float64)
     r = float(np.max(m.geom_size[g])) if m.geom_size[g].size else 0.1
-    # mesh geoms : aabb local
+    # mesh geoms : aabb local (offset + demi-tailles), relatif au frame du geom
     if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
         aabb = m.geom_aabb[g][:3]
         r = float(np.linalg.norm(m.geom_aabb[g][3:6]) / 2.0)
@@ -67,15 +76,28 @@ class SceneCollisionChecker:
             int(g): _bounding_sphere(m, g) for g in self.scene_ids
         }
 
+    def _world_sphere(self, d, g: int) -> tuple[np.ndarray, float]:
+        m = self.m
+        body = int(m.geom_bodyid[g])
+        local, r = self._spheres[int(g)]
+        world = d.xpos[body] + d.xmat[body].reshape(3, 3) @ local
+        return world, r
+
     def check(self, d) -> tuple[bool, str]:
         """
         True si le robot (pose courante de d) est SANS collision et à plus de
         `margin` de tout geom de collision de la scène. Raison explicite sinon.
         """
         m = self.m
+        plane_ids = {
+            int(g) for g in range(m.ngeom)
+            if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE
+        }
         if d.ncon > 0:
             for i in range(d.ncon):
                 c = d.contact[i]
+                if int(c.geom1) in plane_ids or int(c.geom2) in plane_ids:
+                    continue  # contact sol = nominal
                 if (int(c.geom1) in set(int(g) for g in self.robot_ids)
                         or int(c.geom2) in set(int(g) for g in self.robot_ids)):
                     names = (
@@ -96,7 +118,7 @@ class SceneCollisionChecker:
         reach = self.margin + 0.10
         candidates = []
         for g in self.scene_ids:
-            sc, sr = self._spheres[int(g)]
+            sc, sr = self._world_sphere(d, int(g))
             for wc, wr in rob_spheres:
                 if np.linalg.norm(sc - wc) <= sr + wr + reach:
                     candidates.append(int(g))

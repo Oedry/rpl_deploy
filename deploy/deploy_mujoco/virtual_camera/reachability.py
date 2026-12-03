@@ -75,9 +75,8 @@ def validate_reachability(
             blocked = (round(px, 3), round(py, 3))
             return False, (
                 f"trajectoire bloquée à {blocked} (pivot puis {dist:.2f} m droit) "
-                "— carte d'occupation LiDAR",
-                infos,
-            )
+                "— carte d'occupation LiDAR"
+            ), infos
     drive_time = dist / vx_eff if dist > 0 else 0.0
 
     infos.update({

@@ -122,14 +122,19 @@ class VirtualCameraSession:
         Retour : dict résultat (ok, keyframe_dir, sharpness, poses, timings).
         """
         check = self.check_pose(x, y, yaw)
-        result = {"planned": {"x": x, "y": y, "yaw": yaw}, "check": check}
+        result = {"planned": {"x": x, "y": y, "yaw": yaw}, "check": check,
+                  "ok": bool(check["ok"]), "reason": check.get("reason", "")}
         if not check["ok"]:
             return result
 
-        # Perturbation d'arrivée (e) -> pose réelle.
+        # Perturbation d'arrivée (e) -> pose réelle. Placement depuis 3 cm
+        # au-dessus + descente au contact : la hauteur de base est imposée par
+        # le contact (pose des jambes), comme en sim ; sur scénarios plats la
+        # perturbation z ne déplace donc pas la base (limite documentée).
         z_now = float(self.robot.d.qpos[2])
         p = self.perturber.perturb(x, y, yaw, z=z_now)
-        self.robot.place(p["x"], p["y"], p["yaw"], z=p.get("z"))
+        self.robot.place(p["x"], p["y"], p["yaw"], z=p.get("z", z_now) + 0.03)
+        self.robot.settle_to_ground()
         coll_ok, coll_reason = self.collision.check(self.robot.d)
         result["collision_after_perturbation"] = {"ok": coll_ok, "reason": coll_reason}
         if not coll_ok:

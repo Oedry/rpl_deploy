@@ -3,7 +3,7 @@
 
 Exemple (dans g1_simulation, GL disponible) :
   python3 -m virtual_camera.runner \
-    --scene scene/scenario_carton_mur.xml \
+    --scene scene/<mon_scenario>.xml \
     --poses virtual_camera/poses_example.yaml \
     --out /workspace/exports/keyframes
 
