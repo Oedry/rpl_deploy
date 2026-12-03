@@ -1,0 +1,44 @@
+<mujoco model="scenario_carton_coin">
+  <!-- Scénario 2 : carton DANS UN COIN. Objet connu = Carton (même gabarit que
+       le scénario mur). Résultat attendu (documenté) : deux faces du carton non
+       observables (murs), angles morts liés au FOV caméra (~73° horizontal),
+       approche du robot limitée à un arc d'approche d'environ 90°. -->
+  <include file="g1_43dof_freebase_local.xml"/>
+
+  <compiler meshdir="assets"/>
+
+  <asset>
+    <mesh name="Carton0" file="visuel/Carton0.obj" inertia="shell"/>
+    <texture name="carton" type="2d" file="textures/carton.png"/>
+    <material name="carton" texture="carton" specular="0.05" shininess="0.1" metallic="0" roughness="0.9"/>
+    <texture name="mur" type="cube" builtin="flat" rgb1="0.8 0.8 0.78" rgb2="0.8 0.8 0.78" width="32" height="32"/>
+    <material name="mur" texture="mur" specular="0.1" shininess="0.05"/>
+    <texture name="sol" type="2d" builtin="checker" rgb1="0.3 0.3 0.3" rgb2="0.4 0.4 0.4" width="512" height="512"/>
+    <material name="sol" texture="sol" specular="0.2" shininess="0.1"/>
+  </asset>
+
+  <default>
+    <geom friction="0.8 0.005 0.0001" solref="0.005 1"/>
+    <default class="visuel"><geom type="mesh" contype="0" conaffinity="0" group="2" density="0"/></default>
+    <default class="collision"><geom group="3" rgba="0.6 0.4 0.2 0.5" density="0"/></default>
+  </default>
+
+  <worldbody>
+    <light directional="true" pos="0 0 3" dir="0 0 -1" diffuse="0.9 0.9 0.9"/>
+    <geom name="sol" type="plane" size="6 6 0.05" material="sol"/>
+
+    <!-- deux murs formant un coin au point (2, 2) -->
+    <body name="mur_x" pos="2.0 1.25 1.25">
+      <geom name="mur_x_col" type="box" size="1.25 0.05 1.25" material="mur"/>
+    </body>
+    <body name="mur_y" pos="3.25 2.0 1.25">
+      <geom name="mur_y_col" type="box" size="0.05 1.25 1.25" material="mur"/>
+    </body>
+
+    <!-- carton posé dans le coin -->
+    <body name="Carton0" pos="2.45 2.45 0.1575">
+      <geom class="visuel" mesh="Carton0" material="carton"/>
+      <geom class="collision" name="Carton0_c0" type="box" size="0.225 0.18 0.1575"/>
+    </body>
+  </worldbody>
+</mujoco>

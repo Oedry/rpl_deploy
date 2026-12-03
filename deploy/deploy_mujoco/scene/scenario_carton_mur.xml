@@ -1,0 +1,42 @@
+<mujoco model="scenario_carton_mur">
+  <!-- Scénario 1 : carton CONTRE UN MUR. Objet connu = Carton (mesh visuel
+       Carton0 + box de collision, même gabarit que rico_scene_sac_rigide.xml).
+       Résultat attendu (documenté) : la face arrière du carton est non
+       observable (mur collé), la profondeur max de la moitié haute de l'image
+       est bornée par le mur ; le LiDAR doit détecter le mur comme obstacle. -->
+  <include file="g1_43dof_freebase_local.xml"/>
+
+  <compiler meshdir="assets"/>
+
+  <asset>
+    <mesh name="Carton0" file="visuel/Carton0.obj" inertia="shell"/>
+    <texture name="carton" type="2d" file="textures/carton.png"/>
+    <material name="carton" texture="carton" specular="0.05" shininess="0.1" metallic="0" roughness="0.9"/>
+    <texture name="mur" type="cube" builtin="flat" rgb1="0.8 0.8 0.78" rgb2="0.8 0.8 0.78" width="32" height="32"/>
+    <material name="mur" texture="mur" specular="0.1" shininess="0.05"/>
+    <texture name="sol" type="2d" builtin="checker" rgb1="0.3 0.3 0.3" rgb2="0.4 0.4 0.4" width="512" height="512"/>
+    <material name="sol" texture="sol" specular="0.2" shininess="0.1"/>
+  </asset>
+
+  <default>
+    <geom friction="0.8 0.005 0.0001" solref="0.005 1"/>
+    <default class="visuel"><geom type="mesh" contype="0" conaffinity="0" group="2" density="0"/></default>
+    <default class="collision"><geom group="3" rgba="0.6 0.4 0.2 0.5" density="0"/></default>
+  </default>
+
+  <worldbody>
+    <light directional="true" pos="0 0 3" dir="0 0 -1" diffuse="0.9 0.9 0.9"/>
+    <geom name="sol" type="plane" size="6 6 0.05" material="sol"/>
+
+    <!-- mur à 2 m devant le spawn -->
+    <body name="mur" pos="2.0 0 1.25">
+      <geom name="mur_col" type="box" size="0.05 3 1.25" material="mur"/>
+    </body>
+
+    <!-- carton (objet connu) posé contre le mur -->
+    <body name="Carton0" pos="1.7 0 0.1575">
+      <geom class="visuel" mesh="Carton0" material="carton"/>
+      <geom class="collision" name="Carton0_c0" type="box" size="0.225 0.18 0.1575"/>
+    </body>
+  </worldbody>
+</mujoco>

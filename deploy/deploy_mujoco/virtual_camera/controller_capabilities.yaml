@@ -1,0 +1,21 @@
+# Capacités EFFECTIVES du contrôleur fastsac (contrainte b) — engagement.
+#
+# calculées par virtual_camera/capabilities.py::compute_effective depuis :
+#   - configs/fastsac_43dof.yaml (max_cmd) + fastsac_lane.CMD_MIN/CMD_MAX (contrat) ;
+#   - reconstruction/docker/compose.yaml (TELEOP_AGENT_MAX=0.3,0.2,0.5).
+# Ce fichier est VÉRIFIÉ à chaque chargement (load_capabilities) : si les sources
+# changent, le test échoue et il faut régénérer ce fichier (source unique : code).
+controller: fastsac_43dof
+axes: [vx, vy, wz]
+controller_min: [0.0, -0.4, -0.8]
+controller_max: [0.5, 0.4, 0.8]
+server_agent_max: [0.3, 0.2, 0.5]
+effective_min: [0.0, -0.2, -0.5]
+effective_max: [0.3, 0.2, 0.5]
+
+# Modèle de mouvement pour l'atteignabilité (contrainte c) :
+# fastsac n'a PAS de recul -> une pose cible s'atteint en pivotant sur place
+# (|dyaw| / wz_eff) puis en avançant en ligne droite (dist / vx_eff).
+motion_model:
+  type: pivot_then_forward
+  no_reverse: true
