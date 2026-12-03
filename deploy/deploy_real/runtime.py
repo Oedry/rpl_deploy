@@ -1,0 +1,256 @@
+# CHANGEMENTS (M1.7) : fichier 100 % nouveau (deploy/deploy_real/runtime.py).
+# RÈGLE ABSOLUE 2 : ce fichier ne contient AUCUN import mujoco ni unitree_sdk2.
+# Tout backend est injecté via backend.Backend (read_state/write_cmd/advance).
+# La policy est injectée via policy_homie.HomiePolicy (interface dicts), les gains
+# kps/kds 29 DDL sont passés par l'appelant (issus des configs du repo, cf. mapping.md).
+"""Runtime réel backend-agnostique (M1.7).
+
+Boucle unique, 3 backends possibles (MuJoCo / mock / DDS) :
+  - policy 50 Hz   : obs homie (456) -> 12 actions jambes -> cible 29 DDL
+                     (12 jambes pilotées, 17 moteurs taille+bras TENUS sur la pose par défaut)
+  - writer 500 Hz : PD kp/kd sur les 29 moteurs, cible TENTUE entre les ticks policy
+  - téléop        : consignes (vx, vy, wz) clampées SANS RECAL :
+                     vx ∈ [0.0, 0.5]  (AUCUN recul possible), vy ∈ [-0.4, 0.4],
+                     wz ∈ [-0.8, 0.8]
+  - watchdogs     : silence manette > 0.1 s -> consignes zéro ;
+                     perte lowstate -> tenue de la dernière cible 0.5 s puis consignes
+                     zéro (stance) et stop.
+"""
+
+from __future__ import annotations
+
+import csv
+import math
+import os
+import time
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from backend import G1_NUM_MOTOR, make_lowcmd
+
+# Seuils de chute identiques aux tests M1 headless (test_all_moves_headless.py) :
+#   z < 0.30 m ou |roll| > 0.8 ou |pitch| > 0.8  -> chute
+FALL_Z = 0.30
+FALL_RP = 0.8
+
+
+@dataclass
+class RuntimeConfig:
+    write_dt: float = 0.002            # 500 Hz writer (simulation_dt config homie)
+    policy_decimation: int = 10        # 500 Hz / 10 = 50 Hz policy
+    vx_min: float = 0.0                # PAS DE RECUL (verdict M1 : aucune lane native en -vx)
+    vx_max: float = 0.5
+    vy_min: float = -0.4
+    vy_max: float = 0.4
+    wz_min: float = -0.8
+    wz_max: float = 0.8
+    pad_silence_s: float = 0.10        # watchdog manette
+    lowstate_hold_s: float = 0.5       # tenue après perte lowstate, puis zéro
+    base_height: float = 0.74          # height_cmd homie (config homie_lane_43dof.yaml)
+    # Slew des consignes (mêmes taux que le harness validé M1, source :
+    # deploy/deploy_mujoco/controllers/locomotion.py RATE = [3.0, 1.5, 4.0] /s)
+    slew_rate: tuple = (3.0, 1.5, 4.0)
+    log_path: str = ""
+    log_every_policy_tick: bool = True
+
+
+def slew_toward(cmd: np.ndarray, target: np.ndarray, rate, dt: float) -> np.ndarray:
+    """Rampe de consigne bornée par axe — identique à utils.math_tools.slew_toward
+    (deploy/deploy_mujoco, lu en lecture seule) : évite les à-coups d'arrêt/transition."""
+    delta = np.clip(target - cmd, -np.asarray(rate) * dt, np.asarray(rate) * dt)
+    return cmd + delta
+
+
+def quat_to_rpy(q) -> tuple[float, float, float]:
+    """Quaternion w,x,y,z -> (roll, pitch, yaw)."""
+    w, x, y, z = float(q[0]), float(q[1]), float(q[2]), float(q[3])
+    roll = math.atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y))
+    pitch = math.asin(max(-1.0, min(1.0, 2.0 * (w * y - z * x))))
+    yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+    return roll, pitch, yaw
+
+
+class Runtime:
+    """Un seul cerveau pour les 3 backends. Ne connaît que des dicts (backend.py)."""
+
+    def __init__(self, backend, policy, teleop, kps29, kds29, config: RuntimeConfig):
+        self.backend = backend
+        self.policy = policy
+        self.teleop = teleop
+        self.cfg = config
+        self.kps = np.asarray(kps29, dtype=np.float64).reshape(G1_NUM_MOTOR)
+        self.kds = np.asarray(kds29, dtype=np.float64).reshape(G1_NUM_MOTOR)
+        self.target = np.zeros(G1_NUM_MOTOR, dtype=np.float64)  # tenue entre ticks policy
+        self.cmd = np.zeros(3, dtype=np.float64)                # consigne clampée
+        self.tick = 0
+        self.events: list[str] = []
+        self._lowstate_lost_since: float | None = None
+        self._pad_silent_since: float | None = None
+        self._pad_last_spoke: float | None = None
+        self._csv_f = None
+        self._csv_w = None
+        if config.log_path:
+            os.makedirs(os.path.dirname(config.log_path), exist_ok=True)
+            self._csv_f = open(config.log_path, "w", newline="")
+            self._csv_w = csv.writer(self._csv_f)
+            self._csv_w.writerow([
+                "t", "tick", "vx_cmd", "vy_cmd", "wz_cmd", "vx_raw", "vy_raw", "wz_raw",
+                "pad_alive", "lowstate_ok", "x", "y", "z", "roll", "pitch", "yaw",
+                "fallen", "event",
+            ])
+
+    # ------------------------------------------------------------------ helpers
+    def _clamp_cmd(self, raw) -> np.ndarray:
+        """Clamp SANS RECAL : vx ∈ [0, 0.5], vy ∈ [-0.4, 0.4], wz ∈ [-0.8, 0.8]."""
+        c = self.cfg
+        return np.array([
+            float(np.clip(raw[0], c.vx_min, c.vx_max)),
+            float(np.clip(raw[1], c.vy_min, c.vy_max)),
+            float(np.clip(raw[2], c.wz_min, c.wz_max)),
+        ], dtype=np.float64)
+
+    def _event(self, msg: str, now: float) -> None:
+        line = f"t={now:.3f}s {msg}"
+        self.events.append(line)
+        print(f"[RUNTIME] {line}", flush=True)
+
+    # ------------------------------------------------------------------ boucle
+    def run(self, duration_s: float) -> dict:
+        """Boucle principale, cadencée par le backend (temps sim déterministe en MuJoCo).
+
+        Retourne les stats de la run (pour la campagne de preuve P1-P4).
+        """
+        cfg = self.cfg
+        decim = cfg.policy_decimation
+        zmin = 1e9
+        rpmax = 0.0
+        fallen = False
+        fall_t = None
+        pad_zero_latency = None   # P4 : silence écoulée quand les consignes passent à zéro
+        x0 = y0 = yaw0 = None
+        stats = {}
+        t_end = duration_s
+        while True:
+            state = self.backend.read_state()
+            now = float(state["t"]) if state is not None else (self.tick * cfg.write_dt)
+            if now >= t_end:
+                break
+            if getattr(self.backend, "should_stop", False):  # ex. fenêtre --view fermée
+                self._event("arrêt demandé par le backend (fenêtre fermée)", now)
+                break
+
+            # --- watchdog lowstate : perte -> tenue puis stop
+            lowstate_ok = state is not None
+            if not lowstate_ok:
+                if self._lowstate_lost_since is None:
+                    self._lowstate_lost_since = now
+                    self._event("LOWSTATE PERDU -> tenue de la cible", now)
+                held = now - self._lowstate_lost_since
+                if held > cfg.lowstate_hold_s:
+                    self.cmd[:] = 0.0
+                    self._event(f"LOWSTATE PERDU > {cfg.lowstate_hold_s}s -> consignes zéro (stop)", now)
+            else:
+                if self._lowstate_lost_since is not None:
+                    self._event("lowstate rétabli", now)
+                self._lowstate_lost_since = None
+
+            # --- téléop + watchdog silence manette (> 0.1 s -> consignes zéro)
+            raw, t_pad = self.teleop.read(now)
+            pad_alive = lowstate_ok and (now - t_pad) <= cfg.pad_silence_s
+            if pad_alive:
+                self._pad_last_spoke = t_pad
+            if not pad_alive and self._pad_silent_since is None:
+                self._pad_silent_since = now
+                self._event("SILENCE MANETTE > 0.1 s -> consignes zéro", now)
+            if self._pad_silent_since is not None and pad_alive:
+                self._pad_silent_since = None
+            if not pad_alive:
+                raw = (0.0, 0.0, 0.0)
+                # latence = silence écoulée au moment où les consignes passent à zéro
+                if pad_zero_latency is None and self._pad_last_spoke is not None:
+                    pad_zero_latency = now - self._pad_last_spoke
+                self.cmd[:] = 0.0  # watchdog : consignes zéro IMMÉDIAT (pas de slew)
+            else:
+                # consigne clampée puis slew (mêmes taux que le harness M1)
+                self.cmd[:] = slew_toward(self.cmd, self._clamp_cmd(raw), cfg.slew_rate,
+                                          cfg.write_dt)
+
+            # --- policy 50 Hz (tick 0 = amorçage historique, comme la lane homie)
+            if lowstate_ok:
+                if self.tick % decim == 0:
+                    if self.tick == 0:
+                        self.policy.reset(state, self.cmd, base_height=cfg.base_height)
+                        self.target[:] = self.policy.lane.default_angles
+                    else:
+                        self.target[:] = self.policy.step(state, self.cmd, base_height=cfg.base_height)
+
+            # --- writer 500 Hz : PD sur les 29 moteurs, cible tenue entre les ticks
+            if lowstate_ok:
+                q = np.asarray(state["joint_q"], dtype=np.float64)
+                dq = np.asarray(state["joint_dq"], dtype=np.float64)
+                tau = self.kps * (self.target - q) - self.kds * dq
+                cmd = make_lowcmd()
+                cmd["q"] = self.target.astype(np.float32)
+                cmd["dq"] = np.zeros(G1_NUM_MOTOR, dtype=np.float32)
+                cmd["tau"] = tau.astype(np.float32)
+                cmd["kp"] = self.kps.astype(np.float32)
+                cmd["kd"] = self.kds.astype(np.float32)
+                cmd["mode_machine"] = int(state.get("mode_machine", 0))
+                self.backend.write_cmd(cmd)
+            else:
+                # lowstate perdu : on écrit quand même la tenue (robot réel) ou rien (sim)
+                self.backend.write_cmd(self._hold_lowcmd())
+
+            self.backend.advance(cfg.write_dt)
+            self.tick += 1
+
+            # --- métriques / log
+            if lowstate_ok:
+                z = float(state["base_pos"][2])
+                roll, pitch, yaw = quat_to_rpy(state["base_quat"])
+                zmin = min(zmin, z)
+                rpmax = max(rpmax, abs(roll), abs(pitch))
+                if x0 is None:
+                    x0, y0, yaw0 = float(state["base_pos"][0]), float(state["base_pos"][1]), yaw
+                if z < FALL_Z or abs(roll) > FALL_RP or abs(pitch) > FALL_RP:
+                    if not fallen:
+                        fallen = True
+                        fall_t = now
+                        self._event(f"CHUTE z={z:.3f} roll={roll:+.2f} pitch={pitch:+.2f}", now)
+                if self._csv_w is not None and self.tick % decim == 0:
+                    self._csv_w.writerow([
+                        f"{now:.3f}", self.tick,
+                        f"{self.cmd[0]:+.4f}", f"{self.cmd[1]:+.4f}", f"{self.cmd[2]:+.4f}",
+                        f"{raw[0]:+.4f}", f"{raw[1]:+.4f}", f"{raw[2]:+.4f}",
+                        int(pad_alive), int(lowstate_ok),
+                        f"{state['base_pos'][0]:+.4f}", f"{state['base_pos'][1]:+.4f}", f"{z:.4f}",
+                        f"{roll:+.4f}", f"{pitch:+.4f}", f"{yaw:+.4f}",
+                        int(fallen), self.events[-1].split(" ", 1)[1] if self.events else "",
+                    ])
+                    self._csv_f.flush()
+
+        stats = {
+            "ticks": self.tick,
+            "sim_time_s": self.tick * cfg.write_dt,
+            "fallen": fallen,
+            "fall_t": fall_t,
+            "z_min": zmin if zmin < 1e8 else None,
+            "rp_max": rpmax,
+            "x0": x0, "y0": y0, "yaw0": yaw0,
+            "pad_zero_latency_s": pad_zero_latency,
+            "events": list(self.events),
+        }
+        if self._csv_f is not None:
+            self._csv_f.close()
+        return stats
+
+    def _hold_lowcmd(self) -> dict:
+        cmd = make_lowcmd()
+        cmd["q"] = self.target.astype(np.float32)
+        return cmd
+
+    def close(self) -> None:
+        if self._csv_f is not None:
+            self._csv_f.close()
+        self.backend.close()
