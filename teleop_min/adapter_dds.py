@@ -8,6 +8,7 @@
 # mode_machine recopié) viennent de l'exemple officiel g1_low_level_example.py du repo
 # unitree_sdk2_python — cf. mapping.md. Aucune valeur inventée.
 import struct
+import threading
 import time
 
 import numpy as np
@@ -20,6 +21,7 @@ LOWCMD_TOPIC = "rt/lowcmd"       # g1_low_level_example.py / configs/g1.yaml
 LOWSTATE_TOPIC = "rt/lowstate"   # idem
 MODE_PR = 0                      # Mode.PR = 0 (Series Control Pitch/Roll)
 MOTOR_MODE_ENABLE = 1            # motor_cmd[i].mode = 1 -> Enable
+LOWSTATE_TIMEOUT = 0.05          # §8 : s sans lowstate frais -> read_state() renvoie None
 
 
 class DDSStubBackend(Backend):
@@ -76,6 +78,7 @@ class DDSBackend(Backend):
         self._pub.Init()
         self._lowstate = None
         self._lowstate_t = -1.0
+        self._lock = threading.Lock()   # §8 : le callback DDS tourne dans un autre thread
         self._sub = ChannelSubscriber(LOWSTATE_TOPIC, LowState_)
         self._sub.Init(self._on_lowstate, 10)
         self._crc = CRC()
@@ -102,13 +105,16 @@ class DDSBackend(Backend):
             raise RuntimeError("[DDS] mode Unitree toujours actif après ReleaseMode : refus de démarrer")
 
     def _on_lowstate(self, msg) -> None:
-        self._lowstate = msg
-        self._lowstate_t = time.time()
+        with self._lock:               # §8 : horodatage monotonic + verrou (thread DDS)
+            self._lowstate = msg
+            self._lowstate_t = time.monotonic()
 
     def read_state(self):
-        s = self._lowstate
-        if s is None:
-            return None  # watchdog lowstate du runtime (perte -> tenue puis stop)
+        with self._lock:
+            s = self._lowstate
+            fresh = s is not None and (time.monotonic() - self._lowstate_t) <= LOWSTATE_TIMEOUT
+        if not fresh:
+            return None  # §8 : lowstate perdu/périmé -> watchdog du runtime (amorti puis stop)
         return {
             "t": time.monotonic(),   # §3 : horloge monotone locale, le runtime rend relatif
             "base_pos": np.zeros(3),  # non exposé par LowState_ hg (pas de base odom) -> neutre
