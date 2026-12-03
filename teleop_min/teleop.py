@@ -12,16 +12,18 @@ import time
 
 import numpy as np
 
+from limits import VX_MAX, VY_MAX, WZ_MAX  # §9 : bornes partagées (limits.py)
+
 # Conventions axes/boutons SDL génériques (identiques au harness repo controllers/
 # locomotion.py) — le NOM du pad est lu sur le périphérique, pas supposé.
 AX_LX, AX_LY, AX_RX, AX_L2 = 0, 1, 3, 2
 BTN_STOP = 0          # arrêt doux -> consignes zéro (convention harness repo)
 DEADZONE = 0.15       # idem harness repo (controllers/locomotion.py)
 
-# Plages des sticks -> consignes (le runtime clamp ensuite : vx∈[0,0.5], vy∈±0.4, wz∈±0.8)
-STICK_VX = 0.5
-STICK_VY = 0.4
-STICK_WZ = 0.8
+# Plages des sticks -> consignes (§9 : vx∈[0,0.3], vy∈±0.3, wz∈±0.8, cf. limits.py)
+STICK_VX = VX_MAX   # §9 : 0,3
+STICK_VY = VY_MAX   # §9 : 0,3
+STICK_WZ = WZ_MAX   # 0,8 inchangé
 
 
 def _shape_axis(v: float, deadzone: float = DEADZONE) -> float:

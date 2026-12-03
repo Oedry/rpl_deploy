@@ -13,8 +13,8 @@ Boucle unique, 3 backends possibles (MuJoCo / mock / DDS) :
                      (12 jambes pilotées, 17 moteurs taille+bras TENUS sur la pose par défaut)
   - writer 500 Hz : PD kp/kd sur les 29 moteurs, cible TENTUE entre les ticks policy
   - téléop        : consignes (vx, vy, wz) clampées SANS RECAL :
-                     vx ∈ [0.0, 0.5]  (AUCUN recul possible), vy ∈ [-0.4, 0.4],
-                     wz ∈ [-0.8, 0.8]
+                     vx ∈ [0.0, 0.3]  (AUCUN recul possible), vy ∈ [-0.3, 0.3],
+                     wz ∈ [-0.8, 0.8]  (§9 : bornes partagées limits.py)
   - watchdogs     : silence manette > 0.1 s -> consignes zéro ;
                      perte lowstate -> tenue de la dernière cible 0.5 s puis consignes
                      zéro (stance) et stop.
@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from backend import G1_NUM_MOTOR, make_damping_cmd, make_lowcmd
+from limits import VX_MAX, VX_MIN, VY_MAX, VY_MIN, WZ_MAX, WZ_MIN  # §9 : bornes partagées
 
 # Seuils de chute identiques aux tests M1 headless (test_all_moves_headless.py) :
 #   z < 0.30 m ou |roll| > 0.8 ou |pitch| > 0.8  -> chute
@@ -45,12 +46,12 @@ BIT_L2, BIT_B = 5, 9   # §6 : octets 2-3 de wireless_remote (même codage que l
 class RuntimeConfig:
     write_dt: float = 0.002            # 500 Hz writer (simulation_dt config homie)
     policy_decimation: int = 10        # 500 Hz / 10 = 50 Hz policy
-    vx_min: float = 0.0                # PAS DE RECUL (verdict M1 : aucune lane native en -vx)
-    vx_max: float = 0.5
-    vy_min: float = -0.4
-    vy_max: float = 0.4
-    wz_min: float = -0.8
-    wz_max: float = 0.8
+    vx_min: float = VX_MIN             # §9 : PAS DE RECUL, bornes partagées limits.py
+    vx_max: float = VX_MAX             # 0,3 m/s
+    vy_min: float = VY_MIN             # -0,3
+    vy_max: float = VY_MAX             # 0,3
+    wz_min: float = WZ_MIN             # -0,8 (inchangé)
+    wz_max: float = WZ_MAX             # 0,8
     pad_silence_s: float = 0.10        # watchdog manette
     lowstate_hold_s: float = 0.5       # tenue après perte lowstate, puis amorti + fin (§2)
     start_wait_max_s: float = 10.0     # §2 : délai max d'attente du premier lowstate
@@ -113,7 +114,7 @@ class Runtime:
 
     # ------------------------------------------------------------------ helpers
     def _clamp_cmd(self, raw) -> np.ndarray:
-        """Clamp SANS RECAL : vx ∈ [0, 0.5], vy ∈ [-0.4, 0.4], wz ∈ [-0.8, 0.8]."""
+        """Clamp SANS RECAL : vx ∈ [0, 0.3], vy ∈ [-0.3, 0.3], wz ∈ [-0.8, 0.8] (§9)."""
         c = self.cfg
         return np.array([
             float(np.clip(raw[0], c.vx_min, c.vx_max)),

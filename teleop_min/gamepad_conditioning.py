@@ -19,8 +19,10 @@
 #     [3.0, 1.5, 4.0]/s déjà appliqué par le runtime (source controllers/locomotion.py).
 import numpy as np
 
+from limits import VX_MAX, VX_MIN, VY_MAX, VY_MIN, WZ_MAX, WZ_MIN  # §9
+
 # Plages max = clamps existants du runtime (RuntimeConfig) — le conditionneur ne dépasse jamais
-CLAMP = {"vx": (0.0, 0.5), "vy": (-0.4, 0.4), "wz": (-0.8, 0.8)}
+CLAMP = {"vx": (VX_MIN, VX_MAX), "vy": (VY_MIN, VY_MAX), "wz": (WZ_MIN, WZ_MAX)}  # §9
 
 
 class PadConditioner:
