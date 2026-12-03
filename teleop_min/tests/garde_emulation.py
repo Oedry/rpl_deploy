@@ -48,6 +48,7 @@ class GardeEmulation:
         self._dq_cycles = 0
         self._ecart_depuis = {}
         self.stops = set()       # raisons d'arrêt qui auraient déclenché
+        self.on_stop = None      # callback(raison) appelé si un critère d'arrêt déclenche
         self.INCL_MAX = 1.0      # l.80
         self.GYRO_MAX = 6.0      # l.143
         self.DQ_MES_MAX = 10.0   # l.143
@@ -104,16 +105,19 @@ class GardeEmulation:
         self.incl_max = max(self.incl_max, incl)
         if incl > self.INCL_MAX:
             self.stops.add("inclinaison")                                          # l.399-403
+            if self.on_stop: self.on_stop("inclinaison")
         g = max(abs(float(v)) for v in st["imu_gyroscope"])
         self.gyro_max_obs = max(self.gyro_max_obs, g)
         if g > self.GYRO_MAX:
             self.stops.add("gyro")                                                 # l.405-407
+            if self.on_stop: self.on_stop("gyro")
         dq = np.abs(np.asarray(st["joint_dq"], dtype=np.float64))
         self.dq_mes_max = max(self.dq_mes_max, float(dq.max()))
         if float(dq.max()) > self.DQ_MES_MAX:
             self._dq_cycles += 1
             if self._dq_cycles >= self.DQ_CYCLES:
                 self.stops.add("dq_mesure")                                        # l.408-415
+                if self.on_stop: self.on_stop("dq_mesure")
         else:
             self._dq_cycles = 0
         q_mes = np.asarray(st["joint_q"], dtype=np.float64)
@@ -124,6 +128,7 @@ class GardeEmulation:
                 t = self._ecart_depuis.setdefault(i, now)
                 if now - t > self.ECART_DUREE:
                     self.stops.add("ecart")                                        # l.435-443
+                    if self.on_stop: self.on_stop("ecart")
             else:
                 self._ecart_depuis.pop(i, None)
 
