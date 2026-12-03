@@ -26,6 +26,33 @@ G1-D ── D435i ── service caméra déjà présent sur le robot ── 192
 - Cadence observée : ~3 à 4 images/s. RGB et depth arrivent sur deux flux séparés et
   peuvent avoir une image d'écart.
 
+## Deux sources possibles pour la caméra
+
+### 1. Flux ZeroMQ du robot (RGB **et** profondeur) — `camera_tete_g1d.py`
+
+Source nominale (ports 55555/55565). **Actuellement en panne côté robot** :
+personne n'écoute sur ces ports (testé : `Connection refused` sur tous les hôtes
+192.168.123.x), le service caméra ZMQ du robot est donc arrêté ou non démarré.
+
+### 2. Service `videohub` du robot via DDS (couleur seule) — `camera_tete_g1d_dds.py`
+
+Le robot publie sa caméra frontale sur le bus DDS (domaine 0) : le service
+`videohub` répond aux requêtes API 1001 (`GetImageSample`) sur
+`rt/api/videohub/request` et renvoie un JPEG **1920 x 1080** (~125-200 Ko).
+Il existe aussi le topic `rt/frontvideostream`
+(`unitree_go::msg::dds_::Go2FrontVideoData_`, JPEG 720p/360p/180p), annoncé mais
+inactif tant qu'aucun client ne demande de flux. Le serveur web du port 80 de
+192.168.123.164 ne sert que la page nginx par défaut ; la signalisation vidéo
+(WebRTC) passe par un WebSocket sur 192.168.123.161:8765.
+
+Cette voie **ne fournit pas la profondeur** : tant que le service ZMQ n'est pas
+relancé côté robot, `rgbd_pointcloud.py` n'a pas de profondeur.
+
+```bash
+python3 g1_rgbd/camera_tete_g1d_dds.py --interface enx9cbf0d0140ef
+python3 g1_rgbd/camera_tete_g1d_dds.py --save g1_rgbd/data/frame_dds.jpg --max-frames 1
+```
+
 ## Installation
 
 ```bash

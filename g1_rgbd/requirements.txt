@@ -2,3 +2,5 @@ pyzmq
 opencv-python
 numpy
 open3d
+# Binding Python officiel du SDK (caméra via DDS / videohub) :
+unitree_sdk2py @ git+https://github.com/unitreerobotics/unitree_sdk2_python.git
