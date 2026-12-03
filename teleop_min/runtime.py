@@ -253,16 +253,23 @@ class Runtime:
             if lowstate_ok:
                 z = float(state["base_pos"][2])
                 roll, pitch, yaw = quat_to_rpy(state["base_quat"])
-                zmin = min(zmin, z)
+                gyro = float(np.linalg.norm(state["imu_gyroscope"]))
+                has_z = bool(state.get("has_base_pos", True))  # §7 : z non mesuré en DDS réel
+                if has_z:
+                    zmin = min(zmin, z)
                 rpmax = max(rpmax, abs(roll), abs(pitch))
                 if x0 is None:
                     x0, y0, yaw0 = float(state["base_pos"][0]), float(state["base_pos"][1]), yaw
                 x_end, y_end = float(state["base_pos"][0]), float(state["base_pos"][1])
-                if z < FALL_Z or abs(roll) > FALL_RP or abs(pitch) > FALL_RP:
+                # §7 : critère de chute sans z en réel (has_base_pos False) + gyro
+                if ((has_z and z < FALL_Z) or abs(roll) > FALL_RP or abs(pitch) > FALL_RP
+                        or gyro > 6.0):
                     if not fallen:
                         fallen = True
                         fall_t = now
-                        self._event(f"CHUTE z={z:.3f} roll={roll:+.2f} pitch={pitch:+.2f}", now)
+                        self._event(f"CHUTE z={z:.3f} roll={roll:+.2f} pitch={pitch:+.2f} "
+                                    f"gyro={gyro:.2f}", now)
+                        break   # §7 : arrêt (amorti via shutdown() du finally)
                 if self._csv_w is not None and self.tick % decim == 0:
                     self._csv_w.writerow([
                         f"{now:.3f}", self.tick,

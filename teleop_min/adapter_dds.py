@@ -112,6 +112,7 @@ class DDSBackend(Backend):
         return {
             "t": time.monotonic(),   # §3 : horloge monotone locale, le runtime rend relatif
             "base_pos": np.zeros(3),  # non exposé par LowState_ hg (pas de base odom) -> neutre
+            "has_base_pos": False,    # §7 : z non mesuré en réel, chute détectée par inclinaison/gyro
             "base_quat": np.asarray(s.imu_state.quaternion, dtype=np.float64),  # w,x,y,z
             "base_lin_vel": np.zeros(3),
             "base_ang_vel": np.asarray(s.imu_state.gyroscope, dtype=np.float64),  # gyro corps

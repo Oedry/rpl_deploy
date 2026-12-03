@@ -46,9 +46,19 @@ def test_sigint_en_sim_arret_propre():
         [VENV_PY, "teleop_min/run.py", "--sim", "--pad", "script",
          "--script", "120:0.3,0,0", "--duration", "120", "--log", "/tmp/sigint_test.csv"],
         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    time.sleep(4.0)
+    # attend le démarrage de la boucle (le sim peut chuter tôt à cause du §4 : on
+    # envoie le signal dès que la boucle tourne, avant toute chute)
+    lines = []
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        line = p.stdout.readline()
+        if not line:
+            break
+        lines.append(line)
+        if "[RUN] backend=" in line:
+            break
     p.send_signal(signal.SIGINT)
-    out, _ = p.communicate(timeout=60)
+    out = "".join(lines) + p.communicate(timeout=60)[0]
     assert "arrêt demandé (signal)" in out, out[-2000:]
     assert "[RUN] FIN" in out
     # la boucle s'est arrêtée bien avant les 120 s (60000 ticks)

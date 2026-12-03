@@ -32,12 +32,13 @@ class Gardien:
         if state is None:
             return c
         z = float(state["base_pos"][2])
+        has_z = bool(state.get("has_base_pos", True))  # §7 : z non mesuré en DDS réel
         roll, pitch, _ = quat_to_rpy(state["base_quat"])
         rp = max(abs(roll), abs(pitch))
-        if z < self.z_crit or rp > self.rp_crit:
+        if (has_z and z < self.z_crit) or rp > self.rp_crit:
             self.active = True
             return np.zeros(3, dtype=np.float64)          # arrêt : consignes zéro
-        if z < self.z_warn or rp > self.rp_warn:
+        if (has_z and z < self.z_warn) or rp > self.rp_warn:
             self.active = True
             c[0] = float(np.clip(c[0], 0.0, self.cap_vx_warn))  # vx plafonné
             c[1] = 0.0                                          # pas de latéral
