@@ -26,7 +26,8 @@ std::vector<float> stringToFloatVector(const std::string &str) {
 }
 
 int main(int argc, char const *argv[]) {
-  std::map<std::string, std::string> args = {{"network_interface", "lo"}};
+  std::map<std::string, std::string> args = {
+      {"network_interface", "enx9cbf0d0140ef"}};
 
   std::map<std::string, std::string> values;
   for (int i = 1; i < argc; ++i) {

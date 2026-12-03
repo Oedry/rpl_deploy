@@ -26,7 +26,7 @@
 //   Bouton Xbox       : quitter (StopMove puis exit)
 //
 // Options (--cle=valeur) :
-//   --network_interface=eth0   --js_device=/dev/input/js0
+//   --network_interface=enx9cbf0d0140ef   --js_device=/dev/input/js0
 //   --cloud_topic=rt/utlidar/cloud_livox_mid360
 //   --imu_topic=rt/utlidar/imu_livox_mid360
 //   --pcd_dir=./pcd            dossier de sortie des PCD
@@ -98,7 +98,7 @@ static int64_t NowMs() {
 int main(int argc, char const *argv[]) {
   // --- Parsing des arguments (même style que l'exemple officiel) ---
   std::map<std::string, std::string> args = {
-      {"network_interface", "lo"},
+      {"network_interface", "enx9cbf0d0140ef"},
       {"js_device", "/dev/input/js0"},
       {"cloud_topic", g1s::kDefaultCloudTopic},
       {"imu_topic", g1s::kDefaultImuTopic},
