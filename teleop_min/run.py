@@ -71,7 +71,7 @@ def garde_clip_report(garde, kps29, kds29):
 
 def main() -> int:
     p = argparse.ArgumentParser(description="teleop_min : pilotage G1 29dof fastsac (sim MuJoCo + réel DDS)")
-    mode = p.add_mutually_exclusive_group(required=True)
+    mode = p.add_mutually_exclusive_group(required=False)  # --observe fonctionne sans --sim/--robot
     mode.add_argument("--sim", action="store_true", help="backend MuJoCo (scène sol plat du package)")
     mode.add_argument("--robot", action="store_true",
                       help="backend DDS réel — flag EXPLICITE requis pour toute connexion réseau")
@@ -97,7 +97,15 @@ def main() -> int:
                    help="§4 révisé : applique la rampe de 3 s depuis la pose mesurée — UNIQUEMENT "
                         "si le robot est entièrement suspendu (pieds décollés). Ne jamais "
                         "utiliser avec le robot debout au sol.")
+    p.add_argument("--observe", action="store_true",
+                   help="C1 : lecture seule du rt/lowstate (10 s, aucun envoi, aucun garde)")
     args = p.parse_args()
+
+    if args.observe:
+        from observe import run_observe
+        return run_observe(iface=args.iface, log_dir=os.path.join(_HERE, "logs"))
+    if not (args.sim or args.robot):
+        p.error("il faut --sim, --robot ou --observe")
 
     if args.view and not args.sim:
         p.error("--view n'est valide qu'avec --sim")
