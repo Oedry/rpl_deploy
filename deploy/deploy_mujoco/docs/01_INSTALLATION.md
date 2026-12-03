@@ -58,11 +58,12 @@ Signes que ça marche au démarrage :
 ```
 Voir `02_COMMANDES.md` pour toutes les variantes, `03_CONTEXTE_ARCHITECTURE.md` pour le pourquoi.
 
-## 5. Mode manipulation des mains (Leap Motion + ROS 2) — optionnel
-Pour le mode `all` / `--only hands` (`controllers/hands_leap.py`, `leap_ros_publisher.py`) :
+## 5. Leap Motion + ROS 2 (test poignets + pinces du G1-D)
+Le seul contrôleur Leap est `deploy/g1d_mains` (voir son README). Prérequis du PC capteur
+(`leap_ros_publisher.py`) :
 - **ROS 2 Humble** installé dans `/opt/ros/humble` (`source /opt/ros/humble/setup.bash` avant de lancer).
 - **SDK Ultraleap** (Gemini v5.x) : service `leapd` démarré (`sudo systemctl start <service-leap>`, vérifier avec `leapctl devices`), bibliothèque `libLeapC.so.6` présente.
 - **Binding Python** `leapc-python-bindings` compilé dans le venv (cloner le dépôt officiel Ultraleap, `pip install .` dans le venv ; correctif GCC récent pour `bool` déjà défini dans `LeapC.h` si besoin).
 - Terminal 1 : `python leap_ros_publisher.py` (publie `/leap_motion/{left,right}/{fingers,wrist_pose}`).
-- Terminal 2 : `python run_sim.py configs/rpl_lane_43dof.yaml` (mode `all`).
-Sans capteur Leap ni ROS 2, lancer avec `--only locomotion` : aucune dépendance ROS.
+- Terminal 2 : `cd deploy && python -m g1d_mains --mode sim` (ROS_DOMAIN_ID=42 des deux côtés).
+`run_sim.py` ne fait plus que la locomotion : aucune dépendance ROS.

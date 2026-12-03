@@ -1,0 +1,15 @@
+# Test poignets + pinces Dex1 du G1-D (deploy/g1d_mains). Cible : Ubuntu 22.04, Python 3.10.
+# Versions figées VISÉES. Après installation et tests sur le PC du passage, remplacer ce fichier par la sortie de
+#   pip freeze > deploy/g1d_mains/requirements.txt
+# (outils/preuves.sh l'enregistre aussi), pour que la relecture voie exactement ce qui a tourné.
+numpy==1.26.4
+PyYAML==6.0.1
+pytest==8.3.4
+mujoco==3.2.7          # modes sim et sim-dds seulement
+cyclonedds==0.10.2     # exigé par unitree_sdk2py (suivre son README à la lettre)
+opencv-python==4.10.0.84  # dépendance déclarée par unitree_sdk2py
+# SDK Unitree, figé sur un commit :
+unitree_sdk2py @ git+https://github.com/unitreerobotics/unitree_sdk2_python.git@814556d15970dd2ecf1c9984e845ca02ab07e206
+# Hors pip :
+# - ROS 2 (rclpy, geometry_msgs) : installation ROS, puis `source /opt/ros/<distro>/setup.bash`
+# - SDK Ultraleap + leapc-python-bindings : sur le PC capteur seulement

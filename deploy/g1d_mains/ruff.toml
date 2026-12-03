@@ -1,0 +1,16 @@
+# Règles de la relecture : PEP 8, docstrings Google, lignes de 110 caractères.
+line-length = 110
+target-version = "py310"
+
+[lint]
+preview = true
+select = ["E", "W", "F", "D", "N", "I", "B", "UP", "SIM", "BLE", "PLC0415"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"tests/*" = ["D", "PLC0415", "N802"]
+
+[format]
+preview = true

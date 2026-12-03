@@ -41,11 +41,11 @@ sur le robot Unitree **G1**, via le harness de téléop manette
 unitree_rl_gym/
 ├── legged_gym/__init__.py        # fournit LEGGED_GYM_ROOT_DIR (PYTHONPATH=../..)
 └── deploy/deploy_mujoco/
-    ├── run_sim.py                # POINT D'ENTRÉE UNIQUE (--only locomotion|hands|all)
+    ├── run_sim.py                # point d'entrée simulation (--only locomotion ; mains : deploy/g1d_mains)
     ├── arbiter.py                # JointArbiter : fusion locomotion / verrou bras / mains
     ├── controllers/
     │   ├── locomotion.py         # manette + frein + gardien + policy RPL (manip_lock)
-    │   └── hands_leap.py         # Leap Motion (ROS 2) : 14 doigts + 6 poignets
+    │   └── g1d.py                # G1-D : base, colonne, posture des bras (simulation)
     ├── utils/math_tools.py       # pd_control, quat, slew...
     ├── leap_ros_publisher.py     # publisher ROS 2 /leap_motion/* (terminal 1)
     ├── rpl_lane.py               # classe RplLane : contrat ONNX + obs + depth

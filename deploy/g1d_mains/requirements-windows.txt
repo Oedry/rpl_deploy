@@ -1,0 +1,8 @@
+# Poste de développement Windows (Python 3.10 à 3.12) : édition, tests, simulation MuJoCo en mémoire.
+# PAS de SDK Unitree ni de cyclonedds ici : les modes sim-dds et reel se testent sous Ubuntu
+# (requirements.txt, outils/preuves.sh).
+numpy==1.26.4
+PyYAML==6.0.1
+pytest==8.3.4
+mujoco==3.2.7
+ruff==0.16.9

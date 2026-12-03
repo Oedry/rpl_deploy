@@ -11,9 +11,9 @@ via `PYTHONPATH=../..` pour résoudre `LEGGED_GYM_ROOT_DIR` dans les configs).
 ├── LISEZMOI.md, requirements.txt, LICENSE, README.md
 └── deploy/
     ├── deploy_mujoco/              # SIMULATION MuJoCo (le cœur du projet)
-    │   ├── run_sim.py              # POINT D'ENTRÉE UNIQUE (--only locomotion|hands|all)
+    │   ├── run_sim.py              # point d'entrée simulation (--only locomotion)
     │   ├── arbiter.py              # JointArbiter : fusion locomotion / verrou bras / mains
-    │   ├── controllers/            # locomotion.py (manette+policy), hands_leap.py (Leap/ROS2)
+    │   ├── controllers/            # locomotion.py (manette+policy), g1d.py (base/colonne G1-D)
     │   ├── utils/math_tools.py
     │   ├── leap_ros_publisher.py   # publisher ROS 2 /leap_motion/*
     │   ├── rpl_lane.py             # contrat lane RPL (RplLane.step: base_height/waist/stand)
@@ -22,7 +22,8 @@ via `PYTHONPATH=../..` pour résoudre `LEGGED_GYM_ROOT_DIR` dans les configs).
     │   ├── policies/*.onnx         # rpl_holosoma_model_19999.onnx (+ variantes)
     │   ├── scene/                  # scènes terrain RPL + métro rico + assets (meshes G1 72 Mo)
     │   └── docs/                   # 01 installation, 02 commandes, 03 architecture
-    ├── deploy_real/                # déploiement robot réel (plus tard)
+    ├── g1d_mains/                  # TEST POIGNETS + PINCES Dex1 du G1-D au Leap (sim MuJoCo + robot réel)
+    ├── deploy_real/                # code d'origine du G1 à jambes : NE PAS lancer sur le G1-D
     └── pre_train/                  # policies d'entraînement (motion.pt pour deploy_real)
 ```
 
@@ -107,9 +108,9 @@ PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
   joints du contrat (`BODY_JOINT_NAMES` dans `rpl_lane.py`, `rpl_act` dans `run_sim.py`).
   Les 14 moteurs des mains Dex3-1 restent pilotés à part (`arbiter.hand_targets`,
   `ctrl=0` sans Leap = mains immobiles).
-- Mode manipulation complet (mains Leap Motion) : `python run_sim.py configs/rpl_lane_43dof.yaml`
-  + `python leap_ros_publisher.py` dans un autre terminal (ROS 2 Humble + SDK Ultraleap requis,
-  voir `deploy/deploy_mujoco/docs/01_INSTALLATION.md` §5).
+- Mains au Leap Motion : un seul contrôleur, celui du G1-D (poignets + pinces Dex1), dans
+  `deploy/g1d_mains` (simulation MuJoCo et robot réel). Voir `deploy/g1d_mains/README.md`.
+  Le contrôleur Leap du G1 à jambes (`hands_leap.py`) a été retiré.
 
 ## 6. Correction : scène terrain AVEC sol (obligatoire)
 

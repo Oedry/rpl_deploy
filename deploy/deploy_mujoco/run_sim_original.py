@@ -81,7 +81,7 @@ def main() -> None:
     parser.add_argument(
         "--only",
         type=str,
-        default="all",
+        default="locomotion",
         choices=["all", "locomotion", "hands"],
         help="Modules actifs : 'all' (défaut), 'locomotion' ou 'hands'",
     )
@@ -90,10 +90,11 @@ def main() -> None:
     use_loco = args.only in ("all", "locomotion")
     use_hands = args.only in ("all", "hands")
 
-    global HandsLeapController
-    if use_hands and HandsLeapController is None:
-        from controllers.hands_leap import HandsLeapController as _HLC
-        HandsLeapController = _HLC
+    if use_hands:
+        parser.error(
+            "le contrôleur Leap du G1 à jambes (hands_leap.py) a été retiré : un seul contrôleur Leap, "
+            "celui du G1-D, dans deploy/g1d_mains (cd deploy && python -m g1d_mains --mode sim)"
+        )
 
     config_path, xml_path, config = resolve_paths(args.config_file)
     print(f"[SCRIPT] Mode   : {args.only}", flush=True)

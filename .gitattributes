@@ -1,0 +1,9 @@
+# Fichiers exécutés ou relus sous Ubuntu : toujours en fins de ligne LF, même édités sous Windows.
+# (Un script bash en CRLF casse sous Ubuntu : « $'\r': command not found ».)
+*.sh text eol=lf
+deploy/g1d_mains/** text eol=lf
+deploy/g1d_mains/**/*.ps1 text eol=crlf
+deploy/deploy_mujoco/leap_ros_publisher.py text eol=lf
+DEMANDE-DE-REVIEW.md text eol=lf
+VALIDATION_G1D.txt text eol=lf
+.gitattributes text eol=lf

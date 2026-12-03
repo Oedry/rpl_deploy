@@ -1,16 +1,116 @@
-test_drive_lift_math (__main__.Static.test_drive_lift_math) ... ok
-test_ik_math (__main__.Static.test_ik_math) ... ok
-test_meshes_collisions (__main__.Static.test_meshes_collisions) ... ok
-test_metro_references (__main__.Static.test_metro_references) ... ok
-test_mjcf_frames (__main__.Static.test_mjcf_frames) ... ok
-test_motors (__main__.Static.test_motors) ... ok
-test_retarget (__main__.Static.test_retarget) ... ok
-test_source_assembly (__main__.Static.test_source_assembly) ... ok
+VALIDATION — test poignets + pinces Dex1 du G1-D (deploy/g1d_mains)
+Date : 2026-12-03. Machine de développement : Linux x86_64, Python 3.13.18, numpy 2.5.3, pytest 9.1.1, ruff 0.16.9.
+N'est écrit ici que ce qui a tourné, avec la commande. Code écrit avec un assistant (Claude) : à refaire tourner chez vous.
+Pour la machine du passage (MuJoCo, SDK Unitree, DDS) : cd deploy && bash g1d_mains/outils/preuves.sh
 
-----------------------------------------------------------------------
-Ran 8 tests in 0.180s
+=== NON EXÉCUTÉ sur cette machine ===
+- MuJoCo : non installé. tests/test_sim_mujoco.py est IGNORÉ ici ; sim_mujoco.py et simulateur_dds.py n'ont JAMAIS tourné.
+- unitree_sdk2py (CycloneDDS) : non installé. transport_dds.py testé seulement avec un SDK factice.
+- ROS 2, SDK Ultraleap, capteur Leap : absents. Publieur et abonné testés avec des modules factices.
+- Robot G1-D : aucun essai.
 
-OK
+=== 1. Tests : cd deploy && python -m pytest g1d_mains/tests -v ===
+g1d_mains/tests/test_config_et_publieur.py::test_config_par_defaut_valide PASSED
+g1d_mains/tests/test_config_et_publieur.py::test_posture_avant_bras_horizontaux PASSED
+g1d_mains/tests/test_config_et_publieur.py::test_config_dangereuse_refusee PASSED
+g1d_mains/tests/test_config_et_publieur.py::test_publieur_ne_repete_pas_une_trame PASSED
+g1d_mains/tests/test_config_et_publieur.py::test_posture_du_yaml_met_les_avant_bras_a_l_horizontale PASSED
+g1d_mains/tests/test_lanceur.py::test_bout_en_bout_synthetique PASSED
+g1d_mains/tests/test_lanceur.py::test_ctrl_c_retour_puis_arret PASSED
+g1d_mains/tests/test_mapping.py::test_pince_0_est_fermee_et_5_2_ouverte PASSED
+g1d_mains/tests/test_mapping.py::test_pince_ne_depasse_jamais_5_2 PASSED
+g1d_mains/tests/test_mapping.py::test_main_ouverte_ouvre_la_pince PASSED
+g1d_mains/tests/test_mapping.py::test_calibration_incoherente_refusee PASSED
+g1d_mains/tests/test_mapping.py::test_ecart_pouce_doigts PASSED
+g1d_mains/tests/test_mapping.py::test_conversion_machoire_aller_retour PASSED
+g1d_mains/tests/test_mapping.py::test_lisseur_pince PASSED
+g1d_mains/tests/test_mapping.py::test_angles_xyz_retrouve_roll_pitch_yaw PASSED
+g1d_mains/tests/test_mapping.py::test_rotation_relative_depuis_neutre_quelconque_et_bornee PASSED
+g1d_mains/tests/test_mapping.py::test_matrice_main_identique_au_code_d_origine PASSED
+g1d_mains/tests/test_mapping.py::test_quaternion_nul_refuse PASSED
+g1d_mains/tests/test_mapping.py::test_filtre_sans_depassement_et_converge PASSED
+g1d_mains/tests/test_mapping.py::test_zone_morte PASSED
+g1d_mains/tests/test_mapping.py::test_pas_limite PASSED
+g1d_mains/tests/test_mapping.py::test_anti_serrage_relache_apres_la_duree PASSED
+g1d_mains/tests/test_mapping.py::test_anti_serrage_coupe_si_chaud_mais_laisse_ouvrir PASSED
+g1d_mains/tests/test_pont.py::test_robot_muet_rien_publie PASSED
+g1d_mains/tests/test_pont.py::test_mesure_hors_bornes_refusee PASSED
+g1d_mains/tests/test_pont.py::test_premier_message_recopie_la_mesure PASSED
+g1d_mains/tests/test_pont.py::test_gains_et_modes_par_classe PASSED
+g1d_mains/tests/test_pont.py::test_dry_run_ne_publie_rien PASSED
+g1d_mains/tests/test_pont.py::test_un_seul_proprietaire PASSED
+g1d_mains/tests/test_pont.py::test_cibles_bornees PASSED
+g1d_mains/tests/test_pont.py::test_vitesse_poignet_bornee_a_1_rad_s PASSED
+g1d_mains/tests/test_pont.py::test_vitesse_bras_bornee_par_la_posture PASSED
+g1d_mains/tests/test_pont.py::test_consigne_gardee_pres_de_la_mesure PASSED
+g1d_mains/tests/test_pont.py::test_lowstate_muet_on_tient PASSED
+g1d_mains/tests/test_pont.py::test_rafale_n_accelere_pas PASSED
+g1d_mains/tests/test_pont.py::test_la_boucle_survit_a_une_erreur PASSED
+g1d_mains/tests/test_pont.py::test_teleop_ne_concerne_que_poignets_et_pinces PASSED
+g1d_mains/tests/test_teleop.py::test_main_au_neutre_ne_ramene_pas_le_poignet_a_zero PASSED
+g1d_mains/tests/test_teleop.py::test_rotation_relative_ajoutee_a_la_reference PASSED
+g1d_mains/tests/test_teleop.py::test_main_perdue_tenue_puis_reprise_sans_saut PASSED
+g1d_mains/tests/test_teleop.py::test_recentrer_vise_le_milieu_de_course PASSED
+g1d_mains/tests/test_teleop.py::test_pince_main_ouverte_puis_fermee PASSED
+g1d_mains/tests/test_teleop.py::test_restriction_un_seul_poignet_un_seul_axe PASSED
+g1d_mains/tests/test_teleop.py::test_restriction_incoherente_refusee PASSED
+g1d_mains/tests/test_transport_dds.py::test_topics_domaine_crc PASSED
+g1d_mains/tests/test_transport_dds.py::test_message_illisible_compte_et_ecrit PASSED
+46 passed, 1 skipped in 38.45s
 
-MuJoCo runtime: NOT RUN (module unavailable, pip install failed due DNS/network).
-ROS/Xbox/Leap: NOT RUN.
+=== 2. Bout en bout, robot cinématique factice à la place de MuJoCo (tests/test_lanceur.py) ===
+    équivalent de : python -m g1d_mains --mode sim --source synthetique --headless --duree 16 --verifier
+[PONT] armé sur la pose mesurée ; mode_machine=0 ; emplacements en mode 0 : 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 29, 30, 32, 34
+[G1D] mise en posture : atteint
+[TELEOP] main left VUE : neutre capté, référence poignet [0.0, 0.0, 0.0]
+[TELEOP] main right VUE : neutre capté, référence poignet [0.0, 0.0, 0.0]
+[TELEOP] main left PERDUE : poignet et pince tenus
+[TELEOP] main left VUE : neutre capté, référence poignet [-0.103, 0.439, -0.391]
+[VERIF] left_wrist_roll_joint    v_max=0.72 rad/s  suivi_max=0.044 rad  amplitude=1.07 rad  corrélation=+0.98
+[VERIF] left_wrist_pitch_joint   v_max=0.41 rad/s  suivi_max=0.024 rad  amplitude=0.88 rad  corrélation=+0.99
+[VERIF] left_wrist_yaw_joint     v_max=0.49 rad/s  suivi_max=0.031 rad  amplitude=0.88 rad  corrélation=+0.98
+[VERIF] right_wrist_roll_joint   v_max=0.79 rad/s  suivi_max=0.046 rad  amplitude=1.07 rad  corrélation=+0.98
+[VERIF] right_wrist_pitch_joint  v_max=0.40 rad/s  suivi_max=0.024 rad  amplitude=0.89 rad  corrélation=+0.99
+[VERIF] right_wrist_yaw_joint    v_max=0.49 rad/s  suivi_max=0.031 rad  amplitude=0.88 rad  corrélation=+0.98
+[VERIF] left_dex1                v_max=2.04 rad/s  suivi_max=0.122 rad  amplitude=5.20 rad  corrélation=+0.92
+[VERIF] right_dex1               v_max=2.04 rad/s  suivi_max=0.122 rad  amplitude=5.20 rad  corrélation=+0.92
+[VERIF] dérive pendant la perte de la main gauche : 0.0000 rad
+[VERIF] plus grand écart entre deux publications : 24.4 ms
+[VERIF] OK
+[G1D] retour poignets et pinces à la pose de départ : atteint
+[G1D] retour des bras à la pose de départ : atteint
+[G1D] publication arrêtée ; plus grand écart entre deux publications : 25 ms ; erreurs pont : 0
+[VERIF] code de sortie 0
+
+=== 3. Mutations : python -B -m g1d_mains.outils.verifier_mutations ===
+ROUGE | convention pince inversée (0 = ouverte) | g1d_mains/tests/test_mapping.py::test_pince_0_est_fermee_et_5_2_ouverte
+ROUGE | limiteur de vitesse x10 | g1d_mains/tests/test_mapping.py::test_pas_limite - assert 0.04 == 0.00...
+ROUGE | poignet en absolu (sans neutre) | g1d_mains/tests/test_mapping.py::test_rotation_relative_depuis_neutre_quelconque_et_bornee
+ROUGE | emplacements absents activés | g1d_mains/tests/test_pont.py::test_gains_et_modes_par_classe - assert ...
+ROUGE | départ à 0 rad au lieu de la mesure | g1d_mains/tests/test_pont.py::test_premier_message_recopie_la_mesure
+ROUGE | dry-run qui publie | g1d_mains/tests/test_pont.py::test_dry_run_ne_publie_rien - assert ([C...
+ROUGE | rt/lowstate muet ignoré | g1d_mains/tests/test_pont.py::test_lowstate_muet_on_tient - assert 0.6...
+ROUGE | consigne non gardée près de la mesure | g1d_mains/tests/test_pont.py::test_consigne_gardee_pres_de_la_mesure
+ROUGE | téléop autorisée sur tous les moteurs | g1d_mains/tests/test_pont.py::test_un_seul_proprietaire - Failed: DID ...
+ROUGE | référence poignet absolue 0 | g1d_mains/tests/test_teleop.py::test_main_au_neutre_ne_ramene_pas_le_poignet_a_zero
+ROUGE | neutre non recapté au retour | g1d_mains/tests/test_teleop.py::test_main_perdue_tenue_puis_reprise_sans_saut
+ROUGE | mauvais emplacements de pince | g1d_mains/tests/test_pont.py::test_gains_et_modes_par_classe - assert ...
+ROUGE | publieur qui répète la dernière trame | g1d_mains/tests/test_config_et_publieur.py::test_publieur_ne_repete_pas_une_trame
+13/13 mutations détectées
+
+=== 4. Posture : python -m g1d_mains.outils.inclinaison_avant_bras ===
+left  posture du YAML {'shoulder_pitch': 0.0, 'shoulder_roll': 0.15, 'shoulder_yaw': 0.0, 'elbow': 0.0} -> -0.00°
+right posture du YAML {'shoulder_pitch': 0.0, 'shoulder_roll': -0.15, 'shoulder_yaw': -0.0, 'elbow': 0.0} -> -0.00°
+coude = -0.20 rad -> +11.46°
+coude = +0.00 rad -> -0.00°
+coude = +0.20 rad -> -11.46°
+coude = +1.57 rad -> -89.96°
+
+=== 5. Style : cd deploy/g1d_mains && ruff check . && ruff format --check . (PEP 8, docstrings Google, 110 car.) ===
+All checks passed!
+26 files already formatted
+    Publieur : ruff check --config g1d_mains/ruff.toml deploy_mujoco/leap_ros_publisher.py
+All checks passed!
+    Anciens fichiers G1-D (run_g1d.py, controllers/g1d.py, g1d_math.py, run_sim.py), mêmes règles :
+Found 62 errors
+    (1 865 à la relecture ; restent surtout des docstrings manquantes dans le code de la base, hors du test des mains)

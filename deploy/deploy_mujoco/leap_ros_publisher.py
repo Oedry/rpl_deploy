@@ -1,19 +1,29 @@
-import math
-import os
-import sys
+"""Publieur ROS 2 du Leap Motion (PC capteur) : /leap_motion/{left,right}/{wrist_pose,fingers}.
 
-for _ros_path in (
-    "/opt/ros/humble/local/lib/python3.10/dist-packages",
-    "/opt/ros/humble/lib/python3.10/site-packages",
-):
-    if os.path.isdir(_ros_path) and _ros_path not in sys.path:
-        sys.path.append(_ros_path)
+Ne publie que les trames NOUVELLES, horodatées à leur capture : une main qui sort du champ, ou un capteur
+débranché, cesse d'être publié, et l'abonné la voit perdue au bout de son délai de fraîcheur.
+
+Contrat :
+- wrist_pose (PoseStamped, frame `leap_motion`) : position du poignet (m) et orientation de la paume,
+  repère capteur ;
+- fingers (PoseArray, frame `leap_<cote>_wrist`) : 5 bouts de doigts (pouce en 0) dans le repère du
+  poignet, orientations distales dans le repère capteur.
+L'écartement pouce-doigts est calculé par l'abonné (`g1d_mains.mapping.ecart_pouce_doigts`), à un seul
+endroit.
+
+Lancer avec l'environnement ROS 2 sourcé (`source /opt/ros/<distro>/setup.bash`) et ROS_DOMAIN_ID=42.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import threading
+import traceback
 
 import leap
 import rclpy
 from geometry_msgs.msg import Pose, PoseArray, PoseStamped
 from rclpy.node import Node
-from std_msgs.msg import Float64
 
 
 def rotate_vec_by_inv_quat(vx, vy, vz, qx, qy, qz, qw):
@@ -28,140 +38,112 @@ def rotate_vec_by_inv_quat(vx, vy, vz, qx, qy, qz, qw):
     return rx, ry, rz
 
 
-def compute_playmobil_gap_m(fingers_data: list[tuple]) -> float:
-    """Calcule l'espacement (en m) entre le pouce (idx 0) et les 4 autres doigts (idx 1..4)."""
-    if len(fingers_data) < 5:
-        return 0.115
-    tx, ty, tz = fingers_data[0][0], fingers_data[0][1], fingers_data[0][2]
-    dists = []
-    for idx in (1, 2, 3, 4):
-        fx, fy, fz = fingers_data[idx][0], fingers_data[idx][1], fingers_data[idx][2]
-        dists.append(math.sqrt((fx - tx) ** 2 + (fy - ty) ** 2 + (fz - tz) ** 2))
-    return 0.75 * min(dists) + 0.25 * (sum(dists) / 4.0)
-
-
 class LeapRosPublisher(Node, leap.Listener):
+    """Reçoit les trames du SDK Ultraleap et publie chaque trame nouvelle une seule fois."""
+
     def __init__(self, conn):
+        """Crée les publieurs et le minuteur de publication (100 Hz, ne republie jamais une trame)."""
         Node.__init__(self, "leap_motion_publisher")
         leap.Listener.__init__(self)
         self.conn = conn
-
         self.pubs = {
-            "left": {
-                "wrist": self.create_publisher(PoseStamped, "/leap_motion/left/wrist_pose", 10),
-                "fingers": self.create_publisher(PoseArray, "/leap_motion/left/fingers", 10),
-                "pinch_gap": self.create_publisher(Float64, "/leap_motion/left/pinch_gap", 10),
-            },
-            "right": {
-                "wrist": self.create_publisher(PoseStamped, "/leap_motion/right/wrist_pose", 10),
-                "fingers": self.create_publisher(PoseArray, "/leap_motion/right/fingers", 10),
-                "pinch_gap": self.create_publisher(Float64, "/leap_motion/right/pinch_gap", 10),
-            },
+            side: {
+                "wrist": self.create_publisher(PoseStamped, f"/leap_motion/{side}/wrist_pose", 10),
+                "fingers": self.create_publisher(PoseArray, f"/leap_motion/{side}/fingers", 10),
+            }
+            for side in ("left", "right")
         }
-
-        self.latest_hands = {"left": None, "right": None}
+        self._lock = threading.Lock()
+        self._frame = None  # (numéro de trame, horodatage ROS de capture, mains)
+        self._last_published_id = None
+        self._n_errors = 0
         self.logged_first_frame = False
         self.timer = self.create_timer(0.01, self.publish_cb)
 
     def on_connection_event(self, event):
+        """Passe le capteur en mode bureau."""
         self.get_logger().info("Connexion établie avec leapd.")
         self.conn.set_tracking_mode(leap.TrackingMode.Desktop)
 
     def on_device_event(self, event):
+        """Signale le capteur."""
         self.get_logger().info("Capteur Leap Motion détecté.")
 
+    def on_device_lost_event(self, event):
+        """Signale la perte du capteur : plus aucune trame ne sera publiée."""
+        self.get_logger().error("Capteur Leap Motion PERDU : plus rien n'est publié.")
+
     def on_tracking_event(self, event):
+        """Mémorise la trame avec son horodatage de capture (horloge ROS à la réception du SDK)."""
+        stamp = self.get_clock().now().to_msg()
         try:
-            snapshot = {"left": None, "right": None}
+            hands = {"left": None, "right": None}
             for hand in event.hands:
                 side = "left" if hand.type == leap.HandType.Left else "right"
-
                 wp = hand.arm.next_joint
                 wq = hand.palm.orientation
                 wx, wy, wz = wp.x * 0.001, wp.y * 0.001, wp.z * 0.001
                 qwx, qwy, qwz, qww = float(wq.x), float(wq.y), float(wq.z), float(wq.w)
-
-                # Positions des 5 bouts de doigts (phalange distale) dans le repère local du poignet
-                fingers_data = []
+                fingers = []
                 for idx in range(5):
                     distal = hand.digits[idx].bones[3]
                     tip = distal.next_joint
                     fq = distal.rotation
-                    dx = tip.x * 0.001 - wx
-                    dy = tip.y * 0.001 - wy
-                    dz = tip.z * 0.001 - wz
-                    lx, ly, lz = rotate_vec_by_inv_quat(dx, dy, dz, qwx, qwy, qwz, qww)
-                    fingers_data.append(
-                        (lx, ly, lz, float(fq.x), float(fq.y), float(fq.z), float(fq.w))
+                    lx, ly, lz = rotate_vec_by_inv_quat(
+                        tip.x * 0.001 - wx, tip.y * 0.001 - wy, tip.z * 0.001 - wz, qwx, qwy, qwz, qww
                     )
-
-                snapshot[side] = {
-                    "wrist": (wx, wy, wz, qwx, qwy, qwz, qww),
-                    "fingers": fingers_data,
-                    "pinch_gap_m": compute_playmobil_gap_m(fingers_data),
-                }
-
-            self.latest_hands = snapshot
-            if not self.logged_first_frame and (snapshot["left"] or snapshot["right"]):
-                self.get_logger().info("Flux poignet + 5 doigts + pinch_gap (Dex1) actif sur /leap_motion/*.")
+                    fingers.append((lx, ly, lz, float(fq.x), float(fq.y), float(fq.z), float(fq.w)))
+                hands[side] = {"wrist": (wx, wy, wz, qwx, qwy, qwz, qww), "fingers": fingers}
+            with self._lock:
+                self._frame = (int(event.tracking_frame_id), stamp, hands)
+            if not self.logged_first_frame and (hands["left"] or hands["right"]):
+                self.get_logger().info("Flux poignet + 5 doigts actif sur /leap_motion/*.")
                 self.logged_first_frame = True
-        except Exception as e:
-            self.get_logger().error(f"Erreur dans on_tracking_event : {e}")
+        except Exception:  # noqa: BLE001 - écrit à chaque fois : une trame illisible ne passe pas inaperçue
+            self._n_errors += 1
+            self.get_logger().error(
+                f"Erreur n°{self._n_errors} dans on_tracking_event :\n{traceback.format_exc()}"
+            )
 
     def publish_cb(self):
-        now = self.get_clock().now().to_msg()
-        snapshot = self.latest_hands
-
-        for side in ("left", "right"):
-            hand_data = snapshot[side]
+        """Publie la dernière trame si elle est nouvelle ; sinon ne publie rien."""
+        with self._lock:
+            frame = self._frame
+        if frame is None or frame[0] == self._last_published_id:
+            return
+        self._last_published_id = frame[0]
+        frame_id, stamp, hands = frame
+        for side, hand_data in hands.items():
             if hand_data is None:
                 continue
-
             wx, wy, wz, qwx, qwy, qwz, qww = hand_data["wrist"]
             wrist_msg = PoseStamped()
-            wrist_msg.header.stamp = now
+            wrist_msg.header.stamp = stamp
             wrist_msg.header.frame_id = "leap_motion"
-            wrist_msg.pose.position.x = wx
-            wrist_msg.pose.position.y = wy
-            wrist_msg.pose.position.z = wz
-            wrist_msg.pose.orientation.x = qwx
-            wrist_msg.pose.orientation.y = qwy
-            wrist_msg.pose.orientation.z = qwz
-            wrist_msg.pose.orientation.w = qww
+            wrist_msg.pose.position.x, wrist_msg.pose.position.y, wrist_msg.pose.position.z = wx, wy, wz
+            o = wrist_msg.pose.orientation
+            o.x, o.y, o.z, o.w = qwx, qwy, qwz, qww
             self.pubs[side]["wrist"].publish(wrist_msg)
 
             fingers_msg = PoseArray()
-            fingers_msg.header.stamp = now
+            fingers_msg.header.stamp = stamp
             fingers_msg.header.frame_id = f"leap_{side}_wrist"
             for lx, ly, lz, fqx, fqy, fqz, fqw in hand_data["fingers"]:
                 p = Pose()
-                p.position.x = lx
-                p.position.y = ly
-                p.position.z = lz
-                p.orientation.x = fqx
-                p.orientation.y = fqy
-                p.orientation.z = fqz
-                p.orientation.w = fqw
+                p.position.x, p.position.y, p.position.z = lx, ly, lz
+                p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w = fqx, fqy, fqz, fqw
                 fingers_msg.poses.append(p)
             self.pubs[side]["fingers"].publish(fingers_msg)
 
-            gap_msg = Float64()
-            gap_msg.data = float(hand_data["pinch_gap_m"])
-            self.pubs[side]["pinch_gap"].publish(gap_msg)
-
 
 def main():
+    """Ouvre le capteur et publie jusqu'à Ctrl-C."""
     rclpy.init()
     conn = leap.Connection()
     node = LeapRosPublisher(conn)
     conn.add_listener(node)
-
-    with conn.open():
-        try:
-            rclpy.spin(node)
-        except KeyboardInterrupt:
-            pass
-
+    with conn.open(), contextlib.suppress(KeyboardInterrupt):
+        rclpy.spin(node)
     node.destroy_node()
     rclpy.shutdown()
 
