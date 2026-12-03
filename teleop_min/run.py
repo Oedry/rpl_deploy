@@ -5,11 +5,16 @@
 #   lane unique fastsac, deux modes --sim / --robot.
 #
 # Usage :
-#   python teleop_min/run.py --sim [--view] [--condition] [--gardian]
+#   python teleop_min/run.py --sim [--lane fastsac|rpl] [--view] [--condition] [--gardian]
 #                            [--pad auto|script|none] [--script "30:0.5,0,0"]
 #                            [--duration 30] [--log logs/run.csv] [--record out.mp4]
 #   python teleop_min/run.py --robot [--iface eth0] [--condition] [--gardian]
 #                            [--pad auto|none] [--duration 60] [--log logs/run.csv]
+#
+# Lane rpl (mission M-RPL, 100 % additif) : scène gauntlet par défaut
+#   scene/rpl_terrain_29dof_demo4.xml, policy ONNX rpl_holosoma_model_19999.onnx,
+#   clamps lane RPL vx ∈ [0, 0.6] (avant uniquement), vy = 0 et wz = 0 forcés,
+#   SIM UNIQUEMENT (--robot refusé avec --lane rpl).
 #
 # Règles de sécurité conservées du runtime d'origine :
 #   - --robot est un flag EXPLICITE : aucune connexion DDS sans lui (jamais de --robot
@@ -24,6 +29,14 @@ import sys
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("ORT_NUM_THREADS", "1")
+
+# M-RPL : la lane rpl rend les caméras depth à chaque tick (10 Hz) -> EGL headless
+# obligatoire. Posé AVANT tout import mujoco (policy_rpl importe mujoco, et le
+# backend GL de mujoco se fige à l'import) : --lane rpl sans --view -> MUJOCO_GL=egl.
+_argv = sys.argv[1:]
+_lane_rpl = ("--lane=rpl" in _argv) or ("--lane" in _argv and _argv[_argv.index("--lane") + 1] == "rpl")
+if _lane_rpl and "--view" not in _argv:
+    os.environ.setdefault("MUJOCO_GL", "egl")
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
@@ -42,6 +55,10 @@ DEFAULT_POLICY = os.path.join(_HERE, "policies", "fastsac_g1_29dof.onnx")
 # aussi embarquée (--scene teleop_min/scene/rpl_flat_29dof.xml) ; la référence de gate
 # G1/G2 (dx = 13.40 m en 30 s à vx=0.5) est mesurée avec la scène 43dof (réf. M-H).
 DEFAULT_SCENE = os.path.join(_HERE, "scene", "rpl_flat_43dof.xml")
+# Lane rpl (M-RPL) : policy + scène gauntlet par défaut (référence M-D4 :
+# rpl_terrain_29dof_demo4.xml, spawn (0,0,0.78), 3 runs 30 s à vx=0.6 >= 12.271 m, 0 chute)
+DEFAULT_POLICY_RPL = os.path.join(_HERE, "policies", "rpl_holosoma_model_19999.onnx")
+DEFAULT_SCENE_RPL = os.path.join(_HERE, "scene", "rpl_terrain_29dof_demo4.xml")
 DEFAULT_LOG = os.path.join(_HERE, "logs", "run.csv")
 
 
@@ -60,9 +77,11 @@ def make_video(frames_dir: str, out_mp4: str, fps: int = 10) -> bool:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="teleop_min : pilotage G1 29dof fastsac (sim MuJoCo + réel DDS)")
+    p = argparse.ArgumentParser(description="teleop_min : pilotage G1 29dof (sim MuJoCo + réel DDS), lanes fastsac / rpl")
     mode = p.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--sim", action="store_true", help="backend MuJoCo (scène sol plat du package)")
+    mode.add_argument("--sim", action="store_true", help="backend MuJoCo (scène du package)")
+    p.add_argument("--lane", choices=["fastsac", "rpl"], default="fastsac",
+                   help="lane policy : fastsac (défaut, inchangé) ou rpl (escaliers/terrain, sim uniquement)")
     mode.add_argument("--robot", action="store_true",
                       help="backend DDS réel — flag EXPLICITE requis pour toute connexion réseau")
     p.add_argument("--iface", default="", help="interface réseau vers 192.168.123.99/24 (--robot)")
@@ -77,8 +96,10 @@ def main() -> int:
                    help="pad scripté : 'duree:vx,vy,wz;...' ex '30:0.5,0,0' (phases live)")
     p.add_argument("--duration", type=float, default=30.0)
     p.add_argument("--log", default=DEFAULT_LOG)
-    p.add_argument("--scene", default=DEFAULT_SCENE)
-    p.add_argument("--policy", default=DEFAULT_POLICY)
+    p.add_argument("--scene", default=None,
+                   help="scène MuJoCo (défaut selon --lane : rpl_flat_43dof.xml / rpl_terrain_29dof_demo4.xml)")
+    p.add_argument("--policy", default=None,
+                   help="policy ONNX (défaut selon --lane : fastsac_g1_29dof.onnx / rpl_holosoma_model_19999.onnx)")
     p.add_argument("--sim-dt", type=float, default=0.002, help="pas physique sim (500 Hz writer)")
     p.add_argument("--record", default="",
                    help="capture offscreen (frames PNG 10 fps) + mp4 — mode headless/Wayland")
@@ -89,12 +110,24 @@ def main() -> int:
         p.error("--view n'est valide qu'avec --sim")
     if args.record and not args.sim:
         p.error("--record n'est valide qu'avec --sim")
+    if args.lane == "rpl" and args.robot:
+        p.error("--lane rpl est SIM UNIQUEMENT (jamais de --robot : verdict caméra tête fermé M1.5/M1.6)")
     if args.view:
         os.environ.pop("MUJOCO_GL", None)  # onscreen = GLFW, pas EGL headless
 
-    # --- policy fastsac (lane unique du package) : gains kp/kd lus dans les métadonnées ONNX
-    policy = FastsacPolicy(args.policy)
-    kps29, kds29 = policy.kps29, policy.kds29
+    # --- scène/policy par défaut selon la lane (switch à l'arrêt uniquement)
+    lane = args.lane
+    scene = args.scene or (DEFAULT_SCENE_RPL if lane == "rpl" else DEFAULT_SCENE)
+    policy_path = args.policy or (DEFAULT_POLICY_RPL if lane == "rpl" else DEFAULT_POLICY)
+
+    # --- policy : fastsac (gains kp/kd lus dans les métadonnées ONNX) ou rpl (M-RPL)
+    if lane == "rpl":
+        from policy_rpl import RplPolicy  # import local : lane rpl seule dépend de cv2
+        policy = RplPolicy(policy_path)
+        kps29, kds29 = policy.kps29, policy.kds29  # RPL_KP / RPL_KD de policy_rpl.py
+    else:
+        policy = FastsacPolicy(policy_path)
+        kps29, kds29 = policy.kps29, policy.kds29
 
     # --- backend
     if args.robot:
@@ -107,10 +140,16 @@ def main() -> int:
             render_dir = args.record.rsplit(".", 1)[0] + "_frames"
             os.makedirs(render_dir, exist_ok=True)
             os.environ.setdefault("MUJOCO_GL", "egl")  # headless
-        backend = MuJoCoBackend(args.scene, sim_dt=args.sim_dt, spawner=policy.spawn_mujoco,
+        if lane == "rpl" and not args.view:
+            # lane rpl : rendu depth des 2 caméras torse OBLIGATOIRE -> EGL headless
+            os.environ.setdefault("MUJOCO_GL", "egl")
+        backend = MuJoCoBackend(scene, sim_dt=args.sim_dt, spawner=policy.spawn_mujoco,
                                 render_dir=render_dir, render_fps=args.record_fps)
         if args.view:
             backend.enable_view()
+        if lane == "rpl":
+            # RplLane travaille sur (m, d) du backend : bind APRES enable_view (contexte GL)
+            policy.bind_mujoco(backend.m, backend.d)
 
     # --- téléop
     if args.pad == "none":
@@ -164,10 +203,22 @@ def main() -> int:
         print("[RUN] gardien de sécurité ON (off par défaut ; plafonne/annule les consignes "
               "en approche de chute)", flush=True)
 
-    cfg = RuntimeConfig(log_path=args.log)
+    if lane == "rpl":
+        # Clamps lane RPL (contrat M-RPL) : vx ∈ [0, 0.6] avant uniquement, vy = 0
+        # et wz = 0 forcés (pas de recul ni de rotation) ; base_height = 0.75 =
+        # default_cmd_height production de rpl_lane.py (configs/rpl_lane.yaml).
+        # Slew désactivé (taux infini) : consigne directe comme le protocole M-D4
+        # (rpl_segments_headless : cmd = consigne sans rampe) — la lane rpl n'ayant
+        # que vx ≥ 0 (vy = wz = 0), un stop instantané reste sûr (stance).
+        cfg = RuntimeConfig(log_path=args.log, vx_max=0.6,
+                            vy_min=0.0, vy_max=0.0, wz_min=0.0, wz_max=0.0,
+                            base_height=0.75, slew_rate=(1e9, 1e9, 1e9))
+    else:
+        cfg = RuntimeConfig(log_path=args.log)
     rt = Runtime(backend, policy, teleop, kps29, kds29, cfg)
     mode_name = "dds(robot)" if args.robot else "mujoco(sim)"
-    print(f"[RUN] backend={mode_name} pad={args.pad} duration={args.duration}s log={args.log}", flush=True)
+    print(f"[RUN] backend={mode_name} lane={lane} pad={args.pad} duration={args.duration}s "
+          f"scene={os.path.basename(scene)} log={args.log}", flush=True)
     stats = rt.run(args.duration)
     dx = (stats["x_end"] - stats["x0"]) if (stats["x_end"] is not None and stats["x0"] is not None) else None
     dy = (stats["y_end"] - stats["y0"]) if (stats["y_end"] is not None and stats["y0"] is not None) else None

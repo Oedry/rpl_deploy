@@ -97,3 +97,70 @@ La référence `dx = 13.40 m` est mesurée avec la scène `rpl_flat_43dof.xml`
 
 - Mode `--robot` non testé (pas de robot disponible) : backend DDS + mapping.md repris tels quels du runtime validé P7.
 - Le compose est en mode **host display actif** depuis M-FINAL (test G3 humain) : `xvfb-run` n'est plus dans le CMD ; pour un run headless, préfixer la commande de `xvfb-run -a`.
+
+---
+
+# Mission M-RPL — lane RPL (escaliers/terrain, sim uniquement) ajoutée en 100 % additif
+
+Branche `dev/teleop_min_rpl` (basée sur `v0.1-stable`). Deux lanes coexistent,
+switch à l'arrêt uniquement : `--lane fastsac` (défaut, inchangé) / `--lane rpl`.
+
+## Lane RPL (`--lane rpl`, sim uniquement — jamais de `--robot`)
+
+```bash
+~/rpl_deploy/venv/bin/python teleop_min/run.py --sim --lane rpl --view --condition      # démo escaliers à la manette
+~/rpl_deploy/venv/bin/python teleop_min/run.py --sim --lane rpl --pad script --script "30:0.6,0,0" --duration 30   # gate R1
+# docker (image g1_teleop:rpl, opencv ajouté) :
+docker run --rm --network host -v $PWD:/workspace/rpl_teleop_min -w /workspace/rpl_teleop_min \
+    g1_teleop:rpl python3 teleop_min/run.py --sim --lane rpl --pad script --script "30:0.6,0,0" --duration 30
+```
+
+- Scène par défaut `--lane rpl` : `scene/rpl_terrain_29dof_demo4.xml` (parcours gauntlet M-D4,
+  copie depuis `deploy/deploy_mujoco/scene/rpl_terrain_29dof_demo4.xml`, hackathon M-D4).
+- Policy par défaut : `policies/rpl_holosoma_model_19999.onnx` (md5 `5aa61ebbeed1761d15047f78085af39e`,
+  copie de `deploy/deploy_mujoco/policies/`).
+- Clamps lane RPL : `vx ∈ [0, 0.6]` (avant uniquement), `vy = 0`, `wz = 0` forcés (RuntimeConfig lane rpl) ;
+  `vy = 0` est aussi forcé dans la lane elle-même (contrat RPL).
+- Gains PD : `RPL_KP`/`RPL_KD` de `policy_rpl.py` (source retenue = celle qui a produit les
+  références mesurées M-D4 ; le doublon avec `configs/rpl_lane.yaml` est une dette documentée).
+- **Pas de torch ajouté** : `rpl_lane.py` n'importe pas torch (vérifié) — la lane est portée telle quelle,
+  seule dépendance nouvelle : `opencv-python-headless==5.1.0.95` (cv2.resize du depth, pin venv validé).
+  La lane fastsac reste sans torch ni cv2 (import `policy_rpl` local au `--lane rpl`).
+
+## Fichiers M-RPL et provenance
+
+| Fichier | Provenance |
+|---|---|
+| `policy_rpl.py` | copie conforme de `deploy/deploy_mujoco/rpl_lane.py` @ `c07d5fa` (inchangé depuis `a7b4925`, diff vide vérifié) + classe `RplPolicy` ajoutée en fin de fichier (adaptateur interface runtime : reset/step/lane/spawn_mujoco, amorçage lane.step à t=0) |
+| `policies/rpl_holosoma_model_19999.onnx` | `deploy/deploy_mujoco/policies/rpl_holosoma_model_19999.onnx` @ `c07d5fa` (md5 identique) |
+| `scene/rpl_terrain_29dof_demo4.xml` | `deploy/deploy_mujoco/scene/rpl_terrain_29dof_demo4.xml`, hackathon M-D4, branche `dev/deplacement_jambe` @ `c07d5fa` (fichier non commité, md5 `a994cdf164f74ed7efe8323c6f3661ab`) |
+| `run.py` | ajout `--lane {fastsac,rpl}` (défaut fastsac), scènes/policies par défaut par lane, clamps lane rpl, `MUJOCO_GL=egl` pré-posé pour rpl headless |
+| `runtime.py` | UNE ligne neutre pour fastsac : flag `policy.tau_float64` -> couple PD en float64 (lane rpl = fidélité bit-à-bit au harness M-D4, qui écrit `d.ctrl` en float64 ; le cast float32 DDS fait diverger la policy RPL, chute mesurée à t≈17 s). Sans flag, float32 inchangé |
+| `requirements.txt`, `docker/requirements-docker.txt` | + `opencv-python-headless==5.1.0.95` (lane rpl seule) |
+
+Contrat RPL à la lettre (sourcé `policy_rpl.py` = `rpl_lane.py`) : obs 115×5 + depth 2×2592,
+2 caméras torse `cam_front_depth`/`cam_back_depth` fovy 69° pitch ±15° (scène, `g1_29dof_freebase_local.xml:249-250`),
+29 actions, `action_scale 0.25`, spawn (0, 0, 0.78). Gardien OFF par défaut (inchangé).
+
+## Gates M-RPL (résultats)
+
+| Gate | Résultat |
+|---|---|
+| R1 host scripté, scène gauntlet demo4, 3 runs 30 s vx=0.6 | **PASS** — 0 chute, `dx=12.7784 m` ×3 (critère ≥ 12.271 m ; référence M-D4 = 12.778 m, écart 0.003 %) |
+| R2 host `--view --condition`, manette (événements kernel réels), montée des escaliers | **PASS** — 0 chute (`z_min=0.716`, `z` 0.78→1.89 haut des escaliers, `dx=+5.76 m`), **159 changements de consigne**, `pad_alive=1` 1137/1137, **`vx_cmd` min = 0.0000** (recul impossible) |
+| R3 docker headless, même run scripté que R1 | **PASS** — 0 chute, `dx=12.8663 m` ×3, parité conteneur/hôte **0.69 %** (≤ ±2 %) |
+| R4 docker host display, 60 s pilotage escaliers au stick | **PASS** — 0 chute (`z_min=0.637`, `dx=+5.54 m`), 1437 événements js1 kernel réels (fallback js_event), log `logs/R4.csv` |
+| R5 README + git status propre + stable inchangée | **PASS** — `dev/teleop_min_docker` et `v0.1-stable` non touchés (diff vide) |
+
+Opérateur R2/R4 : pas d'humain disponible dans la session — manette virtuelle uinput
+(nommée Xbox, événements `/dev/input/jsX` réels au niveau kernel, lus par le chemin manette
+standard `RealPadTeleop`/`JsRawTeleop`), séquence "avancer jusqu'en haut des escaliers puis stop".
+
+## Limites M-RPL
+
+- Lane RPL = **sim uniquement** (refusée avec `--robot`) : verdict caméra tête fermé par M1.5/M1.6.
+- À la manette, `vx` est plafonné à 0.5 (`STICK_VX` de `teleop.py`, partagé fastsac) : la barrière
+  gauntlet B1 (seuil 22 cm) n'est franchie qu'à vx=0.6 (protocole R1) ; à 0.5 la démo manette s'arrête
+  en haut des escaliers (x≈6), 0 chute.
+- Le run R4 s'est terminé par un segfault GLFW au teardown du viewer (après le `FIN`, stats écrites) —
+  cosmétique, à investiguer si le mode `--view` en conteneur est réutilisé.

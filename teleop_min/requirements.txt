@@ -8,3 +8,4 @@ pygame==2.6.1            # lib manette utilisée par le repo (SDL)
 PyYAML==6.0.3
 imageio==2.37.0          # frames offscreen (mode headless / Wayland)
 imageio-ffmpeg==0.8.2    # assemblage mp4 de la capture headless
+opencv-python-headless==5.1.0.95  # lane RPL uniquement (M-RPL) : cv2.resize du depth dans policy_rpl.py (copie conforme de rpl_lane.py, pas de réécriture) ; pin = venv rpl_deploy validé. Lane fastsac reste sans cv2.

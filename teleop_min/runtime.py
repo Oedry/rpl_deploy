@@ -6,6 +6,14 @@
 # Tout backend est injecté via backend.Backend (read_state/write_cmd/advance).
 # La policy est injectée via policy_homie.HomiePolicy (interface dicts), les gains
 # kps/kds 29 DDL sont passés par l'appelant (issus des configs du repo, cf. mapping.md).
+#
+# CHANGEMENT (mission M-RPL, branche dev/teleop_min_rpl uniquement) : une seule ligne,
+# neutre pour la lane fastsac (attribut absent -> float32, comportement inchangé) —
+# une policy peut poser tau_float64 = True pour que le writer garde le couple PD en
+# float64 dans le lowcmd. Requis pour la lane rpl : le harness de référence M-D4
+# (rpl_segments_headless.py) écrit d.ctrl en float64 ; le cast float32 du couple
+# (artefact du format lowcmd DDS) fait diverger la policy RPL (chaotique) et chute
+# à t≈17 s (mesuré). Voir policy_rpl.RplPolicy.tau_float64.
 """Runtime réel backend-agnostique (M1.7).
 
 Boucle unique, 3 backends possibles (MuJoCo / mock / DDS) :
@@ -196,7 +204,10 @@ class Runtime:
                 cmd = make_lowcmd()
                 cmd["q"] = self.target.astype(np.float32)
                 cmd["dq"] = np.zeros(G1_NUM_MOTOR, dtype=np.float32)
-                cmd["tau"] = tau.astype(np.float32)
+                # M-RPL : lane rpl -> couple PD en float64 (fidélité bit-à-bit au harness
+                # de référence, sim uniquement) ; fastsac -> float32 inchangé (défaut)
+                tau_dtype = np.float64 if getattr(self.policy, "tau_float64", False) else np.float32
+                cmd["tau"] = tau.astype(tau_dtype)
                 cmd["kp"] = self.kps.astype(np.float32)
                 cmd["kd"] = self.kds.astype(np.float32)
                 cmd["mode_machine"] = int(state.get("mode_machine", 0))
