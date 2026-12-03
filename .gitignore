@@ -162,3 +162,6 @@ cython_debug/
 logs
 
 reconstruction/exports/teleop_agent_token
+# Données générées caméra virtuelle (jamais commitées)
+reconstruction/exports/keyframes/
+reconstruction/exports/mesures/
