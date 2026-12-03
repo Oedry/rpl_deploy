@@ -38,6 +38,8 @@
 #     bras G (0.2, 0.2, 0, 0.6, 0, 0, 0), bras D (0.2, -0.2, 0, 0.6, 0, 0, 0).
 #   - kp/kd 29 DDL : lus dans les METADONNÉES ONNX (slot.kp/kd, policy.cpp:151-154),
 #     identiques au joint_stiffness/joint_damping du yaml stair (mesuré, /tmp/inspect_onnx/report.json).
+from __future__ import annotations  # §13 : compat Python 3.8
+
 import ast
 import os
 from types import SimpleNamespace

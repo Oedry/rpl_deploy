@@ -7,6 +7,8 @@
 #   - mode pad scripté (headless) : séquence de phases (durée, consigne, live).
 # L'API est read(now) -> (cmd (vx,vy,wz) bruts, t_last_update) dans la base de temps
 # du backend ; le watchdog du runtime (silence > 0.1 s) s'applique sur t_last_update.
+from __future__ import annotations  # §13 : compat Python 3.8
+
 import os
 import time
 

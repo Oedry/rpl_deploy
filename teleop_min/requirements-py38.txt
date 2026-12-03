@@ -1,0 +1,10 @@
+# §13 : dépendances compatibles Python 3.8 (PC embarqué Ubuntu 20.04) — NE REMPLACE PAS requirements.txt.
+# Versions proposées, NON VÉRIFIÉES ici (env. de test = Python 3.10) : à valider sur le PC embarqué.
+numpy==1.24.4          # dernier numpy avec roues cp38 ; NON VÉRIFIÉ (2.2.6 exige py>=3.10)
+mujoco==3.1.6          # roues cp38 présentes ; NON VÉRIFIÉ
+onnxruntime==1.17.3    # dernier avec roues cp38 ; NON VÉRIFIÉ (1.23.2 exige py>=3.10)
+pygame==2.5.2          # roues cp38 ; NON VÉRIFIÉ (2.6.1 OK py3.10)
+PyYAML==6.0.1          # roue cp38 ; NON VÉRIFIÉ
+imageio==2.31.1        # NON VÉRIFIÉ
+imageio-ffmpeg==0.4.9  # NON VÉRIFIÉ
+# unitree_sdk2py 1.0.1 (git+...@814556d, cf. requirements-robot.txt) : à vérifier sur py3.8 — NON VÉRIFIÉ

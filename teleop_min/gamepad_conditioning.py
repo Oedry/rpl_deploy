@@ -17,6 +17,8 @@
 #   - filtre passe-bas EMA tau=0.15 s (alpha = dt/(tau+dt) ~ 0.118 à 50 Hz) : coupe le
 #     tremblement main (> ~1 Hz) avec un retard < 0.15 s, complémentaire du slew-rate
 #     [3.0, 1.5, 4.0]/s déjà appliqué par le runtime (source controllers/locomotion.py).
+from __future__ import annotations  # §13 : compat Python 3.8
+
 import numpy as np
 
 from limits import VX_MAX, VX_MIN, VY_MAX, VY_MIN, WZ_MAX, WZ_MIN  # §9

@@ -9,6 +9,8 @@
 #   - zone CRITIQUE (z < z_crit ou |roll|/|pitch| > rp_crit) -> consignes à zéro (arrêt)
 #   - zone AVERTISSEMENT (z < z_warn ou |roll|/|pitch| > rp_warn) -> vx plafonné, pas de
 #     latéral ni de rotation (même esprit que le plafond vx du gardien escaliers)
+from __future__ import annotations  # §13 : compat Python 3.8
+
 import numpy as np
 
 from runtime import FALL_Z, FALL_RP, quat_to_rpy
