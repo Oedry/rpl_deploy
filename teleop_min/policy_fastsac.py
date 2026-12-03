@@ -38,6 +38,7 @@
 #     bras G (0.2, 0.2, 0, 0.6, 0, 0, 0), bras D (0.2, -0.2, 0, 0.6, 0, 0, 0).
 #   - kp/kd 29 DDL : lus dans les METADONNÉES ONNX (slot.kp/kd, policy.cpp:151-154),
 #     identiques au joint_stiffness/joint_damping du yaml stair (mesuré, /tmp/inspect_onnx/report.json).
+import ast
 import os
 from types import SimpleNamespace
 
@@ -89,14 +90,24 @@ def quat_rotate_inverse(q, v):
     return (v - w * t + np.cross(qv, t)).astype(np.float32)
 
 
+def check_gains(kps, kds) -> None:
+    """§11 : bornes des gains lus dans l'ONNX : 0 < kp < 300, 0 <= kd < 20."""
+    kps = np.asarray(kps, dtype=np.float64)
+    kds = np.asarray(kds, dtype=np.float64)
+    if not (np.all(kps > 0.0) and np.all(kps < 300.0)):
+        raise RuntimeError(f"[FASTSAC] kp hors bornes (0, 300) : min={kps.min()} max={kps.max()}")
+    if not (np.all(kds >= 0.0) and np.all(kds < 20.0)):
+        raise RuntimeError(f"[FASTSAC] kd hors bornes [0, 20) : min={kds.min()} max={kds.max()}")
+
+
 def load_onnx_metadata(sess) -> dict:
     """kp/kd/dof_names lus dans les métadonnées ONNX (contrat export holosoma).
     via onnxruntime (get_modelmeta().custom_metadata_map) — pas de dépendance onnx."""
     meta = sess.get_modelmeta().custom_metadata_map
     return {
-        "kp": np.array(eval(meta["kp"]), dtype=np.float32),
-        "kd": np.array(eval(meta["kd"]), dtype=np.float32),
-        "dof_names": list(eval(meta["dof_names"])),
+        "kp": np.array(ast.literal_eval(meta["kp"]), dtype=np.float32),      # §11
+        "kd": np.array(ast.literal_eval(meta["kd"]), dtype=np.float32),      # §11
+        "dof_names": list(ast.literal_eval(meta["dof_names"])),               # §11
         "command_ranges": meta.get("command_ranges", ""),
     }
 
@@ -126,6 +137,7 @@ class FastsacPolicy:
         self.kps29 = meta["kp"].copy()   # slot.kp (policy.cpp:151-154) — gains PD writer
         self.kds29 = meta["kd"].copy()
         assert self.kps29.shape == (29,) and self.kds29.shape == (29,)
+        check_gains(self.kps29, self.kds29)   # §11 : bornes, refus de démarrer sinon
 
         self.default_angles = DEFAULT29.copy()
         self.lane = SimpleNamespace(default_angles=self.default_angles)  # interface runtime
