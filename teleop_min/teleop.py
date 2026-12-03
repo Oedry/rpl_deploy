@@ -77,6 +77,7 @@ class RealPadTeleop:
     def __init__(self, index: int = 0):
         import pygame  # import local : pygame n'est pas un backend robot
         os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+        self.stop_requested = False   # §6 : bouton stop = vrai arrêt (amorti + fin)
         self._pygame = pygame
         pygame.init()
         pygame.joystick.init()
@@ -111,6 +112,7 @@ class RealPadTeleop:
                 ly = lx = rx = l2 = 0.0
             stop = (self.pad.get_numbuttons() > BTN_STOP and self.pad.get_button(BTN_STOP)) or l2 > 0.5
             if stop:
+                self.stop_requested = True   # §6 : vrai arrêt, pas seulement consignes nulles
                 cmd = (0.0, 0.0, 0.0)
             else:
                 cmd = (-_shape_axis(ly) * STICK_VX,   # stick G haut -> avancer
@@ -144,6 +146,7 @@ class JsRawTeleop:
         import fcntl
         import os as _os
         import struct
+        self.stop_requested = False   # §6 : bouton stop = vrai arrêt (amorti + fin)
         self._struct = struct
         self._fcntl = fcntl
         self.device = {"path": path, "name": "(lecture directe js)"}
@@ -187,6 +190,7 @@ class JsRawTeleop:
         l2 = self._axes[AX_L2] if len(self._axes) > AX_L2 else 0.0
         stop = (len(self._buttons) > BTN_STOP and self._buttons[BTN_STOP]) or l2 > 0.5
         if stop:
+            self.stop_requested = True   # §6 : vrai arrêt, pas seulement consignes nulles
             cmd = (0.0, 0.0, 0.0)
         else:
             cmd = (-_shape_axis(ly) * STICK_VX,

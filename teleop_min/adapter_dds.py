@@ -7,6 +7,7 @@
 # Toutes les valeurs SDK (topics, types unitree_hg, Mode.PR, mode moteur=1, CRC,
 # mode_machine recopié) viennent de l'exemple officiel g1_low_level_example.py du repo
 # unitree_sdk2_python — cf. mapping.md. Aucune valeur inventée.
+import struct
 import time
 
 import numpy as np
@@ -117,6 +118,8 @@ class DDSBackend(Backend):
             "imu_quaternion": np.asarray(s.imu_state.quaternion, dtype=np.float64),
             "imu_gyroscope": np.asarray(s.imu_state.gyroscope, dtype=np.float64),
             "imu_accelerometer": np.asarray(s.imu_state.accelerometer, dtype=np.float64),
+            # §6 : décodage L2+B identique au garde (octets 2-3 de wireless_remote)
+            "remote_keys": struct.unpack_from("<H", bytes(s.wireless_remote), 2)[0],
             "joint_q": np.array([s.motor_state[i].q for i in range(G1_NUM_MOTOR)], dtype=np.float64),
             "joint_dq": np.array([s.motor_state[i].dq for i in range(G1_NUM_MOTOR)], dtype=np.float64),
             "mode_machine": int(s.mode_machine),  # recopié dans chaque cmd (exemple SDK)

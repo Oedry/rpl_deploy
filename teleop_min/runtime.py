@@ -38,6 +38,7 @@ FALL_Z = 0.30
 FALL_RP = 0.8
 RAMP_S = 3.0    # §4 : montée progressive depuis la pose mesurée
 STAB_S = 2.0    # §4 : stabilisation à vitesse nulle avant d'accepter la manette
+BIT_L2, BIT_B = 5, 9   # §6 : octets 2-3 de wireless_remote (même codage que le garde)
 
 
 @dataclass
@@ -93,6 +94,7 @@ class Runtime:
         self.events: list[str] = []
         self._lowstate_lost_since: float | None = None
         self._started = False              # §2 : premier lowstate reçu
+        self.stop_flag = {"flag": False}   # §6 : arrêt demandé (signal / bouton manette)
         self.q_start: np.ndarray | None = None   # §4 : pose mesurée au 1er lowstate
         self._policy_started = False             # §4 : reset fait après la montée
         self._pad_silent_since: float | None = None
@@ -151,6 +153,16 @@ class Runtime:
                 break
             if getattr(self.backend, "should_stop", False):  # ex. fenêtre --view fermée
                 self._event("arrêt demandé par le backend (fenêtre fermée)", now)
+                break
+            if self.stop_flag["flag"]:       # §6 : signal SIGINT/SIGTERM/SIGHUP
+                self._event("arrêt demandé (signal)", now)
+                break
+            if getattr(self.teleop, "stop_requested", False):  # §6 : bouton stop manette
+                self._event("arrêt manette (bouton stop) -> amorti, fin", now)
+                break
+            rk = int(state.get("remote_keys", 0)) if state is not None else 0
+            if rk & (1 << BIT_L2) and rk & (1 << BIT_B):       # §6 : L2+B télécommande Unitree
+                self._event("L2+B télécommande -> arrêt d'urgence", now)
                 break
 
             # --- watchdog lowstate : perte -> tenue puis stop
@@ -278,6 +290,13 @@ class Runtime:
         if self._csv_f is not None:
             self._csv_f.close()
         return stats
+
+    def shutdown(self, duree: float = 1.0) -> None:
+        """§6 : amorti (~1 s) même sur exception : commande d'amorti à 500 Hz."""
+        fin = time.monotonic() + duree
+        while time.monotonic() < fin:
+            self.backend.write_cmd(make_damping_cmd())
+            time.sleep(self.cfg.write_dt)
 
     def close(self) -> None:
         if self._csv_f is not None:

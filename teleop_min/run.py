@@ -19,6 +19,7 @@
 #   - --gardian : gardien de sécurité optionnel, OFF par défaut.
 import argparse
 import os
+import signal
 import subprocess
 import sys
 
@@ -168,15 +169,28 @@ def main() -> int:
     rt = Runtime(backend, policy, teleop, kps29, kds29, cfg)
     mode_name = "dds(robot)" if args.robot else "mujoco(sim)"
     print(f"[RUN] backend={mode_name} pad={args.pad} duration={args.duration}s log={args.log}", flush=True)
-    stats = rt.run(args.duration)
+    # §6 : signaux -> stop_flag. TODO phase 4 : signaux en mode DDS — le garde installera
+    # ses propres handlers SIGINT/SIGTERM/SIGHUP dans demarrer() ; ne pas les écraser
+    # en --robot (les nôtres ne servent qu'en sim).
+    stop = {"flag": False}
+    def _on_signal(signum, frame):
+        stop["flag"] = True
+    if not args.robot:
+        for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(s, _on_signal)
+    rt.stop_flag = stop
+    try:
+        stats = rt.run(args.duration)
+    finally:
+        rt.shutdown()      # §6 : amorti ~1 s, même sur exception
+        rt.close()
+        teleop.close()
     dx = (stats["x_end"] - stats["x0"]) if (stats["x_end"] is not None and stats["x0"] is not None) else None
     dy = (stats["y_end"] - stats["y0"]) if (stats["y_end"] is not None and stats["y0"] is not None) else None
     print(f"[RUN] FIN fallen={stats['fallen']} z_min={stats['z_min']} "
           f"rp_max={stats['rp_max']:.3f} ticks={stats['ticks']} "
           f"dx={dx if dx is None else round(dx, 4)} dy={dy if dy is None else round(dy, 4)}",
           flush=True)
-    rt.close()
-    teleop.close()
 
     if args.record:
         frames = args.record.rsplit(".", 1)[0] + "_frames"

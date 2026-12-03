@@ -16,7 +16,7 @@ class FakeDDSBackend:
 
     def __init__(self, tick_ms=0, lowstate_after=float("inf"),
                  lowstate_freeze_after=None, lowstate_drop_after=None,
-                 joint_q=None, base_z=0.74):
+                 joint_q=None, base_z=0.74, remote_keys=0, base_quat=None):
         self.tick_ms = tick_ms
         self.lowstate_after = lowstate_after
         self.lowstate_freeze_after = lowstate_freeze_after
@@ -29,6 +29,8 @@ class FakeDDSBackend:
         self.joint_q = (np.zeros(G1_NUM_MOTOR) if joint_q is None
                         else np.asarray(joint_q, dtype=np.float64))
         self.base_z = base_z
+        self.remote_keys = remote_keys
+        self.base_quat = base_quat
         self.should_stop = False
 
     def read_state(self):
@@ -45,16 +47,19 @@ class FakeDDSBackend:
         st = {
             "t": t,
             "base_pos": np.array([0.0, 0.0, self.base_z]),
-            "base_quat": np.array([1.0, 0.0, 0.0, 0.0]),
+            "base_quat": (np.array([1.0, 0.0, 0.0, 0.0]) if self.base_quat is None
+                          else np.asarray(self.base_quat, dtype=np.float64)),
             "base_lin_vel": np.zeros(3),
             "base_ang_vel": np.zeros(3),
-            "imu_quaternion": np.array([1.0, 0.0, 0.0, 0.0]),
+            "imu_quaternion": (np.array([1.0, 0.0, 0.0, 0.0]) if self.base_quat is None
+                               else np.asarray(self.base_quat, dtype=np.float64)),
             "imu_gyroscope": np.zeros(3),
             "imu_accelerometer": np.array([0.0, 0.0, -9.81]),
             "joint_q": self.joint_q.copy(),
             "joint_dq": np.zeros(G1_NUM_MOTOR),
             "mode_machine": 0,
             "has_base_pos": True,
+            "remote_keys": self.remote_keys,
         }
         self._frozen = st
         return st
