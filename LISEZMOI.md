@@ -1,5 +1,8 @@
 # deploy_mujoco + lane RPL — guide de lancement
 
+> Conteneurs Docker (simulation, reconstruction, téléop web) : voir
+> `README_CONTENEURS.md` à la racine du dépôt.
+
 Package autonome : MuJoCo 3.17 + policy RPL (ONNX) sur robot G1 29 dof.
 Arborescence à conserver telle quelle (le dossier `unitree_rl_gym/` est utilisé
 via `PYTHONPATH=../..` pour résoudre `LEGGED_GYM_ROOT_DIR` dans les configs).
