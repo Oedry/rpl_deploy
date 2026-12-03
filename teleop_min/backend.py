@@ -68,6 +68,13 @@ def make_lowcmd() -> dict:
     }
 
 
+def make_damping_cmd(kd: float = 3.0) -> dict:
+    """Commande d'amorti (§2) : q=dq=tau=kp=0, kd>0 -> le robot s'affaisse doucement."""
+    cmd = make_lowcmd()
+    cmd["kd"] = np.full(G1_NUM_MOTOR, kd, dtype=np.float32)
+    return cmd
+
+
 class Backend:
     """Interface que tout backend doit implémenter (injectée dans runtime.Runtime)."""
 

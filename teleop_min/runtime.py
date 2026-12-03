@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from backend import G1_NUM_MOTOR, make_lowcmd
+from backend import G1_NUM_MOTOR, make_damping_cmd, make_lowcmd
 
 # Seuils de chute identiques aux tests M1 headless (test_all_moves_headless.py) :
 #   z < 0.30 m ou |roll| > 0.8 ou |pitch| > 0.8  -> chute
@@ -49,7 +49,8 @@ class RuntimeConfig:
     wz_min: float = -0.8
     wz_max: float = 0.8
     pad_silence_s: float = 0.10        # watchdog manette
-    lowstate_hold_s: float = 0.5       # tenue après perte lowstate, puis zéro
+    lowstate_hold_s: float = 0.5       # tenue après perte lowstate, puis amorti + fin (§2)
+    start_wait_max_s: float = 10.0     # §2 : délai max d'attente du premier lowstate
     base_height: float = 0.74          # height_cmd homie (config homie_lane_43dof.yaml)
     # Slew des consignes (mêmes taux que le harness validé M1, source :
     # deploy/deploy_mujoco/controllers/locomotion.py RATE = [3.0, 1.5, 4.0] /s)
@@ -89,6 +90,7 @@ class Runtime:
         self.tick = 0
         self.events: list[str] = []
         self._lowstate_lost_since: float | None = None
+        self._started = False              # §2 : premier lowstate reçu
         self._pad_silent_since: float | None = None
         self._pad_last_spoke: float | None = None
         self._csv_f = None
@@ -152,8 +154,10 @@ class Runtime:
                 held = now - self._lowstate_lost_since
                 if held > cfg.lowstate_hold_s:
                     self.cmd[:] = 0.0
-                    self._event(f"LOWSTATE PERDU > {cfg.lowstate_hold_s}s -> consignes zéro (stop)", now)
+                    self._event(f"LOWSTATE PERDU > {cfg.lowstate_hold_s}s -> amorti, fin", now)
+                    break
             else:
+                self._started = True
                 if self._lowstate_lost_since is not None:
                     self._event("lowstate rétabli", now)
                 self._lowstate_lost_since = None
@@ -201,8 +205,16 @@ class Runtime:
                 cmd["mode_machine"] = int(state.get("mode_machine", 0))
                 self.backend.write_cmd(cmd)
             else:
-                # lowstate perdu : on écrit quand même la tenue (robot réel) ou rien (sim)
-                self.backend.write_cmd(self._hold_lowcmd())
+                # §2 : rien n'est publié avant le premier lowstate (attente bornée) ;
+                # lowstate perdu ensuite -> commande d'amorti
+                if not self._started:
+                    if now > cfg.start_wait_max_s:
+                        self._event(f"aucun lowstate après {cfg.start_wait_max_s:.0f} s -> abandon", now)
+                        break
+                    self.backend.advance(cfg.write_dt)
+                    self.tick += 1
+                    continue
+                self.backend.write_cmd(make_damping_cmd())
 
             self.backend.advance(cfg.write_dt)
             self.tick += 1
@@ -248,11 +260,6 @@ class Runtime:
         if self._csv_f is not None:
             self._csv_f.close()
         return stats
-
-    def _hold_lowcmd(self) -> dict:
-        cmd = make_lowcmd()
-        cmd["q"] = self.target.astype(np.float32)
-        return cmd
 
     def close(self) -> None:
         if self._csv_f is not None:

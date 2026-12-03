@@ -15,10 +15,12 @@ class FakeDDSBackend:
     name = "fake-dds"
 
     def __init__(self, tick_ms=0, lowstate_after=float("inf"),
-                 lowstate_freeze_after=None, joint_q=None, base_z=0.74):
+                 lowstate_freeze_after=None, lowstate_drop_after=None,
+                 joint_q=None, base_z=0.74):
         self.tick_ms = tick_ms
         self.lowstate_after = lowstate_after
         self.lowstate_freeze_after = lowstate_freeze_after
+        self.lowstate_drop_after = lowstate_drop_after
         self._reads = 0
         self._frozen = None
         self._t0 = time.monotonic()
@@ -33,6 +35,9 @@ class FakeDDSBackend:
         self._reads += 1
         if self._reads <= self.lowstate_after:
             return None
+        if (self.lowstate_drop_after is not None
+                and self._reads > self.lowstate_drop_after):
+            return None  # perte du lowstate (§8)
         if (self.lowstate_freeze_after is not None
                 and self._reads > self.lowstate_freeze_after):
             return self._frozen  # état figé (bug §8 simulé)
