@@ -129,3 +129,27 @@ Ne PAS utiliser `g1_29dof_freebase_local.xml` / `g1_43dof_freebase_local.xml`
 comme scène principale : ce sont des modèles robot seuls, **sans sol** -> le
 robot tombe dans le vide. Elles ne servent que via `<include>` par les scènes
 terrain.
+
+## 7. Contrôleur alternatif fastsac (29 DDL, sans recul)
+
+`configs/fastsac_43dof.yaml` sélectionne la policy **fastsac**
+(`holosoma g1-29dof-loco`) à la place de RPL : `format: "fastsac"`. RPL reste le
+défaut et n'est pas modifié. Détails complets : `deploy/deploy_mujoco/docs/FASTSAC_INTEGRATION.md`.
+
+```bash
+# terrain (défaut de la config)
+docker compose -f deploy/deploy_mujoco/docker/compose.yaml run --rm \
+  -e PAD_ALLOW_NO_PAD=1 g1_simulation \
+  xvfb-run -a python3 run_sim.py configs/fastsac_43dof.yaml --only all
+```
+
+Différences avec RPL :
+- **pas de recul** : vx clampé à [0, 0,5] m/s (manette arrière = stance) ;
+- **pas d'accroupissement ni de waist** (commandes ignorées, avertissement au
+  premier appel) et pas de flag stand ;
+- **frein de station OFF par défaut** (le bouton X de la manette le réactive) :
+  le frein émet des consignes ±0,15 m/s qui feraient piétiner la policy fastsac ;
+- **gains PD lus dans l'ONNX** (kp 14-99, kd 0,9-6,3) et vérifiés contre le YAML
+  au démarrage — ne pas copier les gains RPL ;
+- mesure RTF : fastsac est légèrement plus rapide que RPL ; la lenteur de simu
+  vient du viewer (voir `SIM_VIEWER_SYNC_POLICY=1` dans FASTSAC_INTEGRATION.md).

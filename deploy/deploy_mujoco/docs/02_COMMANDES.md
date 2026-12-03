@@ -178,3 +178,19 @@ par `command_waist_dofs[0]` (yaw de taille), pas par un joint de cou.
   (pas de sol) ; passer par `rpl_terrain_*.xml` ou `PAD_SCENE=rico_scene_g1_*_static.xml`.
 - Robot instable en 43 dof → vérifier que `scene/g1_43dof_freebase_local.xml` est
   bien la version patchée (doigts 0,01 kg, gant `rubber_hand` sans geom, masse 2,5 kg).
+
+## Contrôleur fastsac (format: "fastsac", 29 DDL)
+
+```bash
+python3 run_sim.py configs/fastsac_43dof.yaml --only all          # terrain
+PAD_SCENE=scene/rpl_terrain_43dof.xml PAD_SPAWN_XY="0,0" python3 run_sim.py configs/fastsac_43dof.yaml
+PAD_SPAWN_XY="32,0" python3 run_sim.py configs/fastsac_43dof.yaml  # métro rico
+```
+
+Différences avec RPL (détail + mesures : `docs/FASTSAC_INTEGRATION.md`) :
+- **pas de recul** : vx clampé à [0, 0,5] m/s ; vy ±0,4 ; wz ±0,8 ;
+- **pas de crouch / waist / stand** : les flèches `↑/↓` et `Y/LB` n'ont aucun
+  effet (avertissement unique `[FASTSAC]`) ; en mode manip (`B`), cmd=0 = stance ;
+- **frein de station OFF par défaut** (bouton X pour le réactiver) ;
+- **gains PD depuis l'ONNX** (`kp/kd` en métadonnées, vérifiés vs YAML) ;
+- limite connue : dérive latérale ~0,2-0,3 m/s à pleine vitesse sur terrain.
