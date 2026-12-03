@@ -1,0 +1,49 @@
+# fastsac_43dof.yaml — contrôleur fastsac (holosoma g1-29dof-loco) sur la scène terrain 43 DDL.
+# Sélection : format: "fastsac" (run_sim.py -> LocomotionController -> FastsacLane).
+# La config RPL (rpl_lane_43dof.yaml) reste inchangée et fonctionnelle.
+#
+# Différences contractuelles avec RPL (voir docs/FASTSAC_INTEGRATION.md) :
+#   - PAS de recul : vx clampé à [0, 0.5] m/s (policy non validée en arrière) ;
+#   - PAS de crouch (hauteur), pas de waist, pas de flag stand (ignorés par FastsacLane) ;
+#   - frein de station OFF par défaut (locomotion.py) : ses consignes correctives
+#     (±0.15 m/s) provoqueraient un piétinement continu (seuil stance fastsac = 0.01) ;
+#   - gains PD = MÉTADONNÉES ONNX (kp/kd, 29 valeurs) — vérifiés par FastsacLane,
+#     erreur explicite si le YAML diverge. Ne PAS copier les gains RPL.
+
+format: fastsac
+
+camera_name: head_camera
+
+policy_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/policies/fastsac_g1_29dof.onnx"
+xml_path: "{LEGGED_GYM_ROOT_DIR}/deploy/deploy_mujoco/scene/rpl_terrain_43dof.xml"
+
+# 500 Hz physique x décimation 10 = boucle policy 50 Hz (contrat fastsac rl_rate=50)
+simulation_dt: 0.002
+control_decimation: 10
+
+# PD 29 dof — EXTRAITS des métadonnées ONNX (kp/kd, onnxruntime custom_metadata_map).
+kps: [40.179238471, 99.098427777, 40.179238471, 99.098427777, 28.501246196, 28.501246196, 40.179238471, 99.098427777, 40.179238471, 99.098427777, 28.501246196, 28.501246196, 40.179238471, 28.501246196, 28.501246196, 14.250623098, 14.250623098, 14.250623098, 14.250623098, 14.250623098, 16.778327481, 16.778327481, 14.250623098, 14.250623098, 14.250623098, 14.250623098, 14.250623098, 16.778327481, 16.778327481]
+kds: [2.557889765, 6.308801854, 2.557889765, 6.308801854, 1.814445687, 1.814445687, 2.557889765, 6.308801854, 2.557889765, 6.308801854, 1.814445687, 1.814445687, 2.557889765, 1.814445687, 1.814445687, 0.907222843, 0.907222843, 0.907222843, 0.907222843, 0.907222843, 1.068141502, 1.068141502, 0.907222843, 0.907222843, 0.907222843, 0.907222843, 0.907222843, 1.068141502, 1.068141502]
+
+# Pose par défaut fastsac (DEFAULT29 de policy_fastsac.py, yaml g1-29dof-loco:6-8) :
+# jambes (-0.312, 0, 0, 0.669, -0.363, 0) x2, taille 0, bras G (0.2, 0.2, 0, 0.6, 0, 0, 0),
+# bras D (0.2, -0.2, 0, 0.6, 0, 0, 0). DIFFÉRENTE de la pose STAND RPL.
+default_angles: [-0.312, 0.0, 0.0, 0.669, -0.363, 0.0, -0.312, 0.0, 0.0, 0.669, -0.363, 0.0, 0.0, 0.0, 0.0, 0.2, 0.2, 0.0, 0.6, 0.0, 0.0, 0.0, 0.2, -0.2, 0.0, 0.6, 0.0, 0.0, 0.0]
+
+# Scales du contrat fastsac (obs construite par FastsacPolicy, scales internes) ;
+# ces clés sont lues par LocomotionController pour l'interface commune.
+ang_vel_scale: 1.0
+dof_pos_scale: 1.0
+dof_vel_scale: 1.0
+action_scale: 0.25
+cmd_scale: [1.0, 1.0, 1.0]
+
+num_actions: 29
+num_obs: 100
+
+# Plages validées côté source : vx [0, 0.5] (pas de recul), vy [-0.4, 0.4], wz [-0.8, 0.8]
+max_cmd: [0.5, 0.4, 0.8]
+
+# Spawn au sol (FastsacLane.spawn, descente jusqu'au contact) ; PAD_SPAWN_XY prioritaire
+spawn_z: 0.82
+spawn_xy: [0.0, 0.0]
