@@ -33,7 +33,7 @@ from .reachability import validate_reachability
 from .virtual_robot import VirtualRobot
 
 DEFAULTS = {
-    "settle_s": 1.0,        # délai avant capture (à remplacer par la mesure C.2)
+    "settle_s": 2.0,        # délai avant capture (mesure C.2 : stabilisation 1.5-1.76 s)
     "burst": 3,             # taille de rafale
     "collision_margin_m": 0.02,
     "noise": None,          # dict d'overrides DepthNoiseModel ; None = bruit OFF

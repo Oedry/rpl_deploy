@@ -1,0 +1,22 @@
+# Tolérances d'erreur d'arrivée (contrainte e) — REMPLACÉES par les mesures C.2.
+#
+# Source : virtual_camera/benchmarks/mesure_marche_fastsac.py, plan 1.0/1.5/2.0 m,
+# 5 répétitions chacun, vx=0.2 m/s (résultats JSON :
+# reconstruction/exports/mesures/c2_marche_vx02.json).
+# La simulation étant déterministe, la DISPERSION est nulle ; les valeurs
+# couvrent l'erreur SYSTÉMATIQUE mesurée (surplus de marche, dérive de yaw,
+# roll/pitch à l'arrêt) + marge. La variabilité du robot RÉEL est INCONNUE
+# (aucune donnée) : à recaler dès que des mesures réelles existent.
+#
+# Mesures C.2 (max sur les 3 cibles, sim déterministe) :
+#   surplus x : +0.044 à +0.100 m  -> tolérance 0.12 m (mesure 0.100 + marge)
+#   yaw       : +0.096 à +0.168 rad -> tolérance 0.20 rad (mesure 0.168 + marge)
+#   roll      : -0.007 à +0.037 rad ; pitch : +0.027 à +0.056 rad
+#                                  -> tolérance 0.08 rad (mesure 0.056 + marge)
+#   z         : 0.748 à 0.757 m (variation ~0.009 m) -> tolérance 0.03 m conservée
+x_m: 0.12
+y_m: 0.12
+yaw_rad: 0.20
+roll_rad: 0.08
+pitch_rad: 0.08
+z_m: 0.03
