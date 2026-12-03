@@ -96,17 +96,30 @@ class MuJoCoBackend(Backend):
         }
 
     def write_cmd(self, cmd: dict) -> None:
-        """Même mécanisme que run_sim + lane homie : tau PD -> ctrl[indices validés]."""
-        tau = np.asarray(cmd["tau"], dtype=np.float64)
+        """§1 : mémorise la commande ; le couple moteur est recalculé à chaque
+        mj_step dans advance() (loi moteur kp*(q_des-q)+kd*(dq_des-dq)+tau)."""
+        self._last_cmd = cmd
+
+    def _motor_law_tau(self) -> np.ndarray:
+        """Loi du driver moteur, appliquée à la pose courante (comme le réel)."""
+        cmd = self._last_cmd
+        q = self.d.qpos[self.qposadr]
+        dq = self.d.qvel[self.dofadr]
+        tau = (np.asarray(cmd["kp"], dtype=np.float64) * (np.asarray(cmd["q"], dtype=np.float64) - q)
+               + np.asarray(cmd["kd"], dtype=np.float64) * (np.asarray(cmd["dq"], dtype=np.float64) - dq)
+               + np.asarray(cmd["tau"], dtype=np.float64))
         if self.clip_torque:
             lo = self.m.actuator_ctrlrange[self.ctrl_idx, 0]
             hi = self.m.actuator_ctrlrange[self.ctrl_idx, 1]
             tau = np.clip(tau, lo, hi)
-        self.d.ctrl[:] = 0.0
-        self.d.ctrl[self.ctrl_idx] = tau   # base libre (ctrl 0-5) laissée à 0
+        return tau
 
     def advance(self, dt: float) -> None:
         # timestep == dt (0.002) : un mj_step = un tick writer 500 Hz, déterministe
+        if getattr(self, "_last_cmd", None) is not None:
+            tau = self._motor_law_tau()
+            self.d.ctrl[:] = 0.0
+            self.d.ctrl[self.ctrl_idx] = tau   # base libre (ctrl 0-5) laissée à 0
         mujoco.mj_step(self.m, self.d)
         self._tick += 1
         if self._renderer is not None and self._tick % self._render_every == 0:

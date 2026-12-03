@@ -188,15 +188,14 @@ class Runtime:
                     else:
                         self.target[:] = self.policy.step(state, self.cmd, base_height=cfg.base_height)
 
-            # --- writer 500 Hz : PD sur les 29 moteurs, cible tenue entre les ticks
+            # --- writer 500 Hz : PD dans le MOTEUR (§1) : tau=0 côté PC, la loi
+            # kp*(q_des-q)+kd*(dq_des-dq)+tau est calculée par le driver (réel) ou
+            # à chaque mj_step (sim, voir adapter_mujoco.advance)
             if lowstate_ok:
-                q = np.asarray(state["joint_q"], dtype=np.float64)
-                dq = np.asarray(state["joint_dq"], dtype=np.float64)
-                tau = self.kps * (self.target - q) - self.kds * dq
                 cmd = make_lowcmd()
                 cmd["q"] = self.target.astype(np.float32)
                 cmd["dq"] = np.zeros(G1_NUM_MOTOR, dtype=np.float32)
-                cmd["tau"] = tau.astype(np.float32)
+                cmd["tau"] = np.zeros(G1_NUM_MOTOR, dtype=np.float32)
                 cmd["kp"] = self.kps.astype(np.float32)
                 cmd["kd"] = self.kds.astype(np.float32)
                 cmd["mode_machine"] = int(state.get("mode_machine", 0))
