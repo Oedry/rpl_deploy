@@ -37,8 +37,10 @@ from limits import VX_MAX, VX_MIN, VY_MAX, VY_MIN, WZ_MAX, WZ_MIN  # §9 : borne
 #   z < 0.30 m ou |roll| > 0.8 ou |pitch| > 0.8  -> chute
 FALL_Z = 0.30
 FALL_RP = 0.8
-RAMP_S = 3.0    # §4 : montée progressive depuis la pose mesurée
-STAB_S = 2.0    # §4 : stabilisation à vitesse nulle avant d'accepter la manette
+RAMP_S = 3.0    # §4 révisé : rampe UNIQUEMENT avec --ramp-suspendu (robot suspendu, pieds décollés)
+STAB_S = 2.0    # §4 révisé : stabilisation à vitesse nulle avant d'accepter la manette
+POSE_OK_RAD = 0.15   # §4 révisé : écart max |q_mesuré - défaut| pour démarrer sans rampe
+                     # valeur provisoire, à calibrer par la mesure réelle en C1
 BIT_L2, BIT_B = 5, 9   # §6 : octets 2-3 de wireless_remote (même codage que le garde)
 
 
@@ -55,6 +57,7 @@ class RuntimeConfig:
     pad_silence_s: float = 0.10        # watchdog manette
     lowstate_hold_s: float = 0.5       # tenue après perte lowstate, puis amorti + fin (§2)
     start_wait_max_s: float = 10.0     # §2 : délai max d'attente du premier lowstate
+    ramp_suspendu: bool = False        # §4 révisé : rampe 3 s UNIQUEMENT si robot suspendu (--ramp-suspendu)
     base_height: float = 0.74          # height_cmd homie (config homie_lane_43dof.yaml)
     # Slew des consignes (mêmes taux que le harness validé M1, source :
     # deploy/deploy_mujoco/controllers/locomotion.py RATE = [3.0, 1.5, 4.0] /s)
@@ -97,7 +100,8 @@ class Runtime:
         self._started = False              # §2 : premier lowstate reçu
         self.stop_flag = {"flag": False}   # §6 : arrêt demandé (signal / bouton manette)
         self.q_start: np.ndarray | None = None   # §4 : pose mesurée au 1er lowstate
-        self._policy_started = False             # §4 : reset fait après la montée
+        self._policy_started = False             # §4 : reset fait au 1er tick utile
+        self._pose_refusee = False               # §4 révisé : d >= POSE_OK_RAD sans --ramp-suspendu
         self._pad_silent_since: float | None = None
         self._pad_last_spoke: float | None = None
         self._csv_f = None
@@ -208,19 +212,34 @@ class Runtime:
                 self.cmd[:] = slew_toward(self.cmd, self._clamp_cmd(raw), cfg.slew_rate,
                                           cfg.write_dt)
 
-            # --- §4 : montée de RAMP_S depuis la pose mesurée, consignes à zéro,
-            # puis STAB_S de stabilisation (policy active, vitesse nulle) avant la manette
+            # --- §4 révisé : au 1er lowstate, d = max|q_mesuré - défaut| (ordre DDS 0..28).
+            # d < POSE_OK_RAD -> démarrage direct (policy dès le 1er tick utile, cmd=0
+            # pendant STAB_S). d >= POSE_OK_RAD -> REFUS sans --ramp-suspendu (robot debout
+            # au sol : une rampe sans policy le ferait tomber). Rampe 3 s seulement si
+            # --ramp-suspendu (robot entièrement suspendu, pieds décollés).
             if lowstate_ok:
                 if self.q_start is None:
                     self.q_start = np.asarray(state["joint_q"], dtype=np.float64).copy()
-                if now < RAMP_S:
+                    d = float(np.abs(self.q_start - self.policy.lane.default_angles).max())
+                    if not cfg.ramp_suspendu and d >= POSE_OK_RAD:
+                        self._event(f"pose trop éloignée de la pose par défaut (d={d:.3f} rad) : "
+                                    f"placer le robot dans la pose par défaut, ou relancer avec "
+                                    f"--ramp-suspendu SI le robot est entièrement suspendu, "
+                                    f"pieds décollés", now)
+                        self._pose_refusee = True
+                        break   # aucune commande n'est lancée
+                    if cfg.ramp_suspendu:
+                        self._event("rampe appliquée (robot déclaré suspendu)", now)
+                    else:
+                        self._event(f"pose OK (d={d:.3f}), démarrage direct", now)
+                if cfg.ramp_suspendu and now < RAMP_S:
                     a = now / RAMP_S
                     self.target[:] = (1 - a) * self.q_start + a * self.policy.lane.default_angles
                     self.cmd[:] = 0.0
                 elif not self._policy_started:
                     self.policy.reset(state, self.cmd, base_height=cfg.base_height)
                     self._policy_started = True
-                elif now < RAMP_S + STAB_S:
+                elif now < STAB_S:
                     if self.tick % decim == 0:
                         self.target[:] = self.policy.step(state, self.cmd, base_height=cfg.base_height)
                     self.cmd[:] = 0.0
@@ -297,6 +316,7 @@ class Runtime:
             "x0": x0, "y0": y0, "yaw0": yaw0,
             "x_end": x_end, "y_end": y_end,
             "pad_zero_latency_s": pad_zero_latency,
+            "pose_refusee": self._pose_refusee,   # §4 révisé : code retour 2
             "events": list(self.events),
         }
         if self._csv_f is not None:

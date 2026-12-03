@@ -93,6 +93,10 @@ def main() -> int:
     p.add_argument("--record", default="",
                    help="capture offscreen (frames PNG 10 fps) + mp4 — mode headless/Wayland")
     p.add_argument("--record-fps", type=int, default=10)
+    p.add_argument("--ramp-suspendu", action="store_true",
+                   help="§4 révisé : applique la rampe de 3 s depuis la pose mesurée — UNIQUEMENT "
+                        "si le robot est entièrement suspendu (pieds décollés). Ne jamais "
+                        "utiliser avec le robot debout au sol.")
     args = p.parse_args()
 
     if args.view and not args.sim:
@@ -174,7 +178,7 @@ def main() -> int:
         print("[RUN] gardien de sécurité ON (off par défaut ; plafonne/annule les consignes "
               "en approche de chute)", flush=True)
 
-    cfg = RuntimeConfig(log_path=args.log)
+    cfg = RuntimeConfig(log_path=args.log, ramp_suspendu=args.ramp_suspendu)  # §4 révisé
     rt = Runtime(backend, policy, teleop, kps29, kds29, cfg)
     mode_name = "dds(robot)" if args.robot else "mujoco(sim)"
     print(f"[RUN] backend={mode_name} pad={args.pad} duration={args.duration}s log={args.log}", flush=True)
@@ -226,6 +230,8 @@ def main() -> int:
         ok = make_video(frames, args.record, fps=args.record_fps)
         print(f"[RUN] vidéo headless : {args.record} {'OK' if ok else 'ÉCHEC'}"
               f" (frames dans {frames}/)", flush=True)
+    if stats.get("pose_refusee"):   # §4 révisé : pose trop éloignée sans --ramp-suspendu
+        return 2
     return 0 if not stats["fallen"] else 1
 
 
