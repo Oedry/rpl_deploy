@@ -90,7 +90,7 @@ class DDSBackend(Backend):
         if s is None:
             return None  # watchdog lowstate du runtime (perte -> tenue puis stop)
         return {
-            "t": float(s.tick) / 1000.0 if hasattr(s, "tick") else self._lowstate_t,
+            "t": time.monotonic(),   # §3 : horloge monotone locale, le runtime rend relatif
             "base_pos": np.zeros(3),  # non exposé par LowState_ hg (pas de base odom) -> neutre
             "base_quat": np.asarray(s.imu_state.quaternion, dtype=np.float64),  # w,x,y,z
             "base_lin_vel": np.zeros(3),

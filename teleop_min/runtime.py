@@ -136,9 +136,13 @@ class Runtime:
         x0 = y0 = yaw0 = None
         x_end = y_end = None
         t_end = duration_s
+        t0 = None   # §3 : base de temps relative au lancement du runtime
         while True:
             state = self.backend.read_state()
-            now = float(state["t"]) if state is not None else (self.tick * cfg.write_dt)
+            raw_t = float(state["t"]) if state is not None else None
+            if raw_t is not None and t0 is None:
+                t0 = raw_t
+            now = (raw_t - t0) if (raw_t is not None and t0 is not None) else (self.tick * cfg.write_dt)
             if now >= t_end:
                 break
             if getattr(self.backend, "should_stop", False):  # ex. fenêtre --view fermée
