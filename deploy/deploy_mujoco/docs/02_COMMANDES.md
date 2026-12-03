@@ -194,3 +194,39 @@ Différences avec RPL (détail + mesures : `docs/FASTSAC_INTEGRATION.md`) :
 - **frein de station OFF par défaut** (bouton X pour le réactiver) ;
 - **gains PD depuis l'ONNX** (`kp/kd` en métadonnées, vérifiés vs YAML) ;
 - limite connue : dérive latérale ~0,2-0,3 m/s à pleine vitesse sur terrain.
+
+## Capteurs sim + caméra virtuelle (additif, tout OFF par défaut)
+
+Variables d'environnement de `ros2_sensors.py` (activé par `SIM_ROS2_SENSORS=1`) :
+
+| Variable | Effet |
+|---|---|
+| `SIM_USE_SIM_TIME=1` | stamps messages/TF en temps simulé + publication `/clock`, cadences capteurs en temps simulé |
+| `SIM_PUBLISH_ODOM=1` | TF vérité terrain `odom -> base_link` ; `SIM_ODOM_NOISE` / `SIM_ODOM_NOISE_SEED` pour bruiter |
+| `SIM_CAM_TF_AT_RENDER=1` | TF caméra au stamp exact de l'image (défaut ON si `SIM_USE_SIM_TIME=1`) |
+
+Caméra virtuelle (place le robot, pose caméra par cinématique, refuse les
+poses impossibles) :
+
+```bash
+# hors ligne (fichiers keyframes), sans ROS
+python3 virtual_camera/runner.py --scene scene/scenario_carton_degage.xml \
+  --controller fastsac --poses "1.0,0,0; 1.5,0.5,1.57" \
+  --out reconstruction/exports/keyframes
+
+# tests
+python3 -m pytest virtual_camera/tests -q
+
+# benchmarks C.1/C.3 (rendu GL : conteneur g1_simulation)
+docker compose -f deploy/deploy_mujoco/docker/compose.yaml run --rm g1_simulation \
+  python3 deploy/deploy_mujoco/virtual_camera/benchmarks/c1_equivalence_rendu.py
+docker compose -f deploy/deploy_mujoco/docker/compose.yaml run --rm g1_simulation \
+  python3 deploy/deploy_mujoco/virtual_camera/benchmarks/c3_nettete_marche.py
+
+# benchmark C.2 (marche fastsac headless, sans GL)
+python3 virtual_camera/benchmarks/mesure_marche_fastsac.py --cibles 1.0,1.5,2.0 \
+  --reps 5 --vx 0.2 --out reconstruction/exports/mesures/c2_marche_vx02.json
+```
+
+Attention : **arrêt post-marche fastsac non fiable à vx >= 0.3** (dérive
+résiduelle, voire non-arrêt à 0.5) — cf. `docs/CAMERA_VIRTUELLE_RAPPORT.md`.

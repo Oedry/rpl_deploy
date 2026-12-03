@@ -156,3 +156,41 @@ Différences avec RPL :
   au démarrage — ne pas copier les gains RPL ;
 - mesure RTF : fastsac est légèrement plus rapide que RPL ; la lenteur de simu
   vient du viewer (voir `SIM_VIEWER_SYNC_POLICY=1` dans FASTSAC_INTEGRATION.md).
+
+## 8. Capteurs ROS 2 sim (temps simulé, odom) + caméra virtuelle
+
+`ros2_sensors.py` (D435i + MID-360, activé par `SIM_ROS2_SENSORS=1`) accepte des
+variables ADDITIVES, toutes OFF par défaut (comportement inchangé) :
+
+| Variable | Effet |
+|---|---|
+| `SIM_USE_SIM_TIME=1` | stamps de tous les messages/TF = temps simulé (`d.time`), publication de `/clock` (rosgraph_msgs/Clock), cadences caméra/LiDAR gérées en temps simulé (plus de caméra à ~3 Hz quand RTF < 1) |
+| `SIM_PUBLISH_ODOM=1` | TF `odom -> base_link` en vérité terrain (pose monde du body `pelvis`) ; `SIM_ODOM_NOISE=amplitude` (+ `SIM_ODOM_NOISE_SEED`) ajoute du bruit/dérive pour tests futurs |
+| `SIM_CAM_TF_AT_RENDER=1` | TF `torso_link -> d435_link` calculé au MÊME état MuJoCo que le rendu de l'image (supprime l'écart image/TF) ; défaut ON quand `SIM_USE_SIM_TIME=1` |
+
+Reconstruction : `reconstruction/config/calibration.yaml` contient les
+extrinsèques/intrinsèques de référence (valeurs sim mesurées ; section réel :
+INCONNU tant qu'aucune calibration D435i réelle n'est fournie). En sim les TF
+viennent de MuJoCo ; le YAML sert au réel (TF statiques). Le launch
+`reconstruction_mujoco.launch.py` accepte `use_sim_time` (défaut false).
+
+**Caméra virtuelle** (`deploy/deploy_mujoco/virtual_camera/`) : place le ROBOT
+(fastsac, mapping par nom) et déduit la pose caméra de la cinématique MuJoCo ;
+refuse une pose impossible (collision, hors capacités, inatteignable sur la
+carte LiDAR) avec une raison explicite. Rendu RGB-D identique à la sim
+complète (`G1ROS2Sensors.render_rgbd`), bruit de profondeur paramétrable,
+keyframes sur disque. CLI :
+
+```bash
+python3 virtual_camera/runner.py --scene scene/scenario_carton_degage.xml \
+  --controller fastsac --poses "1.0,0,0; 1.5,0.5,1.57" --out reconstruction/exports/keyframes
+```
+
+Tests : `cd deploy/deploy_mujoco && python3 -m pytest virtual_camera/tests -q`
+(50 tests ; GL/ROS absents -> les tests de rendu sont ignorés).
+Scénarios : `scene/scenario_carton_{mur,coin,degage}.xml` (même objet Carton).
+Rapport complet : `deploy/deploy_mujoco/docs/CAMERA_VIRTUELLE_RAPPORT.md`.
+
+**LIMITE MESURÉE fastsac** : l'arrêt post-marche n'est fiable qu'à
+vx <= 0.2 m/s. À vx = 0.3 il est bistable ; à vx = 0.5 la stance après marche
+dérive indéfiniment (~0.18 m/s). Voir `docs/CAMERA_VIRTUELLE_RAPPORT.md` (C.2).
