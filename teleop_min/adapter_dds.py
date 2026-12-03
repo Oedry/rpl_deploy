@@ -68,6 +68,7 @@ class DDSBackend(Backend):
             ChannelFactoryInitialize(0, network_interface)   # ex. interface vers 192.168.123.99/24
         else:
             ChannelFactoryInitialize(0)
+        self._release_unitree_mode()   # §5 : AVANT tout publisher sur rt/lowcmd
         self._LowCmd_ = LowCmd_
         self._LowState_ = LowState_
         self._pub = ChannelPublisher(LOWCMD_TOPIC, LowCmd_)
@@ -80,6 +81,24 @@ class DDSBackend(Backend):
         self._cmd = unitree_hg_msg_dds__LowCmd_()
         print(f"[DDS] backend réel initialisé : topics {LOWCMD_TOPIC}/{LOWSTATE_TOPIC}, "
               f"type unitree_hg (robot 192.168.123.99/24)", flush=True)
+
+    def _release_unitree_mode(self):
+        """§5 : relâche le contrôleur Unitree actif (sinon deux contrôleurs sur les mêmes
+        moteurs). API vérifiée dans unitree_sdk2py/comm/motion_switcher/motion_switcher_client.py :
+        CheckMode() -> (code, dict|None) avec result["name"], ReleaseMode(), SetTimeout().
+        ReleaseMode sur un robot debout le fait s'affaisser : uniquement au palan ou en mode debug."""
+        from unitree_sdk2py.comm.motion_switcher.motion_switcher_client import MotionSwitcherClient
+        msc = MotionSwitcherClient()
+        msc.SetTimeout(5.0)
+        msc.Init()
+        for _ in range(10):
+            status, result = msc.CheckMode()
+            if status == 0 and not (result or {}).get("name"):
+                break
+            msc.ReleaseMode()
+            time.sleep(1.0)
+        else:
+            raise RuntimeError("[DDS] mode Unitree toujours actif après ReleaseMode : refus de démarrer")
 
     def _on_lowstate(self, msg) -> None:
         self._lowstate = msg
