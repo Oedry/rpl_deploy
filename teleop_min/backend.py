@@ -92,5 +92,9 @@ class Backend:
         """Avance le temps/la physique de dt secondes (mj_step en sim, sleep sur le robot)."""
         raise NotImplementedError
 
+    def is_active(self) -> bool:
+        """§14 : le backend reste actif (sim : toujours True ; DDS : tant que le garde est actif)."""
+        return True
+
     def close(self) -> None:
         pass

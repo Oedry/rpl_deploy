@@ -60,6 +60,15 @@ def make_video(frames_dir: str, out_mp4: str, fps: int = 10) -> bool:
     return r.returncode == 0 and os.path.exists(out_mp4)
 
 
+def garde_clip_report(garde, kps29, kds29):
+    """§14 étape 6 : joints dont les gains dépasseraient les plafonds du garde
+    (ordre DDS 0..28 = BODY_JOINT_NAMES, vérifié dans policy_fastsac)."""
+    from policy_fastsac import BODY_JOINT_NAMES
+    return [(BODY_JOINT_NAMES[i], float(kps29[i]), float(kds29[i]))
+            for i in range(G1_NUM_MOTOR)
+            if kps29[i] > garde.kp_max[i] or kds29[i] > garde.kd_max]
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description="teleop_min : pilotage G1 29dof fastsac (sim MuJoCo + réel DDS)")
     mode = p.add_mutually_exclusive_group(required=True)
@@ -179,12 +188,29 @@ def main() -> int:
         for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(s, _on_signal)
     rt.stop_flag = stop
+    # §14 étape 6 : pré-vérification des gains vs plafonds du garde (ordre DDS 0..28)
+    if args.robot:
+        depasses = garde_clip_report(backend.garde, kps29, kds29)
+        if depasses:
+            print("[RUN] gains hors plafonds du garde (écrêtage sinon) :", flush=True)
+            for name, kp, kd in depasses:
+                print(f"  {name}: kp={kp:.2f} kd={kd:.2f}", flush=True)
+            if os.environ.get("GARDE_ACCEPT_CLIP") != "1":
+                print("[RUN] refus de démarrer (GARDE_ACCEPT_CLIP=1 pour forcer)", flush=True)
+                backend.close()
+                return 2
+    stats = None
     try:
         stats = rt.run(args.duration)
+    except KeyboardInterrupt:
+        # §14 étape 5 : en --robot le garde lève KeyboardInterrupt (ses propres handlers)
+        print("[RUN] KeyboardInterrupt intercepté -> arrêt propre (finally)", flush=True)
     finally:
-        rt.shutdown()      # §6 : amorti ~1 s, même sur exception
+        rt.shutdown()      # §6/§14 : amorti ~1 s en sim ; en DDS, close() -> garde.fermer()
         rt.close()
         teleop.close()
+    if stats is None:
+        return 0
     dx = (stats["x_end"] - stats["x0"]) if (stats["x_end"] is not None and stats["x0"] is not None) else None
     dy = (stats["y_end"] - stats["y0"]) if (stats["y_end"] is not None and stats["y0"] is not None) else None
     print(f"[RUN] FIN fallen={stats['fallen']} z_min={stats['z_min']} "

@@ -8,7 +8,6 @@
 # mode_machine recopié) viennent de l'exemple officiel g1_low_level_example.py du repo
 # unitree_sdk2_python — cf. mapping.md. Aucune valeur inventée.
 import struct
-import threading
 import time
 
 import numpy as np
@@ -22,6 +21,10 @@ LOWSTATE_TOPIC = "rt/lowstate"   # idem
 MODE_PR = 0                      # Mode.PR = 0 (Series Control Pitch/Roll)
 MOTOR_MODE_ENABLE = 1            # motor_cmd[i].mode = 1 -> Enable
 LOWSTATE_TIMEOUT = 0.05          # §8 : s sans lowstate frais -> read_state() renvoie None
+# §14 : vitesse_cible_max du garde. Le document mentor propose None (désactive la limite
+# de variation de consigne, utile pour une politique RL) mais précise « accord mentor
+# requis » : on garde la valeur par défaut 3.0 rad/s. None UNIQUEMENT sur ordre écrit.
+GARDE_VITESSE_CIBLE_MAX = 3.0
 
 
 class DDSStubBackend(Backend):
@@ -55,40 +58,29 @@ class DDSBackend(Backend):
     name = "dds"
 
     def __init__(self, network_interface: str = ""):
-        from unitree_sdk2py.core.channel import (  # noqa: local import, --robot only
-            ChannelFactoryInitialize,
-            ChannelPublisher,
-            ChannelSubscriber,
-        )
-        from unitree_sdk2py.idl.default import (
-            unitree_hg_msg_dds__LowCmd_,
-            unitree_hg_msg_dds__LowState_,
-        )
-        from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_, LowState_
-        from unitree_sdk2py.utils.crc import CRC
+        # §14 : tout dans le thread principal (garde.demarrer() pose des signal.signal).
+        # Import PARESSEUX du garde : sim et tests fonctionnent sans SDK ni garde.
+        from unitree_sdk2py.core.channel import ChannelFactoryInitialize  # local, --robot only
+        from garde_bas_niveau import Garde
 
         if network_interface:
             ChannelFactoryInitialize(0, network_interface)   # ex. interface vers 192.168.123.99/24
         else:
             ChannelFactoryInitialize(0)
-        self._release_unitree_mode()   # §5 : AVANT tout publisher sur rt/lowcmd
-        self._LowCmd_ = LowCmd_
-        self._LowState_ = LowState_
-        self._pub = ChannelPublisher(LOWCMD_TOPIC, LowCmd_)
-        self._pub.Init()
-        self._lowstate = None
-        self._lowstate_t = -1.0
-        self._lock = threading.Lock()   # §8 : le callback DDS tourne dans un autre thread
-        self._sub = ChannelSubscriber(LOWSTATE_TOPIC, LowState_)
-        self._sub.Init(self._on_lowstate, 10)
-        self._crc = CRC()
-        self._cmd = unitree_hg_msg_dds__LowCmd_()
+        self._release_unitree_mode()   # §5 : AVANT le garde (CheckMode/ReleaseMode)
+        # §14 : SEUL le garde publie sur rt/lowcmd — ce backend ne crée AUCUN publisher.
+        self.garde = Garde("g1", vitesse_cible_max=GARDE_VITESSE_CIBLE_MAX)
+        self.garde.demarrer()
+        self._cmd = self.garde.nouvelle_commande()   # créée UNE fois, réutilisée (envoyer copie)
+        self._last_tick = None       # §8 : fraîcheur suivie via le champ tick du lowstate
+        self._t_tick = -1.0
         self._next = None            # §10 : prochaine échéance (cadence sur deadline)
         self._overruns = 0           # §10 : nombre de dépassements d'échéance
         self._period_max = 0.0       # §10 : période max constatée (s)
         self._last_adv = None
-        print(f"[DDS] backend réel initialisé : topics {LOWCMD_TOPIC}/{LOWSTATE_TOPIC}, "
-              f"type unitree_hg (robot 192.168.123.99/24)", flush=True)
+        print(f"[DDS] backend réel initialisé via le garde : topic {LOWCMD_TOPIC} (garde), "
+              f"lecture {LOWSTATE_TOPIC} via garde.etat(), vitesse_cible_max="
+              f"{self.garde.vitesse_cible_max}", flush=True)
 
     def _release_unitree_mode(self):
         """§5 : relâche le contrôleur Unitree actif (sinon deux contrôleurs sur les mêmes
@@ -108,17 +100,25 @@ class DDSBackend(Backend):
         else:
             raise RuntimeError("[DDS] mode Unitree toujours actif après ReleaseMode : refus de démarrer")
 
-    def _on_lowstate(self, msg) -> None:
-        with self._lock:               # §8 : horodatage monotonic + verrou (thread DDS)
-            self._lowstate = msg
-            self._lowstate_t = time.monotonic()
+    def is_active(self) -> bool:
+        """§14 : le backend est actif tant que le garde l'est."""
+        return self.garde.actif()
 
     def read_state(self):
-        with self._lock:
-            s = self._lowstate
-            fresh = s is not None and (time.monotonic() - self._lowstate_t) <= LOWSTATE_TIMEOUT
-        if not fresh:
-            return None  # §8 : lowstate perdu/périmé -> watchdog du runtime (amorti puis stop)
+        # §14 : état via garde.etat() (API publique uniquement). §8 : fraîcheur suivie
+        # par le changement du champ tick du lowstate (timeout 0,05 s).
+        if not self.garde.actif():
+            return None
+        s = self.garde.etat()
+        if s is None:
+            return None
+        tick = int(getattr(s, "tick", 0))
+        now = time.monotonic()
+        if tick != self._last_tick:
+            self._last_tick = tick
+            self._t_tick = now
+        if now - self._t_tick > LOWSTATE_TIMEOUT:
+            return None  # lowstate figé/périmé -> watchdog du runtime (amorti puis stop)
         return {
             "t": time.monotonic(),   # §3 : horloge monotone locale, le runtime rend relatif
             "base_pos": np.zeros(3),  # non exposé par LowState_ hg (pas de base odom) -> neutre
@@ -137,19 +137,19 @@ class DDSBackend(Backend):
         }
 
     def write_cmd(self, cmd: dict) -> None:
+        # §14 : on remplit la commande du garde (CRC, mode_machine, bornes : faits par
+        # le garde) et on la lui confie ; envoyer() en prend une copie.
         c = self._cmd
         c.mode_pr = int(cmd.get("mode_pr", MODE_PR))            # Mode.PR = 0 (exemple SDK)
-        c.mode_machine = int(cmd.get("mode_machine", 0))         # recopié du lowstate
         for i in range(G1_NUM_MOTOR):
             m = c.motor_cmd[i]
-            m.mode = int(cmd["mode"][i]) if "mode" in cmd else MOTOR_MODE_ENABLE  # 1=Enable
+            m.mode = MOTOR_MODE_ENABLE                          # 1 = Enable
             m.q = float(cmd["q"][i])
             m.dq = float(cmd["dq"][i])
             m.tau = float(cmd["tau"][i])
             m.kp = float(cmd["kp"][i])
             m.kd = float(cmd["kd"][i])
-        c.crc = self._crc.Crc(c)   # CRC obligatoire avant Write (exemple SDK g1_low_level)
-        self._pub.Write(c)
+        self.garde.envoyer(c)
 
     def advance(self, dt: float) -> None:
         # §10 : cadence sur échéance (et non sleep(dt) après le calcul)
@@ -168,4 +168,5 @@ class DDSBackend(Backend):
         self._next += float(dt)
 
     def close(self) -> None:
-        pass
+        # §14 : laisse le garde faire son amorti (1 s) puis arrêt + bilan
+        self.garde.fermer()

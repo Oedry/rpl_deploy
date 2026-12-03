@@ -158,6 +158,10 @@ class Runtime:
             if self.stop_flag["flag"]:       # §6 : signal SIGINT/SIGTERM/SIGHUP
                 self._event("arrêt demandé (signal)", now)
                 break
+            if not self.backend.is_active():   # §14 : le garde s'est arrêté -> fin
+                raison = getattr(getattr(self.backend, "garde", None), "raison", None)
+                self._event(f"backend inactif (garde arrêté) raison={raison!r} -> fin", now)
+                break
             if getattr(self.teleop, "stop_requested", False):  # §6 : bouton stop manette
                 self._event("arrêt manette (bouton stop) -> amorti, fin", now)
                 break
@@ -300,7 +304,10 @@ class Runtime:
         return stats
 
     def shutdown(self, duree: float = 1.0) -> None:
-        """§6 : amorti (~1 s) même sur exception : commande d'amorti à 500 Hz."""
+        """§6/§14 : amorti (~1 s) même sur exception. En mode DDS (garde présent) on
+        n'envoie RIEN : close() -> garde.fermer() fait l'amorti de 1 s du garde."""
+        if getattr(self.backend, "garde", None) is not None:
+            return
         fin = time.monotonic() + duree
         while time.monotonic() < fin:
             self.backend.write_cmd(make_damping_cmd())

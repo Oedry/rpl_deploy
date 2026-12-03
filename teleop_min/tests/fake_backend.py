@@ -74,6 +74,9 @@ class FakeDDSBackend:
     def advance(self, dt):
         self.adv += dt
 
+    def is_active(self):
+        return True
+
     def close(self):
         pass
 
