@@ -169,11 +169,32 @@ class LocomotionController:
             spawn_z = float(config.get("spawn_z", 0.78))
             self.rpl_lane.spawn(data, spawn_z, spawn_xy)
             print(f"[LOCO] Spawn robot dans la scène à xy={spawn_xy}, z={spawn_z}", flush=True)
+        elif self.obs_format == "fastsac":
+            from fastsac_lane import FastsacLane
+            self.rpl_lane = FastsacLane(policy_path, config, model, data)
+            _sxy = os.environ.get("PAD_SPAWN_XY", "").strip()
+            if _sxy:
+                spawn_xy = [float(v) for v in _sxy.split(",")]
+            elif "rico_scene" in os.path.basename(xml_path):
+                spawn_xy = [32.0, 0.0]
+            else:
+                spawn_xy = list(config.get("spawn_xy", [0.0, 0.0]))
+            spawn_z = float(config.get("spawn_z", 0.78))
+            self.rpl_lane.spawn(data, spawn_z, spawn_xy)
+            print(f"[LOCO] Contrôleur : fastsac (policy={os.path.basename(policy_path)}, "
+                  f"29 DDL, kp/kd depuis ONNX)", flush=True)
+            print(f"[LOCO] Spawn robot dans la scène à xy={spawn_xy}, z={spawn_z}", flush=True)
         else:
             self.policy = torch.jit.load(policy_path)
 
         # État frein de station & événements
-        self.frein_on = True
+        # fastsac : frein OFF par défaut. Le frein émet des consignes correctives
+        # jusqu'à ±0.15 m/s, au-dessus du seuil de stance fastsac (0.01 m/s) -> le
+        # robot piétinerait en continu. Le bouton X (manette) le réactive.
+        self.frein_on = self.obs_format != "fastsac"
+        if not self.frein_on:
+            print("[FREIN] OFF par défaut (format fastsac : le frein anti-dérive "
+                  "provoque un piétinement ; bouton X pour le réactiver)", flush=True)
         self.frein_actif_prev = False
         self.a_x, self.a_y, self.yaw_a = 0.0, 0.0, 0.0
         self.prev_btn_x = False
@@ -425,6 +446,12 @@ class LocomotionController:
 
     def nudge_height(self, delta: float) -> None:
         """Ajuste la hauteur cible du bassin (accroupissement) — utilisé en mode manipulation."""
+        if self.obs_format == "fastsac":
+            if not getattr(self, "_crouch_warned", False):
+                self._crouch_warned = True
+                print("[FASTSAC] Accroupissement (crouch/flèches) sans effet : la policy "
+                      "fastsac n'a pas de commande de hauteur.", flush=True)
+            return
         self.cmd_height = float(np.clip(self.cmd_height + delta, self.min_cmd_height, self.max_cmd_height))
         print(f"[MANIP] hauteur cible = {self.cmd_height:.2f} m", flush=True)
 
@@ -445,6 +472,11 @@ class LocomotionController:
 
         if STAIR_TEST:
             self.target_cmd[:] = [PAD_TEST_VX, PAD_TEST_VY, PAD_TEST_YAW]
+
+        # fastsac : policy validée uniquement vx >= 0 (aucun recul) -> vx borné ;
+        # une commande négative (manette arrière) devient de la stance.
+        if self.obs_format == "fastsac":
+            self.target_cmd[0] = max(float(self.target_cmd[0]), 0.0)
 
         # Frein de station avec ancrage monde + gardien escaliers
         qw, qx, qy, qz = d.qpos[3], d.qpos[4], d.qpos[5], d.qpos[6]
@@ -527,6 +559,15 @@ class LocomotionController:
                 # mode manipulation : stance forcée (stand=0 -> vx/wz annulés par la lane),
                 # seule la hauteur (accroupissement) reste commandable
                 target_dof_pos = self.rpl_lane.step(d, self.cmd, base_height=self.cmd_height, stand=0)
+            else:
+                target_dof_pos = self.rpl_lane.step(d, self.cmd)
+            self.action = self.rpl_lane.last_action[0]
+        elif self.obs_format == "fastsac":
+            if self.manip_lock:
+                # mode manipulation : cmd=0 -> stance fastsac (phase forcée [π,π]),
+                # sans stand=0 ni base_height (hors contrat fastsac) ; les bras
+                # restent pilotés par l'arbiter (mask_arms_obs masque l'obs).
+                target_dof_pos = self.rpl_lane.step(d, np.zeros(3, dtype=np.float32))
             else:
                 target_dof_pos = self.rpl_lane.step(d, self.cmd)
             self.action = self.rpl_lane.last_action[0]
