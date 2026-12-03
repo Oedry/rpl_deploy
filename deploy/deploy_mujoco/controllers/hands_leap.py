@@ -15,62 +15,61 @@ import mujoco
 import numpy as np
 import rclpy
 from geometry_msgs.msg import PoseArray, PoseStamped
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 
 from utils.math_tools import (
     matrix_to_xyz_euler,
-    quat_to_leap_axes,
     quat_to_robot_hand_matrix,
     wrap_angle,
 )
 
 
-DEFAULT_CALIBRATION = {
-    0: {"name": "Pouce",  "open_val":  0.038, "closed_val": -0.005},
-    1: {"name": "Index",  "open_val": -0.320, "closed_val": -1.900},
-    2: {"name": "Majeur", "open_val": -0.320, "closed_val": -1.950},
-}
+# Écartement (en mètres) entre la pulpe du pouce (pose 0) et les 4 autres doigts (poses 1..4)
+DEFAULT_GAP_OPEN_M = 0.115    # Main ouverte (~11.5 cm entre pouce et doigts)
+DEFAULT_GAP_CLOSED_M = 0.024  # Pince fermée (~2.4 cm centre-à-centre au contact des pulpes)
 CALIBRATION_DELAY_SEC = 3.0
 
-CURL_GAMMA = 0.85
-CURL_GAIN = 1.15
+PINCH_GAMMA = 0.90
+PINCH_GAIN = 1.08
 
 WRIST_ROLL_GAIN = 1.0
 WRIST_PITCH_GAIN = 1.0
 WRIST_YAW_GAIN = 1.0
 
-# Réglages haute réactivité (basés sur l'horloge réelle et non le RTF simulé)
-FINGER_EMA_ALPHA = 0.65
-FINGER_DEADBAND = 0.005
-MAX_CURL_RATE = 18.0       # unités/s (horloge réelle)
+# Réglages haute réactivité (horloge réelle)
+GRIPPER_EMA_ALPHA = 0.65
+GRIPPER_DEADBAND = 0.005
+MAX_CLOSURE_RATE = 18.0    # unités/s (0.0 = ouvert, 1.0 = fermé)
 
 WRIST_EMA_ALPHA = 0.50
-WRIST_DEADBAND = 0.012     # rad (~0.7 deg, évite les micro-mouvements quand seuls les doigts bougent)
-MAX_WRIST_RATE = 10.0      # rad/s (horloge réelle)
+WRIST_DEADBAND = 0.012     # rad (~0.7 deg)
+MAX_WRIST_RATE = 10.0      # rad/s
 
 SIGNAL_WARN_SEC = 0.30
 
+_NON_GRIPPER_KEYWORDS = (
+    "shoulder", "elbow", "wrist", "wheel", "base",
+    "torso", "head", "waist", "hip", "knee", "ankle", "canette",
+)
+_GRIPPER_KEYWORDS = (
+    "gripper", "jaw", "finger", "hand", "pince", "clamp", "dex1",
+)
 
-class LeapTeleopSubscriber(Node):
-    """Nœud ROS 2 écoutant /leap_motion/{left,right}/{fingers,wrist_pose}."""
+
+class LeapDex1Subscriber(Node):
+    """Nœud ROS 2 : poignets + espacement Playmobil (pouce vs 4 doigts) pour pinces Dex1."""
 
     def __init__(self):
-        super().__init__("mujoco_leap_teleop_controller")
+        super().__init__("mujoco_leap_dex1_controller")
         self.lock = threading.Lock()
 
-        self.curls = {"left": [0.0, 0.0, 0.0], "right": [0.0, 0.0, 0.0]}
-        self.raw_metrics = {
-            "left": [DEFAULT_CALIBRATION[i]["open_val"] for i in range(3)],
-            "right": [DEFAULT_CALIBRATION[i]["open_val"] for i in range(3)],
-        }
+        # 0.0 = pince ouverte, 1.0 = pince complètement fermée
+        self.closure = {"left": 0.0, "right": 0.0}
+        self.raw_gap_m = {"left": DEFAULT_GAP_OPEN_M, "right": DEFAULT_GAP_OPEN_M}
         self.cal = {
-            side: {i: dict(DEFAULT_CALIBRATION[i]) for i in range(3)}
+            side: {"open_m": DEFAULT_GAP_OPEN_M, "closed_m": DEFAULT_GAP_CLOSED_M}
             for side in ("left", "right")
-        }
-
-        self.palm_axes = {
-            "left": (np.array([1.0, 0.0, 0.0]), np.array([0.0, -1.0, 0.0]), np.array([0.0, 0.0, -1.0])),
-            "right": (np.array([1.0, 0.0, 0.0]), np.array([0.0, -1.0, 0.0]), np.array([0.0, 0.0, -1.0])),
         }
 
         self.wrist_rpy = {"left": [0.0, 0.0, 0.0], "right": [0.0, 0.0, 0.0]}
@@ -93,46 +92,45 @@ class LeapTeleopSubscriber(Node):
             PoseStamped, "/leap_motion/right/wrist_pose", lambda msg: self._on_wrist("right", msg), 10
         )
 
-    def _compute_finger_metric(self, side: str, finger_idx: int, pose) -> float:
-        if finger_idx == 0:
-            p = pose.position
-            lat = p.x if side == "left" else -p.x
-            return lat + 0.5 * p.y
+    @staticmethod
+    def _compute_playmobil_gap(poses) -> float:
+        """Distance effective (en m) entre le pouce (mâchoire 1) et les 4 doigts (mâchoire 2)."""
+        thumb = np.array([poses[0].position.x, poses[0].position.y, poses[0].position.z], dtype=np.float64)
+        n_fingers = min(len(poses), 5)
+        dists = []
+        for idx in range(1, n_fingers):
+            tip = np.array([poses[idx].position.x, poses[idx].position.y, poses[idx].position.z], dtype=np.float64)
+            dists.append(float(np.linalg.norm(tip - thumb)))
+        if not dists:
+            return DEFAULT_GAP_OPEN_M
+        return 0.75 * min(dists) + 0.25 * (sum(dists) / len(dists))
 
-        _, _, distal_forward = quat_to_leap_axes(pose.orientation)
-        _, _, palm_forward = self.palm_axes[side]
-        cos_theta = float(np.clip(np.dot(palm_forward, distal_forward), -1.0, 1.0))
-        return -math.acos(cos_theta)
-
-    def _compute_amplified_curl(self, side: str, finger_idx: int, metric: float) -> float:
-        c = self.cal[side][finger_idx]
-        span = c["open_val"] - c["closed_val"]
-        if abs(span) <= 1e-6:
+    def _gap_to_closure(self, side: str, gap_m: float) -> float:
+        c = self.cal[side]
+        span = c["open_m"] - c["closed_m"]
+        if span <= 1e-4:
             return 0.0
-        linear = float(np.clip((c["open_val"] - metric) / span, 0.0, 1.0))
-        amplified = (linear ** CURL_GAMMA) * CURL_GAIN
+        linear = float(np.clip((c["open_m"] - gap_m) / span, 0.0, 1.0))
+        amplified = (linear ** PINCH_GAMMA) * PINCH_GAIN
         return float(np.clip(amplified, 0.0, 1.0))
 
     def _on_fingers(self, side: str, msg: PoseArray) -> None:
-        if len(msg.poses) < 3:
+        if len(msg.poses) < 2:
             return
         now = time.monotonic()
+        gap_m = self._compute_playmobil_gap(msg.poses)
         with self.lock:
-            for i in (0, 1, 2):
-                metric = self._compute_finger_metric(side, i, msg.poses[i])
-                self.raw_metrics[side][i] = metric
-                target_curl = self._compute_amplified_curl(side, i, metric)
-                delta = target_curl - self.curls[side][i]
-                if abs(delta) >= FINGER_DEADBAND or target_curl in (0.0, 1.0):
-                    self.curls[side][i] += FINGER_EMA_ALPHA * delta
+            self.raw_gap_m[side] = gap_m
+            target_closure = self._gap_to_closure(side, gap_m)
+            delta = target_closure - self.closure[side]
+            if abs(delta) >= GRIPPER_DEADBAND or target_closure in (0.0, 1.0):
+                self.closure[side] += GRIPPER_EMA_ALPHA * delta
             self.last_seen[side] = now
 
     def _on_wrist(self, side: str, msg: PoseStamped) -> None:
         now = time.monotonic()
-        axes = quat_to_leap_axes(msg.pose.orientation)
         R_cur = quat_to_robot_hand_matrix(msg.pose.orientation, side)
         with self.lock:
-            self.palm_axes[side] = axes
             self.latest_R[side] = R_cur
             R_rel = self.neutral_R_inv[side] @ R_cur
             target_rpy = matrix_to_xyz_euler(
@@ -147,8 +145,8 @@ class LeapTeleopSubscriber(Node):
 
     def schedule_calibration(self, mode: str) -> None:
         labels = {
-            "open": "MAINS OUVERTES",
-            "closed": "POINGS FERMÉS",
+            "open": "MAINS OUVERTES (PINCE OUVERTE)",
+            "closed": "POUCE + DOIGTS EN CONTACT (PINCE FERMÉE)",
             "neutral": "POIGNETS VERTICAUX",
         }
         now = time.monotonic()
@@ -182,16 +180,11 @@ class LeapTeleopSubscriber(Node):
             for side in ("left", "right"):
                 if self.last_seen[side] > 0.0 and (now - self.last_seen[side]) < 0.8:
                     if mode == "open":
-                        self.cal[side][0]["open_val"] = self.raw_metrics[side][0] - 0.006
-                        for i in (1, 2):
-                            self.cal[side][i]["open_val"] = self.raw_metrics[side][i] - 0.12
+                        self.cal[side]["open_m"] = max(self.raw_gap_m[side] - 0.004, self.cal[side]["closed_m"] + 0.025)
                     elif mode == "closed":
-                        for i in (0, 1, 2):
-                            open_v = self.cal[side][i]["open_val"]
-                            closed_v = self.raw_metrics[side][i]
-                            min_span = 0.015 if i == 0 else 0.15
-                            margin = max(0.005 if i == 0 else 0.05, (open_v - closed_v) * 0.12)
-                            self.cal[side][i]["closed_val"] = min(open_v - min_span, closed_v + margin)
+                        open_m = self.cal[side]["open_m"]
+                        closed_m = self.raw_gap_m[side] + 0.003
+                        self.cal[side]["closed_m"] = min(open_m - 0.025, closed_m)
                     elif mode == "neutral":
                         self.neutral_R_inv[side] = self.latest_R[side].T
                     updated.append(side)
@@ -205,56 +198,99 @@ class LeapTeleopSubscriber(Node):
     def get_state(self):
         now = time.monotonic()
         with self.lock:
-            curls_copy = {"left": list(self.curls["left"]), "right": list(self.curls["right"])}
+            closure_copy = dict(self.closure)
+            gaps_copy = dict(self.raw_gap_m)
             wrists_copy = {"left": list(self.wrist_rpy["left"]), "right": list(self.wrist_rpy["right"])}
             seen_ever = {side: (self.last_seen[side] > 0.0) for side in ("left", "right")}
             active = {
                 side: (self.last_seen[side] > 0.0 and (now - self.last_seen[side]) <= SIGNAL_WARN_SEC)
                 for side in ("left", "right")
             }
-        return curls_copy, wrists_copy, seen_ever, active
-
-
-def _clamp_to_joint_range(model: mujoco.MjModel, jnt_id: int, value: float) -> float:
-    low, high = model.jnt_range[jnt_id]
-    if low < high:
-        return float(np.clip(value, low, high))
-    return float(value)
-
-
-def _get_closed_angle(model: mujoco.MjModel, jnt_id: int, fraction: float = 1.0) -> float:
-    low, high = model.jnt_range[jnt_id]
-    closed_limit = low if abs(low) > abs(high) else high
-    return float(closed_limit * fraction)
+        return closure_copy, gaps_copy, wrists_copy, seen_ever, active
 
 
 class HandsLeapController:
     """
-    Contrôleur modulaire des mains Dex3-1 (14 DDL) et poignets (6 DDL) via Leap Motion.
+    Contrôleur des pinces Dex1 (logique Playmobil : espacement pouce <-> 4 doigts)
+    et des poignets (6 DDL) via Leap Motion.
     """
 
     def __init__(self, model: mujoco.MjModel):
         self.model = model
         self.wrist_enabled = True
+        self.invert_gripper = os.environ.get("DEX1_INVERT", "0") == "1"
         self._last_wall = time.monotonic()
 
-        self.joint_name_to_id: dict[str, int] = {}
-        for j in range(model.njnt):
-            jname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j)
-            if jname:
-                self.joint_name_to_id[jname] = j
+        self.gripper_joints: dict[str, list[tuple[str, int, float, float]]] = {"left": [], "right": []}
+        self._discover_dex1_joints()
 
-        self.smoothed_curls = {"left": [0.0, 0.0, 0.0], "right": [0.0, 0.0, 0.0]}
+        self.smoothed_closure = {"left": 0.0, "right": 0.0}
         self.smoothed_wrists = {"left": [0.0, 0.0, 0.0], "right": [0.0, 0.0, 0.0]}
 
         if not rclpy.ok():
             rclpy.init()
-        self.ros_node = LeapTeleopSubscriber()
-        self.ros_thread = threading.Thread(target=rclpy.spin, args=(self.ros_node,), daemon=True)
+        self.ros_node = LeapDex1Subscriber()
+        self._executor = SingleThreadedExecutor()
+        self._executor.add_node(self.ros_node)
+        self.ros_thread = threading.Thread(target=self._spin_loop, daemon=True)
         self.ros_thread.start()
 
-        print("[LEAP] En écoute sur /leap_motion/{left,right}/{fingers,wrist_pose}...", flush=True)
-        print("[LEAP] Touches : 'O' ouvert | 'F' fermé | 'N' neutre | 'W' poignets | 'B' verrou bras", flush=True)
+        print(
+            f"[LEAP-DEX1] Pinces détectées : G={[j[0] for j in self.gripper_joints['left']]} | "
+            f"D={[j[0] for j in self.gripper_joints['right']]}",
+            flush=True,
+        )
+        print(
+            "[LEAP-DEX1] Touches : 'O' pince ouverte | 'F' pince fermée | 'N' poignets neutres | "
+            "'W' poignets ON/OFF | 'I' inverser sens pince",
+            flush=True,
+        )
+
+    def _spin_loop(self) -> None:
+        try:
+            self._executor.spin()
+        except Exception:
+            pass
+
+    def _discover_dex1_joints(self) -> None:
+        """Détecte automatiquement les joints de mâchoires Dex1 gauche et droite dans le modèle MuJoCo."""
+        passive_mimic_jnts: set[int] = set()
+        for eq_id in range(self.model.neq):
+            if self.model.eq_type[eq_id] == mujoco.mjtEq.mjEQ_JOINT and self.model.eq_active0[eq_id]:
+                passive_mimic_jnts.add(int(self.model.eq_obj1id[eq_id]))
+
+        for j in range(self.model.njnt):
+            jname = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, j) or ""
+            low_name = jname.lower()
+            if not low_name:
+                continue
+            if any(bad in low_name for bad in _NON_GRIPPER_KEYWORDS):
+                continue
+            if not any(kw in low_name for kw in _GRIPPER_KEYWORDS):
+                continue
+
+            if "left" in low_name or low_name.startswith("l_"):
+                side = "left"
+            elif "right" in low_name or low_name.startswith("r_"):
+                side = "right"
+            else:
+                continue
+
+            # Ignore les mâchoires esclaves pilotées par contrainte <equality> si un joint maître existe
+            if j in passive_mimic_jnts:
+                continue
+
+            j_min, j_max = float(self.model.jnt_range[j, 0]), float(self.model.jnt_range[j, 1])
+            if j_min >= j_max:
+                j_min, j_max = 0.0, 0.04
+
+            # Convention par défaut : 0 (ou borne la plus proche de 0) = ouvert, borne opposée = fermé
+            if abs(j_min) <= abs(j_max):
+                open_pos, closed_pos = j_min, j_max
+            else:
+                open_pos, closed_pos = j_max, j_min
+
+            self.gripper_joints[side].append((jname, j, open_pos, closed_pos))
 
     def on_key(self, keycode: int) -> None:
         if keycode in (ord("O"), ord("o")):
@@ -265,34 +301,17 @@ class HandsLeapController:
             self.ros_node.schedule_calibration("neutral")
         elif keycode in (ord("W"), ord("w")):
             self.wrist_enabled = not self.wrist_enabled
-            etat = "ACTIF" if self.wrist_enabled else "COUPÉ (policy RL seule)"
-            print(f"\n[LEAP] Pilotage poignets Leap Motion : {etat}", flush=True)
+            etat = "ACTIF" if self.wrist_enabled else "COUPÉ"
+            print(f"\n[LEAP-DEX1] Pilotage poignets : {etat}", flush=True)
+        elif keycode in (ord("I"), ord("i")):
+            self.invert_gripper = not self.invert_gripper
+            print(f"\n[LEAP-DEX1] Sens pince inversé : {self.invert_gripper}", flush=True)
 
-    def _compute_finger_targets(self, side: str, curls: list[float]) -> dict[str, float]:
-        thumb_curl, index_curl, middle_curl = curls
-        sign_opp = 1.0 if side == "left" else -1.0
-
-        explicit_map = {
-            f"{side}_hand_thumb_0_joint": sign_opp * 0.85 * thumb_curl,
-        }
-        curl_by_joint = {
-            f"{side}_hand_thumb_1_joint": thumb_curl,
-            f"{side}_hand_thumb_2_joint": thumb_curl,
-            f"{side}_hand_index_0_joint": index_curl,
-            f"{side}_hand_index_1_joint": index_curl,
-            f"{side}_hand_middle_0_joint": middle_curl,
-            f"{side}_hand_middle_1_joint": middle_curl,
-        }
-
+    def _compute_dex1_targets(self, side: str, closure: float) -> dict[str, float]:
+        eff_closure = (1.0 - closure) if self.invert_gripper else closure
         out: dict[str, float] = {}
-        for jname, val in explicit_map.items():
-            jnt_id = self.joint_name_to_id.get(jname)
-            if jnt_id is not None:
-                out[jname] = _clamp_to_joint_range(self.model, jnt_id, val)
-        for jname, frac in curl_by_joint.items():
-            jnt_id = self.joint_name_to_id.get(jname)
-            if jnt_id is not None:
-                out[jname] = _get_closed_angle(self.model, jnt_id, frac)
+        for jname, _, open_pos, closed_pos in self.gripper_joints[side]:
+            out[jname] = float(open_pos + eff_closure * (closed_pos - open_pos))
         return out
 
     def step(self, log: bool = False) -> tuple[dict[str, list[float]], dict[str, float]]:
@@ -301,38 +320,45 @@ class HandsLeapController:
         self._last_wall = now
 
         cal_status = self.ros_node.process_pending_calibration()
-        target_curls, target_wrists, seen_ever, active = self.ros_node.get_state()
+        target_closure, raw_gaps, target_wrists, seen_ever, active = self.ros_node.get_state()
 
-        max_finger_delta = MAX_CURL_RATE * dt_wall
+        max_closure_delta = MAX_CLOSURE_RATE * dt_wall
         max_wrist_delta = MAX_WRIST_RATE * dt_wall
 
         wrist_overrides: dict[str, list[float]] = {}
-        finger_targets: dict[str, float] = {}
+        gripper_targets: dict[str, float] = {}
 
         for side in ("left", "right"):
-            for i in range(3):
-                diff_f = target_curls[side][i] - self.smoothed_curls[side][i]
-                self.smoothed_curls[side][i] += float(np.clip(diff_f, -max_finger_delta, max_finger_delta))
+            diff_c = target_closure[side] - self.smoothed_closure[side]
+            self.smoothed_closure[side] += float(np.clip(diff_c, -max_closure_delta, max_closure_delta))
 
+            for i in range(3):
                 diff_w = wrap_angle(target_wrists[side][i] - self.smoothed_wrists[side][i])
                 self.smoothed_wrists[side][i] += float(np.clip(diff_w, -max_wrist_delta, max_wrist_delta))
 
-            finger_targets.update(self._compute_finger_targets(side, self.smoothed_curls[side]))
+            gripper_targets.update(self._compute_dex1_targets(side, self.smoothed_closure[side]))
 
             if self.wrist_enabled and seen_ever[side]:
                 wrist_overrides[side] = list(self.smoothed_wrists[side])
 
         if log:
-            l_c = [round(v, 2) for v in self.smoothed_curls["left"]]
-            r_c = [round(v, 2) for v in self.smoothed_curls["right"]]
             l_st = "ACT" if active["left"] else "FIG"
             r_st = "ACT" if active["right"] else "FIG"
             cal_tag = f" | CAL:{cal_status}" if cal_status else ""
-            print(f"[LEAP] G[{l_st}]:{l_c} D[{r_st}]:{r_c}{cal_tag}", flush=True)
+            print(
+                f"[LEAP-DEX1] G[{l_st}] ferm={self.smoothed_closure['left']*100:3.0f}% (gap={raw_gaps['left']*100:.1f}cm) | "
+                f"D[{r_st}] ferm={self.smoothed_closure['right']*100:3.0f}% (gap={raw_gaps['right']*100:.1f}cm){cal_tag}",
+                flush=True,
+            )
 
-        return wrist_overrides, finger_targets
+        return wrist_overrides, gripper_targets
 
     def close(self) -> None:
-        self.ros_node.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+        try:
+            self._executor.shutdown(timeout_sec=0.5)
+        except Exception:
+            pass
+        try:
+            self.ros_node.destroy_node()
+        except Exception:
+            pass

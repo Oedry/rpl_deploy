@@ -1,0 +1,1391 @@
+{
+  "joints": {
+    "Left_Wheel_Joint": {
+      "type": "continuous",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "parent": "AGV_link",
+      "child": "Left_Wheel_Link",
+      "origin_xyz": [
+        0.000225030065905006,
+        0.2031,
+        -0.0265
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "effort": 8.0,
+      "velocity": 100.0,
+      "actuator": "Left_Wheel_Joint_motor"
+    },
+    "Right_Wheel_Joint": {
+      "type": "continuous",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "parent": "AGV_link",
+      "child": "RIght_Wheel_Link",
+      "origin_xyz": [
+        0.000225030065905024,
+        -0.2031,
+        -0.0265
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "effort": 8.0,
+      "velocity": 100.0,
+      "actuator": "Right_Wheel_Joint_motor"
+    },
+    "Caster_FL_Joint": {
+      "type": "continuous",
+      "axis": [
+        0.015110655617168501,
+        -3.505619649682181e-05,
+        -0.9998858269111941
+      ],
+      "parent": "AGV_link",
+      "child": "Caster_FL_Link",
+      "origin_xyz": [
+        0.167225030065905,
+        0.171,
+        -0.0148569592560352
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Caster_FL_Wheel_Joint": {
+      "type": "continuous",
+      "axis": [
+        0.002319993756441204,
+        0.9999973088108639,
+        0.0
+      ],
+      "parent": "Caster_FL_Link",
+      "child": "Caster_FL_Wheel_Link",
+      "origin_xyz": [
+        -0.025518,
+        5.9202e-05,
+        -0.065143
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Caster_FR_Joint": {
+      "type": "continuous",
+      "axis": [
+        0.015110936869282629,
+        -3.505585354308595e-05,
+        -0.9998858226607774
+      ],
+      "parent": "AGV_link",
+      "child": "Caster_FR_Link",
+      "origin_xyz": [
+        0.16643,
+        -0.17177,
+        -0.014857
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Caster_FR_Wheel_Joint": {
+      "type": "continuous",
+      "axis": [
+        -0.002319959043761389,
+        -0.9999973088913966,
+        0.0
+      ],
+      "parent": "Caster_FR_Link",
+      "child": "Caster_FR_Wheel_Link",
+      "origin_xyz": [
+        -0.0255184881556991,
+        5.92020066988441e-05,
+        -0.0651430407439647
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Caster_RL_Joint": {
+      "type": "continuous",
+      "axis": [
+        0.015110936869282629,
+        -3.505585354308595e-05,
+        -0.9998858226607774
+      ],
+      "parent": "AGV_link",
+      "child": "Caster_RL_Link",
+      "origin_xyz": [
+        -0.16598,
+        0.17177,
+        -0.019893
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Caster_RL_Wheel_Joint": {
+      "type": "continuous",
+      "axis": [
+        0.002319993756441204,
+        0.9999973088108639,
+        0.0
+      ],
+      "parent": "Caster_RL_Link",
+      "child": "Caster_RL_Wheel_Link",
+      "origin_xyz": [
+        -0.025518,
+        5.9202e-05,
+        -0.065143
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Caster_RR_Joint": {
+      "type": "continuous",
+      "axis": [
+        0.015110936869282629,
+        -3.505585354308595e-05,
+        -0.9998858226607774
+      ],
+      "parent": "AGV_link",
+      "child": "Caster_RR_Link",
+      "origin_xyz": [
+        -0.16677,
+        -0.171,
+        -0.019893
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Caster_RR_Wheel_Joint": {
+      "type": "continuous",
+      "axis": [
+        -0.002319993756441204,
+        -0.9999973088108639,
+        0.0
+      ],
+      "parent": "Caster_RR_Link",
+      "child": "Caster_RR_Wheel_Link",
+      "origin_xyz": [
+        -0.025518,
+        5.9202e-05,
+        -0.065143
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "LZ_mt_Joint": {
+      "type": "prismatic",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "parent": "LZ_ot_Link",
+      "child": "LZ_mt_Link",
+      "origin_xyz": [
+        0.000387669942120007,
+        0.0,
+        0.00999999999999995
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        0.0,
+        0.21
+      ],
+      "effort": 500.0,
+      "velocity": 0.05,
+      "actuator": "LZ_mt_Joint_motor"
+    },
+    "LZ_it_Joint": {
+      "type": "prismatic",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "parent": "LZ_mt_Link",
+      "child": "LZ_it_Link",
+      "origin_xyz": [
+        0.0013627,
+        0.00020167,
+        0.018
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        0.0,
+        0.21
+      ],
+      "effort": 500.0,
+      "velocity": 0.05,
+      "actuator": "LZ_it_Joint_motor"
+    },
+    "Yaw_Joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "parent": "Pitching_Link",
+      "child": "Yaw_Link",
+      "origin_xyz": [
+        0.0555,
+        0.0002165,
+        0.066
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -0.04363,
+        2.3562
+      ],
+      "effort": 80.0,
+      "velocity": 5.0,
+      "actuator": "Yaw_Joint_motor"
+    },
+    "torso_Joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "parent": "Yaw_Link",
+      "child": "torso_link",
+      "origin_xyz": [
+        -0.0023536,
+        -4.8782e-05,
+        0.104008566
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -2.7053,
+        2.7053
+      ],
+      "effort": 30.0,
+      "velocity": 5.0,
+      "actuator": "torso_Joint_motor"
+    },
+    "left_shoulder_pitch_joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "parent": "torso_link",
+      "child": "left_shoulder_pitch_link",
+      "origin_xyz": [
+        0.0039563,
+        0.10022,
+        0.24778
+      ],
+      "origin_rpy": [
+        0.27931,
+        5.4949e-05,
+        -0.00019159
+      ],
+      "range": [
+        -3.0892,
+        2.6704
+      ],
+      "effort": 25.0,
+      "velocity": 37.0,
+      "actuator": "left_shoulder_pitch_joint_motor"
+    },
+    "left_shoulder_roll_joint": {
+      "type": "revolute",
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "parent": "left_shoulder_pitch_link",
+      "child": "left_shoulder_roll_link",
+      "origin_xyz": [
+        0.0,
+        0.038,
+        -0.013831
+      ],
+      "origin_rpy": [
+        -0.27925,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -1.5882,
+        2.2515
+      ],
+      "effort": 25.0,
+      "velocity": 37.0,
+      "actuator": "left_shoulder_roll_joint_motor"
+    },
+    "left_shoulder_yaw_joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "parent": "left_shoulder_roll_link",
+      "child": "left_shoulder_yaw_link",
+      "origin_xyz": [
+        0.0,
+        0.00624,
+        -0.1032
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -2.618,
+        2.618
+      ],
+      "effort": 25.0,
+      "velocity": 37.0,
+      "actuator": "left_shoulder_yaw_joint_motor"
+    },
+    "left_elbow_joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "parent": "left_shoulder_yaw_link",
+      "child": "left_elbow_link",
+      "origin_xyz": [
+        0.015783,
+        0.0,
+        -0.080518
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -1.0472,
+        2.0944
+      ],
+      "effort": 25.0,
+      "velocity": 37.0,
+      "actuator": "left_elbow_joint_motor"
+    },
+    "left_wrist_roll_joint": {
+      "type": "revolute",
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "parent": "left_elbow_link",
+      "child": "left_wrist_roll_link",
+      "origin_xyz": [
+        0.1,
+        0.00188791,
+        -0.01
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -1.972222054,
+        1.972222054
+      ],
+      "effort": 25.0,
+      "velocity": 37.0,
+      "actuator": "left_wrist_roll_joint_motor"
+    },
+    "left_wrist_pitch_joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "parent": "left_wrist_roll_link",
+      "child": "left_wrist_pitch_link",
+      "origin_xyz": [
+        0.038,
+        0.0,
+        0.0
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -1.614429558,
+        1.614429558
+      ],
+      "effort": 5.0,
+      "velocity": 22.0,
+      "actuator": "left_wrist_pitch_joint_motor"
+    },
+    "left_wrist_yaw_joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "parent": "left_wrist_pitch_link",
+      "child": "left_wrist_yaw_link",
+      "origin_xyz": [
+        0.046,
+        0.0,
+        0.0
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -1.614429558,
+        1.614429558
+      ],
+      "effort": 5.0,
+      "velocity": 22.0,
+      "actuator": "left_wrist_yaw_joint_motor"
+    },
+    "left_dex1_finger_joint_1": {
+      "type": "prismatic",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "parent": "left_dex1_base_link",
+      "child": "left_dex1_finger_link_1",
+      "origin_xyz": [
+        0.0633,
+        0.024916,
+        0.010658
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        0.0,
+        0.041
+      ],
+      "effort": 20.0,
+      "velocity": 0.2,
+      "actuator": "left_dex1_finger_joint_1_motor"
+    },
+    "left_dex1_finger_joint_2": {
+      "type": "prismatic",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "parent": "left_dex1_base_link",
+      "child": "left_dex1_finger_link_2",
+      "origin_xyz": [
+        0.0633,
+        -0.024916,
+        -0.010658
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        0.0,
+        0.041
+      ],
+      "effort": 20.0,
+      "velocity": 0.2,
+      "actuator": "left_dex1_finger_joint_2_motor"
+    },
+    "right_shoulder_pitch_joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "parent": "torso_link",
+      "child": "right_shoulder_pitch_link",
+      "origin_xyz": [
+        0.0039563,
+        -0.10021,
+        0.24778
+      ],
+      "origin_rpy": [
+        -0.27931,
+        5.4949e-05,
+        0.00019159
+      ],
+      "range": [
+        -3.0892,
+        2.6704
+      ],
+      "effort": 25.0,
+      "velocity": 37.0,
+      "actuator": "right_shoulder_pitch_joint_motor"
+    },
+    "right_shoulder_roll_joint": {
+      "type": "revolute",
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "parent": "right_shoulder_pitch_link",
+      "child": "right_shoulder_roll_link",
+      "origin_xyz": [
+        0.0,
+        -0.038,
+        -0.013831
+      ],
+      "origin_rpy": [
+        0.27925,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -2.2515,
+        1.5882
+      ],
+      "effort": 25.0,
+      "velocity": 37.0,
+      "actuator": "right_shoulder_roll_joint_motor"
+    },
+    "right_shoulder_yaw_joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "parent": "right_shoulder_roll_link",
+      "child": "right_shoulder_yaw_link",
+      "origin_xyz": [
+        0.0,
+        -0.00624,
+        -0.1032
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -2.618,
+        2.618
+      ],
+      "effort": 25.0,
+      "velocity": 37.0,
+      "actuator": "right_shoulder_yaw_joint_motor"
+    },
+    "right_elbow_joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "parent": "right_shoulder_yaw_link",
+      "child": "right_elbow_link",
+      "origin_xyz": [
+        0.015783,
+        0.0,
+        -0.080518
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -1.0472,
+        2.0944
+      ],
+      "effort": 25.0,
+      "velocity": 37.0,
+      "actuator": "right_elbow_joint_motor"
+    },
+    "right_wrist_roll_joint": {
+      "type": "revolute",
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "parent": "right_elbow_link",
+      "child": "right_wrist_roll_link",
+      "origin_xyz": [
+        0.1,
+        -0.00188791,
+        -0.01
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -1.972222054,
+        1.972222054
+      ],
+      "effort": 25.0,
+      "velocity": 37.0,
+      "actuator": "right_wrist_roll_joint_motor"
+    },
+    "right_wrist_pitch_joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "parent": "right_wrist_roll_link",
+      "child": "right_wrist_pitch_link",
+      "origin_xyz": [
+        0.038,
+        0.0,
+        0.0
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -1.614429558,
+        1.614429558
+      ],
+      "effort": 5.0,
+      "velocity": 22.0,
+      "actuator": "right_wrist_pitch_joint_motor"
+    },
+    "right_wrist_yaw_joint": {
+      "type": "revolute",
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "parent": "right_wrist_pitch_link",
+      "child": "right_wrist_yaw_link",
+      "origin_xyz": [
+        0.046,
+        0.0,
+        0.0
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        -1.614429558,
+        1.614429558
+      ],
+      "effort": 5.0,
+      "velocity": 22.0,
+      "actuator": "right_wrist_yaw_joint_motor"
+    },
+    "right_dex1_finger_joint_1": {
+      "type": "prismatic",
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "parent": "right_dex1_base_link",
+      "child": "right_dex1_finger_link_1",
+      "origin_xyz": [
+        0.0633,
+        0.024916,
+        0.010658
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        0.0,
+        0.041
+      ],
+      "effort": 20.0,
+      "velocity": 0.2,
+      "actuator": "right_dex1_finger_joint_1_motor"
+    },
+    "right_dex1_finger_joint_2": {
+      "type": "prismatic",
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "parent": "right_dex1_base_link",
+      "child": "right_dex1_finger_link_2",
+      "origin_xyz": [
+        0.0633,
+        -0.024916,
+        -0.010658
+      ],
+      "origin_rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "range": [
+        0.0,
+        0.041
+      ],
+      "effort": 20.0,
+      "velocity": 0.2,
+      "actuator": "right_dex1_finger_joint_2_motor"
+    }
+  },
+  "links": {
+    "AGV_link": {
+      "mass": 37.0,
+      "visual": 1,
+      "collision": 1
+    },
+    "Left_Wheel_Link": {
+      "mass": 1.5,
+      "visual": 1,
+      "collision": 1
+    },
+    "RIght_Wheel_Link": {
+      "mass": 1.5,
+      "visual": 1,
+      "collision": 1
+    },
+    "Caster_FL_Link": {
+      "mass": 0.0574593243579511,
+      "visual": 1,
+      "collision": 1
+    },
+    "Caster_FL_Wheel_Link": {
+      "mass": 0.0925647599142116,
+      "visual": 1,
+      "collision": 1
+    },
+    "Caster_FR_Link": {
+      "mass": 0.0574593243577952,
+      "visual": 1,
+      "collision": 1
+    },
+    "Caster_FR_Wheel_Link": {
+      "mass": 0.0925647599142605,
+      "visual": 1,
+      "collision": 1
+    },
+    "Caster_RL_Link": {
+      "mass": 0.057459324357813,
+      "visual": 1,
+      "collision": 1
+    },
+    "Caster_RL_Wheel_Link": {
+      "mass": 0.0925647599142039,
+      "visual": 1,
+      "collision": 1
+    },
+    "Caster_RR_Link": {
+      "mass": 0.0574593243579309,
+      "visual": 1,
+      "collision": 1
+    },
+    "Caster_RR_Wheel_Link": {
+      "mass": 0.0925647599142061,
+      "visual": 1,
+      "collision": 1
+    },
+    "LZ_ot_Link": {
+      "mass": 3.3,
+      "visual": 1,
+      "collision": 1
+    },
+    "LZ_mt_Link": {
+      "mass": 3.3,
+      "visual": 1,
+      "collision": 0
+    },
+    "LZ_it_Link": {
+      "mass": 3.4,
+      "visual": 1,
+      "collision": 0
+    },
+    "Pitching_Link": {
+      "mass": 1.889,
+      "visual": 1,
+      "collision": 1
+    },
+    "Yaw_Link": {
+      "mass": 1.144,
+      "visual": 1,
+      "collision": 1
+    },
+    "torso_link": {
+      "mass": 8.562,
+      "visual": 1,
+      "collision": 1
+    },
+    "logo_link": {
+      "mass": 0.001,
+      "visual": 1,
+      "collision": 1
+    },
+    "head_link": {
+      "mass": 1.036,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_shoulder_pitch_link": {
+      "mass": 0.718,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_shoulder_roll_link": {
+      "mass": 0.643,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_shoulder_yaw_link": {
+      "mass": 0.734,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_elbow_link": {
+      "mass": 0.6,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_wrist_roll_link": {
+      "mass": 0.08544498,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_wrist_pitch_link": {
+      "mass": 0.48404956,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_wrist_yaw_link": {
+      "mass": 0.08457647,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_dex1_base_link": {
+      "mass": 0.3649,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_dex1_finger_link_1": {
+      "mass": 0.092189,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_dex1_finger_link_2": {
+      "mass": 0.092189,
+      "visual": 1,
+      "collision": 1
+    },
+    "left_dex1_camera_link": {
+      "mass": 0.021494,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_shoulder_pitch_link": {
+      "mass": 0.718,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_shoulder_roll_link": {
+      "mass": 0.643,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_shoulder_yaw_link": {
+      "mass": 0.734,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_elbow_link": {
+      "mass": 0.6,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_wrist_roll_link": {
+      "mass": 0.08544498,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_wrist_pitch_link": {
+      "mass": 0.48404956,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_wrist_yaw_link": {
+      "mass": 0.08457647,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_dex1_base_link": {
+      "mass": 0.3649,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_dex1_finger_link_1": {
+      "mass": 0.092189,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_dex1_finger_link_2": {
+      "mass": 0.092189,
+      "visual": 1,
+      "collision": 1
+    },
+    "right_dex1_camera_link": {
+      "mass": 0.021494,
+      "visual": 1,
+      "collision": 1
+    },
+    "Body_Depth_Camera_Link": {
+      "mass": 0.0034103483590604,
+      "visual": 1,
+      "collision": 1
+    },
+    "Agv_depth_Camera_Link": {
+      "mass": 0.0258497263202603,
+      "visual": 1,
+      "collision": 1
+    },
+    "Lidar_Link": {
+      "mass": 0.24404,
+      "visual": 1,
+      "collision": 1
+    }
+  },
+  "collision_exclusions": [
+    [
+      "AGV_link",
+      "Left_Wheel_Link"
+    ],
+    [
+      "AGV_link",
+      "RIght_Wheel_Link"
+    ],
+    [
+      "AGV_link",
+      "Caster_FL_Link"
+    ],
+    [
+      "AGV_link",
+      "Caster_FR_Link"
+    ],
+    [
+      "AGV_link",
+      "Caster_RL_Link"
+    ],
+    [
+      "AGV_link",
+      "Caster_RR_Link"
+    ],
+    [
+      "AGV_link",
+      "LZ_ot_Link"
+    ],
+    [
+      "AGV_link",
+      "Lidar_Link"
+    ],
+    [
+      "AGV_link",
+      "Agv_depth_Camera_Link"
+    ],
+    [
+      "Left_Wheel_Link",
+      "LZ_ot_Link"
+    ],
+    [
+      "Left_Wheel_Link",
+      "Lidar_Link"
+    ],
+    [
+      "Left_Wheel_Link",
+      "Agv_depth_Camera_Link"
+    ],
+    [
+      "RIght_Wheel_Link",
+      "LZ_ot_Link"
+    ],
+    [
+      "RIght_Wheel_Link",
+      "Lidar_Link"
+    ],
+    [
+      "RIght_Wheel_Link",
+      "Agv_depth_Camera_Link"
+    ],
+    [
+      "Caster_FL_Link",
+      "Caster_FL_Wheel_Link"
+    ],
+    [
+      "Caster_FL_Link",
+      "LZ_ot_Link"
+    ],
+    [
+      "Caster_FL_Link",
+      "Lidar_Link"
+    ],
+    [
+      "Caster_FL_Link",
+      "Agv_depth_Camera_Link"
+    ],
+    [
+      "Caster_FR_Link",
+      "Caster_FR_Wheel_Link"
+    ],
+    [
+      "Caster_FR_Link",
+      "LZ_ot_Link"
+    ],
+    [
+      "Caster_FR_Link",
+      "Lidar_Link"
+    ],
+    [
+      "Caster_FR_Link",
+      "Agv_depth_Camera_Link"
+    ],
+    [
+      "Caster_RL_Link",
+      "Caster_RL_Wheel_Link"
+    ],
+    [
+      "Caster_RL_Link",
+      "LZ_ot_Link"
+    ],
+    [
+      "Caster_RL_Link",
+      "Lidar_Link"
+    ],
+    [
+      "Caster_RL_Link",
+      "Agv_depth_Camera_Link"
+    ],
+    [
+      "Caster_RR_Link",
+      "Caster_RR_Wheel_Link"
+    ],
+    [
+      "Caster_RR_Link",
+      "LZ_ot_Link"
+    ],
+    [
+      "Caster_RR_Link",
+      "Lidar_Link"
+    ],
+    [
+      "Caster_RR_Link",
+      "Agv_depth_Camera_Link"
+    ],
+    [
+      "LZ_ot_Link",
+      "Lidar_Link"
+    ],
+    [
+      "LZ_ot_Link",
+      "Agv_depth_Camera_Link"
+    ],
+    [
+      "Pitching_Link",
+      "Yaw_Link"
+    ],
+    [
+      "Pitching_Link",
+      "Body_Depth_Camera_Link"
+    ],
+    [
+      "Yaw_Link",
+      "torso_link"
+    ],
+    [
+      "Yaw_Link",
+      "logo_link"
+    ],
+    [
+      "Yaw_Link",
+      "head_link"
+    ],
+    [
+      "Yaw_Link",
+      "Body_Depth_Camera_Link"
+    ],
+    [
+      "torso_link",
+      "logo_link"
+    ],
+    [
+      "torso_link",
+      "head_link"
+    ],
+    [
+      "torso_link",
+      "left_shoulder_pitch_link"
+    ],
+    [
+      "torso_link",
+      "right_shoulder_pitch_link"
+    ],
+    [
+      "torso_link",
+      "Body_Depth_Camera_Link"
+    ],
+    [
+      "logo_link",
+      "head_link"
+    ],
+    [
+      "logo_link",
+      "left_shoulder_pitch_link"
+    ],
+    [
+      "logo_link",
+      "right_shoulder_pitch_link"
+    ],
+    [
+      "logo_link",
+      "Body_Depth_Camera_Link"
+    ],
+    [
+      "head_link",
+      "left_shoulder_pitch_link"
+    ],
+    [
+      "head_link",
+      "right_shoulder_pitch_link"
+    ],
+    [
+      "head_link",
+      "Body_Depth_Camera_Link"
+    ],
+    [
+      "left_shoulder_pitch_link",
+      "left_shoulder_roll_link"
+    ],
+    [
+      "left_shoulder_roll_link",
+      "left_shoulder_yaw_link"
+    ],
+    [
+      "left_shoulder_yaw_link",
+      "left_elbow_link"
+    ],
+    [
+      "left_elbow_link",
+      "left_wrist_roll_link"
+    ],
+    [
+      "left_wrist_roll_link",
+      "left_wrist_pitch_link"
+    ],
+    [
+      "left_wrist_pitch_link",
+      "left_wrist_yaw_link"
+    ],
+    [
+      "left_wrist_pitch_link",
+      "left_dex1_base_link"
+    ],
+    [
+      "left_wrist_pitch_link",
+      "left_dex1_camera_link"
+    ],
+    [
+      "left_wrist_yaw_link",
+      "left_dex1_base_link"
+    ],
+    [
+      "left_wrist_yaw_link",
+      "left_dex1_finger_link_1"
+    ],
+    [
+      "left_wrist_yaw_link",
+      "left_dex1_finger_link_2"
+    ],
+    [
+      "left_wrist_yaw_link",
+      "left_dex1_camera_link"
+    ],
+    [
+      "left_dex1_base_link",
+      "left_dex1_finger_link_1"
+    ],
+    [
+      "left_dex1_base_link",
+      "left_dex1_finger_link_2"
+    ],
+    [
+      "left_dex1_base_link",
+      "left_dex1_camera_link"
+    ],
+    [
+      "left_dex1_finger_link_1",
+      "left_dex1_camera_link"
+    ],
+    [
+      "left_dex1_finger_link_2",
+      "left_dex1_camera_link"
+    ],
+    [
+      "right_shoulder_pitch_link",
+      "right_shoulder_roll_link"
+    ],
+    [
+      "right_shoulder_roll_link",
+      "right_shoulder_yaw_link"
+    ],
+    [
+      "right_shoulder_yaw_link",
+      "right_elbow_link"
+    ],
+    [
+      "right_elbow_link",
+      "right_wrist_roll_link"
+    ],
+    [
+      "right_wrist_roll_link",
+      "right_wrist_pitch_link"
+    ],
+    [
+      "right_wrist_pitch_link",
+      "right_wrist_yaw_link"
+    ],
+    [
+      "right_wrist_pitch_link",
+      "right_dex1_base_link"
+    ],
+    [
+      "right_wrist_pitch_link",
+      "right_dex1_camera_link"
+    ],
+    [
+      "right_wrist_yaw_link",
+      "right_dex1_base_link"
+    ],
+    [
+      "right_wrist_yaw_link",
+      "right_dex1_finger_link_1"
+    ],
+    [
+      "right_wrist_yaw_link",
+      "right_dex1_finger_link_2"
+    ],
+    [
+      "right_wrist_yaw_link",
+      "right_dex1_camera_link"
+    ],
+    [
+      "right_dex1_base_link",
+      "right_dex1_finger_link_1"
+    ],
+    [
+      "right_dex1_base_link",
+      "right_dex1_finger_link_2"
+    ],
+    [
+      "right_dex1_base_link",
+      "right_dex1_camera_link"
+    ],
+    [
+      "right_dex1_finger_link_1",
+      "right_dex1_camera_link"
+    ],
+    [
+      "right_dex1_finger_link_2",
+      "right_dex1_camera_link"
+    ],
+    [
+      "Lidar_Link",
+      "Agv_depth_Camera_Link"
+    ],
+    [
+      "AGV_link",
+      "Caster_FL_Wheel_Link"
+    ],
+    [
+      "AGV_link",
+      "Caster_FR_Wheel_Link"
+    ],
+    [
+      "AGV_link",
+      "Caster_RL_Wheel_Link"
+    ],
+    [
+      "AGV_link",
+      "Caster_RR_Wheel_Link"
+    ]
+  ],
+  "wheel_radius": 0.08500000089406967,
+  "track": 0.4062,
+  "spawn_z": 0.11849763746714592
+}

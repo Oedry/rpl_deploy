@@ -1,0 +1,425 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="g1d_dex1_1">
+  <compiler angle="radian" eulerseq="XYZ" meshdir="assets" autolimits="true" fusestatic="false" inertiafromgeom="false" />
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" />
+  <size memory="128M" />
+  <asset>
+    <mesh name="g1d_mesh_0" file="g1d/g1/meshes/AGV_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_1" file="g1d/g1/meshes/Left_Wheel_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_2" file="g1d/g1/meshes/RIght_Wheel_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_3" file="g1d/g1/meshes/Caster_FL_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_4" file="g1d/g1/meshes/Caster_FL_Wheel_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_5" file="g1d/g1/meshes/Caster_FR_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_6" file="g1d/g1/meshes/Caster_FR_Wheel_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_7" file="g1d/g1/meshes/Caster_RL_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_8" file="g1d/g1/meshes/Caster_RL_Wheel_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_9" file="g1d/g1/meshes/Caster_RR_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_10" file="g1d/g1/meshes/Caster_RR_Wheel_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_11" file="g1d/g1/meshes/LZ_ot_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_12" file="g1d/g1/meshes/LZ_mt_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_13" file="g1d/g1/meshes/LZ_it_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_14" file="g1d/g1/meshes/Pitching_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_15" file="g1d/g1/meshes/Yaw_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_16" file="g1d/g1/meshes/torso_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_17" file="g1d/g1/meshes/logo_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_18" file="g1d/g1/meshes/head_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_19" file="g1d/g1/meshes/left_shoulder_pitch_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_20" file="g1d/g1/meshes/left_shoulder_roll_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_21" file="g1d/g1/meshes/left_shoulder_yaw_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_22" file="g1d/g1/meshes/left_elbow_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_23" file="g1d/g1/meshes/left_wrist_roll_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_24" file="g1d/g1/meshes/left_wrist_pitch_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_25" file="g1d/g1/meshes/left_wrist_yaw_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_26" file="g1d/g1/meshes/Dex1_base_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_27" file="g1d/g1/meshes/Dex1_finger_link_1.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_28" file="g1d/g1/meshes/Dex1_finger_link_2.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_29" file="g1d/g1/meshes/Camera.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_30" file="g1d/g1/meshes/right_shoulder_pitch_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_31" file="g1d/g1/meshes/right_shoulder_roll_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_32" file="g1d/g1/meshes/right_shoulder_yaw_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_33" file="g1d/g1/meshes/right_elbow_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_34" file="g1d/g1/meshes/right_wrist_roll_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_35" file="g1d/g1/meshes/right_wrist_pitch_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_36" file="g1d/g1/meshes/right_wrist_yaw_link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_37" file="g1d/g1/meshes/Body_Depth_Camera_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_38" file="g1d/g1/meshes/Agv_depth_Camera_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_mesh_39" file="g1d/g1/meshes/Lidar_Link.STL" scale="1 1 1" />
+    <mesh name="g1d_dex1_jaw_1" file="g1d/dex1_contact/jaw_1.stl" />
+    <mesh name="g1d_dex1_jaw_2" file="g1d/dex1_contact/jaw_2.stl" />
+  </asset>
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1" />
+    <geom name="g1d_floor" type="plane" size="10 10 0.1" rgba="0.3 0.35 0.4 1" friction="1 0.005 0.0001" />
+    <body name="AGV_link" pos="0 0 0.118497637467" quat="1 0 0 0">
+      <freejoint name="floating_base_joint" />
+      <inertial pos="0 0 0" mass="37.0" fullinertia="0.091169133 0.081069202 0.158050329 9.0756e-05 0.000185579 -5.7807e-05" />
+      <geom name="g1d_AGV_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_0" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+      <geom name="g1d_AGV_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_0" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+      <body name="Left_Wheel_Link" pos="0.000225030065905 0.2031 -0.0265" quat="1 0 0 0">
+        <joint name="Left_Wheel_Joint" type="hinge" axis="0 -1 0" limited="false" damping="0.05" armature="0.0001" />
+        <inertial pos="-3e-06 -0.000309 -2e-06" mass="1.5" fullinertia="0.001541661 0.002763727 0.001541722 -3.4e-08 4e-08 -5e-09" />
+        <geom name="g1d_Left_Wheel_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_1" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+        <geom name="g1d_Left_Wheel_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_1" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+      </body>
+      <body name="RIght_Wheel_Link" pos="0.000225030065905 -0.2031 -0.0265" quat="1 0 0 0">
+        <joint name="Right_Wheel_Joint" type="hinge" axis="0 1 0" limited="false" damping="0.05" armature="0.0001" />
+        <inertial pos="3e-06 0.000309 -2e-06" mass="1.5" fullinertia="0.001541661 0.002763727 0.001541722 -3.4e-08 -4e-09 5e-09" />
+        <geom name="g1d_RIght_Wheel_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_2" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+        <geom name="g1d_RIght_Wheel_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_2" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+      </body>
+      <body name="Caster_FL_Link" pos="0.167225030066 0.171 -0.014856959256" quat="1 0 0 0">
+        <joint name="Caster_FL_Joint" type="hinge" axis="0.0151106556172 -3.50561964968e-05 -0.999885826911" limited="false" damping="0.02" armature="0.0001" />
+        <inertial pos="-0.00401313992477 0.00019743246508 -0.0232680372999" mass="0.0574593243579511" fullinertia="5.74085265156e-05 4.80452502001e-05 4.82756766118e-05 2.06612130521e-07 -7.89461243602e-06 4.77552565881e-07" />
+        <geom name="g1d_Caster_FL_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_3" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+        <geom name="g1d_Caster_FL_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_3" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+        <body name="Caster_FL_Wheel_Link" pos="-0.025518 5.9202e-05 -0.065143" quat="1 0 0 0">
+          <joint name="Caster_FL_Wheel_Joint" type="hinge" axis="0.00231999375644 0.999997308811 0" limited="false" damping="0.02" armature="0.0001" />
+          <inertial pos="6.18204307912e-07 7.80773797522e-05 1.14813890867e-07" mass="0.0925647599142116" fullinertia="2.7732472286e-05 3.87336918663e-05 2.77536938642e-05 2.56259877672e-08 9.93499997469e-11 3.23749068907e-10" />
+          <geom name="g1d_Caster_FL_Wheel_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_4" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+          <geom name="g1d_Caster_FL_Wheel_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_4" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+        </body>
+      </body>
+      <body name="Caster_FR_Link" pos="0.16643 -0.17177 -0.014857" quat="1 0 0 0">
+        <joint name="Caster_FR_Joint" type="hinge" axis="0.0151109368693 -3.50558535431e-05 -0.999885822661" limited="false" damping="0.02" armature="0.0001" />
+        <inertial pos="-0.00401313991551 0.000197432465005 -0.0232680372997" mass="0.0574593243577952" fullinertia="5.74085266391e-05 4.80457795109e-05 4.82762058047e-05 2.06613356522e-07 -7.89462042681e-06 4.77552584359e-07" />
+        <geom name="g1d_Caster_FR_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_5" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+        <geom name="g1d_Caster_FR_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_5" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+        <body name="Caster_FR_Wheel_Link" pos="-0.0255184881557 5.92020066988e-05 -0.065143040744" quat="1 0 0 0">
+          <joint name="Caster_FR_Wheel_Joint" type="hinge" axis="-0.00231995904376 -0.999997308891 0" limited="false" damping="0.02" armature="0.0001" />
+          <inertial pos="6.18204303637e-07 7.80773797459e-05 1.14813913349e-07" mass="0.0925647599142605" fullinertia="2.7732472286e-05 3.87336918664e-05 2.77536938643e-05 2.56259877534e-08 9.93491343845e-11 3.23749082356e-10" />
+          <geom name="g1d_Caster_FR_Wheel_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_6" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+          <geom name="g1d_Caster_FR_Wheel_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_6" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+        </body>
+      </body>
+      <body name="Caster_RL_Link" pos="-0.16598 0.17177 -0.019893" quat="1 0 0 0">
+        <joint name="Caster_RL_Joint" type="hinge" axis="0.0151109368693 -3.50558535431e-05 -0.999885822661" limited="false" damping="0.02" armature="0.0001" />
+        <inertial pos="-0.00401313991952 0.000197432465027 -0.0232680372998" mass="0.057459324357813" fullinertia="5.74085266104e-05 4.80456564348e-05 4.82760827558e-05 2.06613057371e-07 -7.89461857031e-06 4.77552579868e-07" />
+        <geom name="g1d_Caster_RL_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_7" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+        <geom name="g1d_Caster_RL_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_7" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+        <body name="Caster_RL_Wheel_Link" pos="-0.025518 5.9202e-05 -0.065143" quat="1 0 0 0">
+          <joint name="Caster_RL_Wheel_Joint" type="hinge" axis="0.00231999375644 0.999997308811 0" limited="false" damping="0.02" armature="0.0001" />
+          <inertial pos="6.18204302277e-07 7.80773797474e-05 1.14813912128e-07" mass="0.0925647599142039" fullinertia="2.7732472286e-05 3.87336918663e-05 2.77536938642e-05 2.56259877558e-08 9.93491334193e-11 3.23749076432e-10" />
+          <geom name="g1d_Caster_RL_Wheel_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_8" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+          <geom name="g1d_Caster_RL_Wheel_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_8" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+        </body>
+      </body>
+      <body name="Caster_RR_Link" pos="-0.16677 -0.171 -0.019893" quat="1 0 0 0">
+        <joint name="Caster_RR_Joint" type="hinge" axis="0.0151109368693 -3.50558535431e-05 -0.999885822661" limited="false" damping="0.02" armature="0.0001" />
+        <inertial pos="-0.00401313992412 0.000197432465072 -0.0232680372999" mass="0.0574593243579309" fullinertia="5.74085265197e-05 4.80452675792e-05 4.82756939869e-05 2.06612168156e-07 -7.89461269591e-06 4.77552566438e-07" />
+        <geom name="g1d_Caster_RR_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_9" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+        <geom name="g1d_Caster_RR_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_9" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+        <body name="Caster_RR_Wheel_Link" pos="-0.025518 5.9202e-05 -0.065143" quat="1 0 0 0">
+          <joint name="Caster_RR_Wheel_Joint" type="hinge" axis="-0.00231999375644 -0.999997308811 0" limited="false" damping="0.02" armature="0.0001" />
+          <inertial pos="6.18204300362e-07 7.80773797427e-05 1.14813913543e-07" mass="0.0925647599142061" fullinertia="2.7732472286e-05 3.87336918663e-05 2.77536938642e-05 2.56259877566e-08 9.93491332129e-11 3.23749076116e-10" />
+          <geom name="g1d_Caster_RR_Wheel_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_10" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+          <geom name="g1d_Caster_RR_Wheel_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_10" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+        </body>
+      </body>
+      <body name="LZ_ot_Link" pos="-0.000162639876215 0 0.5275" quat="1 0 0 0">
+        <inertial pos="0.000375 2.5e-05 -0.000249652" mass="3.3" fullinertia="0.071819941 0.07182126 0.014937474 -9.49e-07 -8.291e-06 1.5866e-05" />
+        <geom name="g1d_LZ_ot_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_11" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+        <geom name="g1d_LZ_ot_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_11" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+        <body name="LZ_mt_Link" pos="0.00038766994212 0 0.01" quat="1 0 0 0">
+          <joint name="LZ_mt_Joint" type="slide" axis="0 0 1" limited="true" damping="0.05" armature="0.0001" range="0 0.21" />
+          <inertial pos="0.000494 -6.2e-05 0.216016" mass="3.3" fullinertia="0.057352663 0.05735287 0.012847336 0 0 0" />
+          <geom name="g1d_LZ_mt_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_12" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+          <body name="LZ_it_Link" pos="0.0013627 0.00020167 0.018" quat="1 0 0 0">
+            <joint name="LZ_it_Joint" type="slide" axis="0 0 1" limited="true" damping="0.05" armature="0.0001" range="0 0.21" />
+            <inertial pos="-0.001566 -0.000192 -0.199159" mass="3.4" fullinertia="0.068209705 0.068182916 0.010584232 -1.53e-06 0.000139907 -6.575e-06" />
+            <geom name="g1d_LZ_it_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_13" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+            <body name="Pitching_Link" pos="-0.0013627 -0.00020167 0.008" quat="1 0 0 0">
+              <inertial pos="0.040544 -0.00377 0.051728" mass="1.889" fullinertia="0.003542953 0.004845228 0.003876594 0.000140065 -0.001148746 9.061e-05" />
+              <geom name="g1d_Pitching_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_14" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+              <geom name="g1d_Pitching_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_14" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+              <body name="Yaw_Link" pos="0.0555 0.0002165 0.066" quat="1 0 0 0">
+                <joint name="Yaw_Joint" type="hinge" axis="0 1 0" limited="true" damping="0.05" armature="0.0001" range="-0.04363 2.3562" />
+                <inertial pos="7.4e-05 -0.00062 0.071221" mass="1.144" fullinertia="0.002602468 0.002202746 0.001228552 -5.83e-07 -6.44e-07 -4.3725e-05" />
+                <geom name="g1d_Yaw_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_15" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+                <geom name="g1d_Yaw_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_15" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                <body name="torso_link" pos="-0.0023536 -4.8782e-05 0.104008566" quat="1 0 0 0">
+                  <joint name="torso_Joint" type="hinge" axis="0 0 1" limited="true" damping="0.05" armature="0.0001" range="-2.7053 2.7053" />
+                  <inertial pos="0.002601 0.000257 0.153719" mass="8.562" fullinertia="0.065674966 0.053535188 0.030808125 -8.597e-05 -0.001737252 8.6899e-05" />
+                  <geom name="g1d_torso_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_16" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                  <geom name="g1d_torso_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_16" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                  <body name="logo_link" pos="0.0039635 0 -0.054" quat="1 0 0 0">
+                    <inertial pos="0 0 0" mass="0.001" fullinertia="1e-07 1e-07 1e-07 0 0 0" />
+                    <geom name="g1d_logo_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_17" contype="0" conaffinity="0" group="2" rgba="0.2 0.2 0.2 1" />
+                    <geom name="g1d_logo_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_17" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                  </body>
+                  <body name="head_link" pos="0.0039635 0 -0.054" quat="1 0 0 0">
+                    <inertial pos="0.005267 0.000299 0.449869" mass="1.036" fullinertia="0.004085051 0.004185212 0.001807911 -2.543e-06 -6.9455e-05 -3.726e-06" />
+                    <geom name="g1d_head_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_18" contype="0" conaffinity="0" group="2" rgba="0.2 0.2 0.2 1" />
+                    <geom name="g1d_head_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_18" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                  </body>
+                  <body name="left_shoulder_pitch_link" pos="0.0039563 0.10022 0.24778" quat="0.990264074372 0.139201483743 1.3872204402e-05 -9.86868384242e-05">
+                    <joint name="left_shoulder_pitch_joint" type="hinge" axis="0 1 0" limited="true" damping="0.05" armature="0.0001" range="-3.0892 2.6704" />
+                    <inertial pos="0 0.035892 -0.011628" mass="0.718" fullinertia="0.0004291 0.000453 0.000423 -9.2e-06 6.4e-06 2.26e-05" />
+                    <geom name="g1d_left_shoulder_pitch_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_19" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                    <geom name="g1d_left_shoulder_pitch_link_collision_0" pos="0 0.04 -0.01" quat="0.707106781187 0 0.707106781187 0" density="0" type="cylinder" size="0.03 0.025" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                    <body name="left_shoulder_roll_link" pos="0 0.038 -0.013831" quat="0.990268255255 -0.139171773843 0 0">
+                      <joint name="left_shoulder_roll_joint" type="hinge" axis="1 0 0" limited="true" damping="0.05" armature="0.0001" range="-1.5882 2.2515" />
+                      <inertial pos="-0.000227 0.00727 -0.063243" mass="0.643" fullinertia="0.0006177 0.0006912 0.0003894 -1e-06 8.7e-06 -5.3e-06" />
+                      <geom name="g1d_left_shoulder_roll_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_20" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                      <geom name="g1d_left_shoulder_roll_link_collision_0" pos="-0.004 0.006 -0.053" quat="1 0 0 0" density="0" type="cylinder" size="0.03 0.015" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                      <body name="left_shoulder_yaw_link" pos="0 0.00624 -0.1032" quat="1 0 0 0">
+                        <joint name="left_shoulder_yaw_joint" type="hinge" axis="0 0 1" limited="true" damping="0.05" armature="0.0001" range="-2.618 2.618" />
+                        <inertial pos="0.010773 -0.002949 -0.072009" mass="0.734" fullinertia="0.0009988 0.0010605 0.0004354 7.9e-06 0.0001412 -2.86e-05" />
+                        <geom name="g1d_left_shoulder_yaw_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_21" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                        <geom name="g1d_left_shoulder_yaw_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_21" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                        <body name="left_elbow_link" pos="0.015783 0 -0.080518" quat="1 0 0 0">
+                          <joint name="left_elbow_joint" type="hinge" axis="0 1 0" limited="true" damping="0.05" armature="0.0001" range="-1.0472 2.0944" />
+                          <inertial pos="0.064956 0.004454 -0.010062" mass="0.6" fullinertia="0.0002891 0.0004152 0.0004197 6.53e-05 1.72e-05 -5.6e-06" />
+                          <geom name="g1d_left_elbow_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_22" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                          <geom name="g1d_left_elbow_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_22" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                          <body name="left_wrist_roll_link" pos="0.1 0.00188791 -0.01" quat="1 0 0 0">
+                            <joint name="left_wrist_roll_joint" type="hinge" axis="1 0 0" limited="true" damping="0.05" armature="0.0001" range="-1.972222054 1.972222054" />
+                            <inertial pos="0.01713944778 0.00053759094 4.8864e-07" mass="0.08544498" fullinertia="4.821544023e-05 3.722899093e-05 5.482106541e-05 -4.24511021e-06 5.10599e-09 -1.23525e-09" />
+                            <geom name="g1d_left_wrist_roll_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_23" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                            <geom name="g1d_left_wrist_roll_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_23" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                            <body name="left_wrist_pitch_link" pos="0.038 0 0" quat="1 0 0 0">
+                              <joint name="left_wrist_pitch_joint" type="hinge" axis="0 1 0" limited="true" damping="0.05" armature="0.0001" range="-1.614429558 1.614429558" />
+                              <inertial pos="0.02299989837 -0.00111685314 -0.00111658096" mass="0.48404956" fullinertia="0.00016579646273 0.0004295405741 0.00042953697654 -1.231206746e-05 1.231699194e-05 8.1417712e-07" />
+                              <geom name="g1d_left_wrist_pitch_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_24" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                              <geom name="g1d_left_wrist_pitch_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_24" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                              <body name="left_wrist_yaw_link" pos="0.046 0 0" quat="1 0 0 0">
+                                <joint name="left_wrist_yaw_joint" type="hinge" axis="0 0 1" limited="true" damping="0.05" armature="0.0001" range="-1.614429558 1.614429558" />
+                                <inertial pos="0.02200381568 0.00049485096 0.00053861123" mass="0.08457647" fullinertia="4.929128828e-05 5.973338134e-05 3.928083826e-05 -4.5735494e-07 4.45867591e-06 4.3217198e-07" />
+                                <geom name="g1d_left_wrist_yaw_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_25" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                                <geom name="g1d_left_wrist_yaw_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_25" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                                <body name="left_dex1_base_link" pos="0.0415 0 0" quat="1 0 0 0">
+                                  <inertial pos="0.038124 -5.1021e-05 7.257e-05" mass="0.3649" fullinertia="0.00013059 9.1848e-05 7.1401e-05 6.8208e-08 -8.5905e-08 -5.2808e-07" />
+                                  <geom name="g1d_left_dex1_base_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_26" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+                                  <geom name="g1d_left_dex1_base_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_26" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                                  <site name="left_palm" pos="0 0 0" size="0.008" rgba="0 1 0 1" />
+                                  <body name="left_dex1_finger_link_1" pos="0.0633 0.024916 0.010658" quat="1 0 0 0">
+                                    <joint name="left_dex1_finger_joint_1" type="slide" axis="0 -1 0" limited="true" damping="0.05" armature="0.0001" range="0 0.041" />
+                                    <inertial pos="0.010081 -0.013559 -0.00195" mass="0.092189" fullinertia="2.5828e-05 1.5329e-05 3.671e-05 -5.9643e-07 7.4348e-07 -7.9102e-08" />
+                                    <geom name="g1d_left_dex1_finger_link_1_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_27" contype="0" conaffinity="0" group="2" rgba="0.41176 0.41176 0.41176 1" />
+                                    <geom name="g1d_left_dex1_finger_link_1_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_dex1_jaw_1" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                                  </body>
+                                  <body name="left_dex1_finger_link_2" pos="0.0633 -0.024916 -0.010658" quat="1 0 0 0">
+                                    <joint name="left_dex1_finger_joint_2" type="slide" axis="0 1 0" limited="true" damping="0.05" armature="0.0001" range="0 0.041" />
+                                    <inertial pos="0.010081 0.013559 0.00195" mass="0.092189" fullinertia="2.5828e-05 1.5329e-05 3.671e-05 5.9643e-07 -7.4348e-07 -7.9102e-08" />
+                                    <geom name="g1d_left_dex1_finger_link_2_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_28" contype="0" conaffinity="0" group="2" rgba="0.89804 0.91765 0.92941 1" />
+                                    <geom name="g1d_left_dex1_finger_link_2_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_dex1_jaw_2" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                                  </body>
+                                  <body name="left_dex1_camera_link" pos="0.068743 0 0.047476" quat="0.683011335428 0.683013844273 0.18301278391 -0.183013456155">
+                                    <inertial pos="-0.015578 -0.0064842 -5.8235e-05" mass="0.021494" fullinertia="6.1432e-06 3.395e-06 4.1823e-06 1.4654e-07 -2.1999e-08 -2.18e-08" />
+                                    <geom name="g1d_left_dex1_camera_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_29" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+                                    <geom name="g1d_left_dex1_camera_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_29" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                                  </body>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                  <body name="right_shoulder_pitch_link" pos="0.0039563 -0.10021 0.24778" quat="0.990264074372 -0.139201483743 1.3872204402e-05 9.86868384242e-05">
+                    <joint name="right_shoulder_pitch_joint" type="hinge" axis="0 1 0" limited="true" damping="0.05" armature="0.0001" range="-3.0892 2.6704" />
+                    <inertial pos="0 -0.035892 -0.011628" mass="0.718" fullinertia="0.0004291 0.000453 0.000423 9.2e-06 6.4e-06 -2.26e-05" />
+                    <geom name="g1d_right_shoulder_pitch_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_30" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                    <geom name="g1d_right_shoulder_pitch_link_collision_0" pos="0 -0.04 -0.01" quat="0.707106781187 0 0.707106781187 0" density="0" type="cylinder" size="0.03 0.025" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                    <body name="right_shoulder_roll_link" pos="0 -0.038 -0.013831" quat="0.990268255255 0.139171773843 0 0">
+                      <joint name="right_shoulder_roll_joint" type="hinge" axis="1 0 0" limited="true" damping="0.05" armature="0.0001" range="-2.2515 1.5882" />
+                      <inertial pos="-0.000227 -0.00727 -0.063243" mass="0.643" fullinertia="0.0006177 0.0006912 0.0003894 1e-06 8.7e-06 5.3e-06" />
+                      <geom name="g1d_right_shoulder_roll_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_31" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                      <geom name="g1d_right_shoulder_roll_link_collision_0" pos="-0.004 -0.006 -0.053" quat="1 0 0 0" density="0" type="cylinder" size="0.03 0.015" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                      <body name="right_shoulder_yaw_link" pos="0 -0.00624 -0.1032" quat="1 0 0 0">
+                        <joint name="right_shoulder_yaw_joint" type="hinge" axis="0 0 1" limited="true" damping="0.05" armature="0.0001" range="-2.618 2.618" />
+                        <inertial pos="0.010773 0.002949 -0.072009" mass="0.734" fullinertia="0.0009988 0.0010605 0.0004354 -7.9e-06 0.0001412 2.86e-05" />
+                        <geom name="g1d_right_shoulder_yaw_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_32" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                        <geom name="g1d_right_shoulder_yaw_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_32" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                        <body name="right_elbow_link" pos="0.015783 0 -0.080518" quat="1 0 0 0">
+                          <joint name="right_elbow_joint" type="hinge" axis="0 1 0" limited="true" damping="0.05" armature="0.0001" range="-1.0472 2.0944" />
+                          <inertial pos="0.064956 -0.004454 -0.010062" mass="0.6" fullinertia="0.0002891 0.0004152 0.0004197 -6.53e-05 1.72e-05 5.6e-06" />
+                          <geom name="g1d_right_elbow_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_33" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                          <geom name="g1d_right_elbow_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_33" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                          <body name="right_wrist_roll_link" pos="0.1 -0.00188791 -0.01" quat="1 0 0 0">
+                            <joint name="right_wrist_roll_joint" type="hinge" axis="1 0 0" limited="true" damping="0.05" armature="0.0001" range="-1.972222054 1.972222054" />
+                            <inertial pos="0.01713944778 -0.00053759094 4.8864e-07" mass="0.08544498" fullinertia="4.821544023e-05 3.722899093e-05 5.482106541e-05 4.24511021e-06 5.10599e-09 1.23525e-09" />
+                            <geom name="g1d_right_wrist_roll_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_34" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                            <geom name="g1d_right_wrist_roll_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_34" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                            <body name="right_wrist_pitch_link" pos="0.038 0 0" quat="1 0 0 0">
+                              <joint name="right_wrist_pitch_joint" type="hinge" axis="0 1 0" limited="true" damping="0.05" armature="0.0001" range="-1.614429558 1.614429558" />
+                              <inertial pos="0.02299989837 0.00111685314 -0.00111658096" mass="0.48404956" fullinertia="0.00016579646273 0.0004295405741 0.00042953697654 1.231206746e-05 1.231699194e-05 -8.1417712e-07" />
+                              <geom name="g1d_right_wrist_pitch_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_35" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                              <geom name="g1d_right_wrist_pitch_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_35" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                              <body name="right_wrist_yaw_link" pos="0.046 0 0" quat="1 0 0 0">
+                                <joint name="right_wrist_yaw_joint" type="hinge" axis="0 0 1" limited="true" damping="0.05" armature="0.0001" range="-1.614429558 1.614429558" />
+                                <inertial pos="0.02200381568 -0.00049485096 0.00053861123" mass="0.08457647" fullinertia="4.929128828e-05 5.973338134e-05 3.928083826e-05 4.5735494e-07 4.45867591e-06 -4.3217198e-07" />
+                                <geom name="g1d_right_wrist_yaw_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_36" contype="0" conaffinity="0" group="2" rgba="0.7 0.7 0.7 1" />
+                                <geom name="g1d_right_wrist_yaw_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_36" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                                <body name="right_dex1_base_link" pos="0.0415 0 0" quat="1 0 0 0">
+                                  <inertial pos="0.038124 -5.1021e-05 7.257e-05" mass="0.3649" fullinertia="0.00013059 9.1848e-05 7.1401e-05 6.8208e-08 -8.5905e-08 -5.2808e-07" />
+                                  <geom name="g1d_right_dex1_base_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_26" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+                                  <geom name="g1d_right_dex1_base_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_26" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                                  <site name="right_palm" pos="0 0 0" size="0.008" rgba="0 1 0 1" />
+                                  <body name="right_dex1_finger_link_1" pos="0.0633 0.024916 0.010658" quat="1 0 0 0">
+                                    <joint name="right_dex1_finger_joint_1" type="slide" axis="0 -1 0" limited="true" damping="0.05" armature="0.0001" range="0 0.041" />
+                                    <inertial pos="0.010081 -0.013559 -0.00195" mass="0.092189" fullinertia="2.5828e-05 1.5329e-05 3.671e-05 -5.9643e-07 7.4348e-07 -7.9102e-08" />
+                                    <geom name="g1d_right_dex1_finger_link_1_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_27" contype="0" conaffinity="0" group="2" rgba="0.41176 0.41176 0.41176 1" />
+                                    <geom name="g1d_right_dex1_finger_link_1_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_dex1_jaw_1" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                                  </body>
+                                  <body name="right_dex1_finger_link_2" pos="0.0633 -0.024916 -0.010658" quat="1 0 0 0">
+                                    <joint name="right_dex1_finger_joint_2" type="slide" axis="0 1 0" limited="true" damping="0.05" armature="0.0001" range="0 0.041" />
+                                    <inertial pos="0.010081 0.013559 0.00195" mass="0.092189" fullinertia="2.5828e-05 1.5329e-05 3.671e-05 5.9643e-07 -7.4348e-07 -7.9102e-08" />
+                                    <geom name="g1d_right_dex1_finger_link_2_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_28" contype="0" conaffinity="0" group="2" rgba="0.89804 0.91765 0.92941 1" />
+                                    <geom name="g1d_right_dex1_finger_link_2_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_dex1_jaw_2" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                                  </body>
+                                  <body name="right_dex1_camera_link" pos="0.068743 0 0.047476" quat="0.683011335428 0.683013844273 0.18301278391 -0.183013456155">
+                                    <inertial pos="-0.015578 -0.0064842 -5.8235e-05" mass="0.021494" fullinertia="6.1432e-06 3.395e-06 4.1823e-06 1.4654e-07 -2.1999e-08 -2.18e-08" />
+                                    <geom name="g1d_right_dex1_camera_link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_29" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+                                    <geom name="g1d_right_dex1_camera_link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_29" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                                  </body>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body name="Body_Depth_Camera_Link" pos="0.058 0.0325 0.5205" quat="0.914908556334 0 0.403661161802 0">
+                  <inertial pos="-0.0047409896821 -0.0325 -1.11022302463e-16" mass="0.0034103483590604" fullinertia="2.06566517067e-06 4.62287046773e-08 2.03962869018e-06 3.10591007701e-21 -3.1763735522e-22 -1.30773670905e-22" />
+                  <geom name="g1d_Body_Depth_Camera_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_37" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+                  <geom name="g1d_Body_Depth_Camera_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_37" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="Agv_depth_Camera_Link" pos="0.27335 0.0175 -0.023022" quat="0.976296257432 0 -0.216438484852 0">
+        <inertial pos="-0.00786346236976 -0.0175 2.77555756156e-17" mass="0.0258497263202603" fullinertia="1.66780323796e-05 1.28476629549e-06 1.64792682028e-05 -4.95817538918e-21 -1.27054942088e-21 2.06431544215e-21" />
+        <geom name="g1d_Agv_depth_Camera_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_38" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+        <geom name="g1d_Agv_depth_Camera_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_38" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+      </body>
+      <body name="Lidar_Link" pos="0.1871 -0.016137 0.10085" quat="1 0 0 0">
+        <inertial pos="-4.996e-16 0 -0.0088499" mass="0.24404" fullinertia="0.00014782 0.00014782 0.00022043 0 4.3095e-37 0" />
+        <geom name="g1d_Lidar_Link_visual_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_39" contype="0" conaffinity="0" group="2" rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
+        <geom name="g1d_Lidar_Link_collision_0" pos="0 0 0" quat="1 0 0 0" density="0" type="mesh" mesh="g1d_mesh_39" contype="1" conaffinity="1" group="3" rgba="0.3 0.7 0.3 0.25" friction="1 0.005 0.0001" condim="3" />
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="Left_Wheel_Joint_motor" joint="Left_Wheel_Joint" gear="1" ctrllimited="true" ctrlrange="-8 8" forcelimited="true" forcerange="-8 8" />
+    <motor name="Right_Wheel_Joint_motor" joint="Right_Wheel_Joint" gear="1" ctrllimited="true" ctrlrange="-8 8" forcelimited="true" forcerange="-8 8" />
+    <motor name="LZ_mt_Joint_motor" joint="LZ_mt_Joint" gear="1" ctrllimited="true" ctrlrange="-500 500" forcelimited="true" forcerange="-500 500" />
+    <motor name="LZ_it_Joint_motor" joint="LZ_it_Joint" gear="1" ctrllimited="true" ctrlrange="-500 500" forcelimited="true" forcerange="-500 500" />
+    <motor name="Yaw_Joint_motor" joint="Yaw_Joint" gear="1" ctrllimited="true" ctrlrange="-80 80" forcelimited="true" forcerange="-80 80" />
+    <motor name="torso_Joint_motor" joint="torso_Joint" gear="1" ctrllimited="true" ctrlrange="-30 30" forcelimited="true" forcerange="-30 30" />
+    <motor name="left_shoulder_pitch_joint_motor" joint="left_shoulder_pitch_joint" gear="1" ctrllimited="true" ctrlrange="-25 25" forcelimited="true" forcerange="-25 25" />
+    <motor name="left_shoulder_roll_joint_motor" joint="left_shoulder_roll_joint" gear="1" ctrllimited="true" ctrlrange="-25 25" forcelimited="true" forcerange="-25 25" />
+    <motor name="left_shoulder_yaw_joint_motor" joint="left_shoulder_yaw_joint" gear="1" ctrllimited="true" ctrlrange="-25 25" forcelimited="true" forcerange="-25 25" />
+    <motor name="left_elbow_joint_motor" joint="left_elbow_joint" gear="1" ctrllimited="true" ctrlrange="-25 25" forcelimited="true" forcerange="-25 25" />
+    <motor name="left_wrist_roll_joint_motor" joint="left_wrist_roll_joint" gear="1" ctrllimited="true" ctrlrange="-25 25" forcelimited="true" forcerange="-25 25" />
+    <motor name="left_wrist_pitch_joint_motor" joint="left_wrist_pitch_joint" gear="1" ctrllimited="true" ctrlrange="-5 5" forcelimited="true" forcerange="-5 5" />
+    <motor name="left_wrist_yaw_joint_motor" joint="left_wrist_yaw_joint" gear="1" ctrllimited="true" ctrlrange="-5 5" forcelimited="true" forcerange="-5 5" />
+    <motor name="left_dex1_finger_joint_1_motor" joint="left_dex1_finger_joint_1" gear="1" ctrllimited="true" ctrlrange="-20 20" forcelimited="true" forcerange="-20 20" />
+    <motor name="left_dex1_finger_joint_2_motor" joint="left_dex1_finger_joint_2" gear="1" ctrllimited="true" ctrlrange="-20 20" forcelimited="true" forcerange="-20 20" />
+    <motor name="right_shoulder_pitch_joint_motor" joint="right_shoulder_pitch_joint" gear="1" ctrllimited="true" ctrlrange="-25 25" forcelimited="true" forcerange="-25 25" />
+    <motor name="right_shoulder_roll_joint_motor" joint="right_shoulder_roll_joint" gear="1" ctrllimited="true" ctrlrange="-25 25" forcelimited="true" forcerange="-25 25" />
+    <motor name="right_shoulder_yaw_joint_motor" joint="right_shoulder_yaw_joint" gear="1" ctrllimited="true" ctrlrange="-25 25" forcelimited="true" forcerange="-25 25" />
+    <motor name="right_elbow_joint_motor" joint="right_elbow_joint" gear="1" ctrllimited="true" ctrlrange="-25 25" forcelimited="true" forcerange="-25 25" />
+    <motor name="right_wrist_roll_joint_motor" joint="right_wrist_roll_joint" gear="1" ctrllimited="true" ctrlrange="-25 25" forcelimited="true" forcerange="-25 25" />
+    <motor name="right_wrist_pitch_joint_motor" joint="right_wrist_pitch_joint" gear="1" ctrllimited="true" ctrlrange="-5 5" forcelimited="true" forcerange="-5 5" />
+    <motor name="right_wrist_yaw_joint_motor" joint="right_wrist_yaw_joint" gear="1" ctrllimited="true" ctrlrange="-5 5" forcelimited="true" forcerange="-5 5" />
+    <motor name="right_dex1_finger_joint_1_motor" joint="right_dex1_finger_joint_1" gear="1" ctrllimited="true" ctrlrange="-20 20" forcelimited="true" forcerange="-20 20" />
+    <motor name="right_dex1_finger_joint_2_motor" joint="right_dex1_finger_joint_2" gear="1" ctrllimited="true" ctrlrange="-20 20" forcelimited="true" forcerange="-20 20" />
+  </actuator>
+  <contact>
+    <exclude body1="AGV_link" body2="Left_Wheel_Link" />
+    <exclude body1="AGV_link" body2="RIght_Wheel_Link" />
+    <exclude body1="AGV_link" body2="Caster_FL_Link" />
+    <exclude body1="AGV_link" body2="Caster_FR_Link" />
+    <exclude body1="AGV_link" body2="Caster_RL_Link" />
+    <exclude body1="AGV_link" body2="Caster_RR_Link" />
+    <exclude body1="AGV_link" body2="LZ_ot_Link" />
+    <exclude body1="AGV_link" body2="Lidar_Link" />
+    <exclude body1="AGV_link" body2="Agv_depth_Camera_Link" />
+    <exclude body1="Left_Wheel_Link" body2="LZ_ot_Link" />
+    <exclude body1="Left_Wheel_Link" body2="Lidar_Link" />
+    <exclude body1="Left_Wheel_Link" body2="Agv_depth_Camera_Link" />
+    <exclude body1="RIght_Wheel_Link" body2="LZ_ot_Link" />
+    <exclude body1="RIght_Wheel_Link" body2="Lidar_Link" />
+    <exclude body1="RIght_Wheel_Link" body2="Agv_depth_Camera_Link" />
+    <exclude body1="Caster_FL_Link" body2="Caster_FL_Wheel_Link" />
+    <exclude body1="Caster_FL_Link" body2="LZ_ot_Link" />
+    <exclude body1="Caster_FL_Link" body2="Lidar_Link" />
+    <exclude body1="Caster_FL_Link" body2="Agv_depth_Camera_Link" />
+    <exclude body1="Caster_FR_Link" body2="Caster_FR_Wheel_Link" />
+    <exclude body1="Caster_FR_Link" body2="LZ_ot_Link" />
+    <exclude body1="Caster_FR_Link" body2="Lidar_Link" />
+    <exclude body1="Caster_FR_Link" body2="Agv_depth_Camera_Link" />
+    <exclude body1="Caster_RL_Link" body2="Caster_RL_Wheel_Link" />
+    <exclude body1="Caster_RL_Link" body2="LZ_ot_Link" />
+    <exclude body1="Caster_RL_Link" body2="Lidar_Link" />
+    <exclude body1="Caster_RL_Link" body2="Agv_depth_Camera_Link" />
+    <exclude body1="Caster_RR_Link" body2="Caster_RR_Wheel_Link" />
+    <exclude body1="Caster_RR_Link" body2="LZ_ot_Link" />
+    <exclude body1="Caster_RR_Link" body2="Lidar_Link" />
+    <exclude body1="Caster_RR_Link" body2="Agv_depth_Camera_Link" />
+    <exclude body1="LZ_ot_Link" body2="Lidar_Link" />
+    <exclude body1="LZ_ot_Link" body2="Agv_depth_Camera_Link" />
+    <exclude body1="Pitching_Link" body2="Yaw_Link" />
+    <exclude body1="Pitching_Link" body2="Body_Depth_Camera_Link" />
+    <exclude body1="Yaw_Link" body2="torso_link" />
+    <exclude body1="Yaw_Link" body2="logo_link" />
+    <exclude body1="Yaw_Link" body2="head_link" />
+    <exclude body1="Yaw_Link" body2="Body_Depth_Camera_Link" />
+    <exclude body1="torso_link" body2="logo_link" />
+    <exclude body1="torso_link" body2="head_link" />
+    <exclude body1="torso_link" body2="left_shoulder_pitch_link" />
+    <exclude body1="torso_link" body2="right_shoulder_pitch_link" />
+    <exclude body1="torso_link" body2="Body_Depth_Camera_Link" />
+    <exclude body1="logo_link" body2="head_link" />
+    <exclude body1="logo_link" body2="left_shoulder_pitch_link" />
+    <exclude body1="logo_link" body2="right_shoulder_pitch_link" />
+    <exclude body1="logo_link" body2="Body_Depth_Camera_Link" />
+    <exclude body1="head_link" body2="left_shoulder_pitch_link" />
+    <exclude body1="head_link" body2="right_shoulder_pitch_link" />
+    <exclude body1="head_link" body2="Body_Depth_Camera_Link" />
+    <exclude body1="left_shoulder_pitch_link" body2="left_shoulder_roll_link" />
+    <exclude body1="left_shoulder_roll_link" body2="left_shoulder_yaw_link" />
+    <exclude body1="left_shoulder_yaw_link" body2="left_elbow_link" />
+    <exclude body1="left_elbow_link" body2="left_wrist_roll_link" />
+    <exclude body1="left_wrist_roll_link" body2="left_wrist_pitch_link" />
+    <exclude body1="left_wrist_pitch_link" body2="left_wrist_yaw_link" />
+    <exclude body1="left_wrist_pitch_link" body2="left_dex1_base_link" />
+    <exclude body1="left_wrist_pitch_link" body2="left_dex1_camera_link" />
+    <exclude body1="left_wrist_yaw_link" body2="left_dex1_base_link" />
+    <exclude body1="left_wrist_yaw_link" body2="left_dex1_finger_link_1" />
+    <exclude body1="left_wrist_yaw_link" body2="left_dex1_finger_link_2" />
+    <exclude body1="left_wrist_yaw_link" body2="left_dex1_camera_link" />
+    <exclude body1="left_dex1_base_link" body2="left_dex1_finger_link_1" />
+    <exclude body1="left_dex1_base_link" body2="left_dex1_finger_link_2" />
+    <exclude body1="left_dex1_base_link" body2="left_dex1_camera_link" />
+    <exclude body1="left_dex1_finger_link_1" body2="left_dex1_camera_link" />
+    <exclude body1="left_dex1_finger_link_2" body2="left_dex1_camera_link" />
+    <exclude body1="right_shoulder_pitch_link" body2="right_shoulder_roll_link" />
+    <exclude body1="right_shoulder_roll_link" body2="right_shoulder_yaw_link" />
+    <exclude body1="right_shoulder_yaw_link" body2="right_elbow_link" />
+    <exclude body1="right_elbow_link" body2="right_wrist_roll_link" />
+    <exclude body1="right_wrist_roll_link" body2="right_wrist_pitch_link" />
+    <exclude body1="right_wrist_pitch_link" body2="right_wrist_yaw_link" />
+    <exclude body1="right_wrist_pitch_link" body2="right_dex1_base_link" />
+    <exclude body1="right_wrist_pitch_link" body2="right_dex1_camera_link" />
+    <exclude body1="right_wrist_yaw_link" body2="right_dex1_base_link" />
+    <exclude body1="right_wrist_yaw_link" body2="right_dex1_finger_link_1" />
+    <exclude body1="right_wrist_yaw_link" body2="right_dex1_finger_link_2" />
+    <exclude body1="right_wrist_yaw_link" body2="right_dex1_camera_link" />
+    <exclude body1="right_dex1_base_link" body2="right_dex1_finger_link_1" />
+    <exclude body1="right_dex1_base_link" body2="right_dex1_finger_link_2" />
+    <exclude body1="right_dex1_base_link" body2="right_dex1_camera_link" />
+    <exclude body1="right_dex1_finger_link_1" body2="right_dex1_camera_link" />
+    <exclude body1="right_dex1_finger_link_2" body2="right_dex1_camera_link" />
+    <exclude body1="Lidar_Link" body2="Agv_depth_Camera_Link" />
+    <exclude body1="AGV_link" body2="Caster_FL_Wheel_Link" />
+    <exclude body1="AGV_link" body2="Caster_FR_Wheel_Link" />
+    <exclude body1="AGV_link" body2="Caster_RL_Wheel_Link" />
+    <exclude body1="AGV_link" body2="Caster_RR_Wheel_Link" />
+  </contact>
+</mujoco>

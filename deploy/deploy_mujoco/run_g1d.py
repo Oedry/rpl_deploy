@@ -16,7 +16,6 @@ def load_config(path):
     if not p.is_file():p=HERE/'configs'/Path(path).name
     with p.open(encoding='utf-8') as f:return yaml.safe_load(f)
 
-# XInput reads Xbox state directly, without SDL events or window focus.
 import ctypes as C
 
 class XInputGamepad(C.Structure):
@@ -71,7 +70,6 @@ class SDLXbox:
         os.environ['SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS']='1'
         import pygame
         self.pg=pygame; pygame.display.init(); pygame.joystick.init()
-        # A real SDL window is more reliable for background input than dummy.
         pygame.display.set_mode((320,80)); pygame.display.set_caption('Xbox input - G1-D')
         self.cfg=cfg; self.pad=None; self.raw=''; self.refresh()
     def refresh(self):
@@ -235,7 +233,6 @@ def interactive_command(ctrl, cfg, values, dt, use_base=True):
 
 
 def scripted_input(t, cfg):
-    # Same command path as the Xbox; time in simulated seconds.
     if t<3: return (0.,0.,0,False,True)
     if t<6: return (.25/cfg['max_forward'],0.,0,False,False)
     if t<7: return (0.,0.,0,False,True)
@@ -290,10 +287,61 @@ def collision_test(m,d,ctrl,mj):
     return 0 if ok else 1
 
 
+def _discover_wrist_bindings(m, mj):
+    """Indexe strictement les 6 joints et actionneurs de poignets (roll, pitch, yaw gauche et droit)."""
+    wrists = {'left': [], 'right': []}
+    for side in ('left', 'right'):
+        for axis_idx, axis_name in enumerate(('roll', 'pitch', 'yaw')):
+            for j in range(m.njnt):
+                jname = mj.mj_id2name(m, mj.mjtObj.mjOBJ_JOINT, j) or ''
+                low_n = jname.lower()
+                if side in low_n and 'wrist' in low_n and axis_name in low_n:
+                    act_id = -1
+                    is_pos = False
+                    aname = ''
+                    for a in range(m.nu):
+                        if int(m.actuator_trntype[a]) != int(mj.mjtTrn.mjTRN_JOINT):
+                            continue
+                        if int(m.actuator_trnid[a, 0]) != j:
+                            continue
+                        act_id = a
+                        aname = mj.mj_id2name(m, mj.mjtObj.mjOBJ_ACTUATOR, a) or ''
+                        is_pos = (
+                            m.actuator_biastype[a] == mj.mjtBias.mjBIAS_AFFINE
+                            and m.actuator_gainprm[a, 0] > 0.0
+                        )
+                        break
+                    wrists[side].append(
+                        (axis_idx, jname, j, int(m.jnt_qposadr[j]), int(m.jnt_dofadr[j]), act_id, is_pos, aname)
+                    )
+                    break
+    return wrists
+
+
+def _apply_wrist_targets(m, d, wrist_bindings, wrist_targets):
+    """Applique uniquement les 6 consignes lissées de poignets, sans toucher aux bras ni au buste."""
+    for side, rpy in wrist_targets.items():
+        for axis_idx, _, jnt_id, q_adr, v_adr, act_id, is_pos, _ in wrist_bindings.get(side, []):
+            if act_id < 0:
+                continue
+            q_des = float(rpy[axis_idx])
+            j_low, j_high = float(m.jnt_range[jnt_id, 0]), float(m.jnt_range[jnt_id, 1])
+            if j_low < j_high:
+                q_des = float(np.clip(q_des, j_low, j_high))
+            if is_pos:
+                val = q_des
+            else:
+                val = 6.0 * (q_des - float(d.qpos[q_adr])) - 0.4 * float(d.qvel[v_adr])
+            c_low, c_high = float(m.actuator_ctrlrange[act_id, 0]), float(m.actuator_ctrlrange[act_id, 1])
+            if c_low < c_high:
+                val = float(np.clip(val, c_low, c_high))
+            d.ctrl[act_id] = val
+
+
 def main():
     p=argparse.ArgumentParser(description='Unitree G1-D + Dex1-1 / Dex2/5 (MuJoCo)')
     p.add_argument('--robot',choices=['g1d','original'],default='g1d',help='Choix du robot via run_sim.py')
-    p.add_argument('config_file',nargs='?',default='configs/g1d_dex2_5.yaml')
+    p.add_argument('config_file',nargs='?',default=None)
     p.add_argument('--only',choices=['hands','locomotion','all'],default='all')
     p.add_argument('--hand',choices=['dex1','dex2_5'],default='dex1',help='dex1: deux mors; dex2_5: cinq doigts')
     p.add_argument('--scene',choices=['metro','flat'],default=None)
@@ -311,7 +359,11 @@ def main():
     p.add_argument('--show-collisions',action='store_true',help='Affiche les volumes et forces de contact (C pour basculer)')
     p.add_argument('--collision-debug',action='store_true',help='Journal des forces sol/obstacles/auto-collisions')
     p.add_argument('--collision-test',action='store_true',help='Test autonome contre un mur fixe, Dex1 sur sol plat')
-    args=p.parse_args(); cfg=load_config(os.environ.get('PAD_CONFIG',args.config_file)); scene=args.scene or ('flat' if (args.lift_test or args.drive_test) else cfg['scene'])
+    args=p.parse_args()
+    if args.config_file is None:
+        dex1_cfg=HERE/'configs/g1d_dex1_1.yaml'
+        args.config_file='configs/g1d_dex1_1.yaml' if (args.hand=='dex1' and dex1_cfg.is_file()) else 'configs/g1d_dex2_5.yaml'
+    cfg=load_config(os.environ.get('PAD_CONFIG',args.config_file)); scene=args.scene or ('flat' if (args.lift_test or args.drive_test) else cfg['scene'])
     if args.collision_test:
         if args.hand!='dex1' or args.official_contacts or args.scene=='metro' or any((args.lift_test,args.drive_test,args.headless,args.live_pad,args.viewer_test,args.pad_test)):
             p.error('--collision-test: Dex1, sol plat corrige, seul mode de test')
@@ -341,6 +393,13 @@ def main():
     print(f'[G1-D] Modele: {xml.name} (collision de roulement corrigee si suffixe _traction)',flush=True)
     m=mj.MjModel.from_xml_path(str(xml)); m.opt.timestep=float(cfg['simulation_dt']); d=mj.MjData(m)
     manifest=json.loads((HERE/'scene'/('g1d_dex1_1_manifest.json' if args.hand=='dex1' else 'g1d_manifest.json')).read_text()); ctrl=G1DController(m,d,manifest,cfg)
+    wrist_bindings = _discover_wrist_bindings(m, mj)
+
+    if not (args.lift_test or args.drive_test or args.collision_test or args.viewer_test):
+        init_h=float(os.environ.get('PAD_INIT_HEIGHT','0.05'))
+        if hasattr(ctrl,'height') and hasattr(ctrl,'height_command'):
+            ctrl.height_command(init_h-float(ctrl.height))
+
     if os.environ.get('PAD_SPAWN_XY'):
         xy=[float(x) for x in os.environ['PAD_SPAWN_XY'].split(',')]; root=mj.mj_name2id(m,mj.mjtObj.mjOBJ_JOINT,'floating_base_joint'); q=m.jnt_qposadr[root]; d.qpos[q:q+2]=xy; mj.mj_forward(m,d)
     dt=m.opt.timestep; dec=int(cfg['control_decimation']); assert dt>0 and dec>0
@@ -358,17 +417,24 @@ def main():
     if not args.live_pad:
         import mujoco.viewer
     use_hands=args.only in ('hands','all'); use_base=args.only in ('locomotion','all')
-    pad=None; leap=None; keys=queue.SimpleQueue(); move_arm=True; pending=None
-    # U/J retain the previous height mapping; use numeric keys for driving.
+    pad=None; leap=None; keys=queue.SimpleQueue()
     keyboard=(0.,0.); keyboard_active=False
+    wrist_targets={'left':[0.0,0.0,0.0],'right':[0.0,0.0,0.0]}
     try:
         if not args.no_pad and not args.viewer_test:pad=Xbox(cfg['pad'],args.pad_backend)
         if use_hands:
             import rclpy
             from controllers.g1d_leap import LeapInput
-            rclpy.init(); leap=LeapInput(gripper=ctrl.gripper)
+            if not rclpy.ok():
+                rclpy.init()
+            leap=LeapInput(gripper=ctrl.gripper)
+            print(
+                f"[LeapInput] Poignets: G={[(b[1], b[7], 'pos' if b[6] else 'motor') for b in wrist_bindings['left']]} | "
+                f"D={[(b[1], b[7], 'pos' if b[6] else 'motor') for b in wrist_bindings['right']]}",
+                flush=True,
+            )
         print(f'[G1-D V8] {args.only}, scene={xml.name}, dt={dt}, dec={dec}, viewer={not args.live_pad}',flush=True)
-        print('[G1-D V8] Xbox: G avance, D rotation, A stop, Start quitte, LB/RB hauteur. Clavier U/J hauteur; 8/2 avance/recul, 4/6 tourne, espace stop, 0 retour Xbox. G/H fermer/ouvrir les pinces sans Leap; N/O/F/W Leap.',flush=True)
+        print('[G1-D V8] Calib Leap: N countdown neutre (2 mains paralleles) | O countdown pince ouverte | F countdown pince fermee | R reset calib | I inverser pince | W poignets ON/OFF | 1/2/3 inverser roll/pitch/yaw.',flush=True)
         if args.viewer_test:
             print('[Viewer test] Cycle automatique: repos, avance, rotation, montee, descente; 17 s simulees.',flush=True)
         context=nullcontext(None) if args.live_pad else mujoco.viewer.launch_passive(m,d,key_callback=keys.put)
@@ -400,16 +466,25 @@ def main():
                             print(f'[Clavier] actif={keyboard_active} consigne={keyboard}',flush=True)
                         elif key in (ord('G'),ord('g'),ord('H'),ord('h')) and ctrl.gripper:
                             for side in ctrl.neutral:ctrl.gripper_command(side,1. if key in (ord('G'),ord('g')) else 0.)
-                        elif key in (ord('N'),ord('n')):
+                        elif key in (ord('N'),ord('n')) and leap:
+                            leap.start_calibration('neutral', 3.0)
+                        elif key in (ord('O'),ord('o')) and leap:
+                            leap.start_calibration('open', 3.0)
+                        elif key in (ord('F'),ord('f')) and leap:
+                            leap.start_calibration('closed', 3.0)
+                        elif key in (ord('R'),ord('r')) and leap:
                             for side in ctrl.neutral:ctrl.neutral[side]=None
-                            print('[Leap] Recalage relatif demande')
-                        elif key in (ord('O'),ord('o'),ord('F'),ord('f')) and leap:
-                            pending=('open' if key in (ord('O'),ord('o')) else 'closed',time.monotonic()+3); print('[Leap] Tenir la pose de calibration pendant 3 s')
-                        elif key in (ord('W'),ord('w')):
-                            move_arm=not move_arm
-                            for side in ctrl.neutral:ctrl.neutral[side]=None
-                            print('[Leap] IK bras',move_arm)
-                    # Keyboard is an explicit alternate source. Physical A always brakes it.
+                            leap.reset_calibration()
+                        elif key in (ord('I'),ord('i')) and leap:
+                            inv=leap.toggle_invert()
+                            print(f'[Dex1] Inversion pince={inv}',flush=True)
+                        elif key in (ord('W'),ord('w')) and leap:
+                            w_on=leap.toggle_wrists()
+                            print('[Leap] Rotation poignets',w_on,flush=True)
+                        elif key in (ord('1'),ord('2'),ord('3')) and leap:
+                            ax=key-ord('1')
+                            s=leap.toggle_axis_sign(ax)
+                            print(f"[Leap] Inversion axe {('roll','pitch','yaw')[ax]}={s:+.0f}",flush=True)
                     if keyboard_active:
                         if pad and stop:
                             keyboard=(0.,0.)
@@ -418,19 +493,24 @@ def main():
                     effective=(v,w,h,quit_,stop)
                     interactive_command(ctrl,cfg,effective,dt*dec,use_base)
                     if leap:
-                        due=pending is not None and time.monotonic()>=pending[1]
+                        done_mode = leap.poll_calibration()
+                        if done_mode in ('neutral', 'reset'):
+                            for side in ctrl.neutral:
+                                ctrl.neutral[side] = None
+                        wrist_targets = leap.step_wrists(dt*dec)
                         for side in ctrl.neutral:
-                            state=leap.sample(side,cfg['leap_timeout'])
+                            state = leap.sample(side, cfg['leap_timeout'])
                             if state is None:
-                                if ctrl.enabled[side]:print('[Leap] Perte',side,'— consigne maintenue',flush=True)
-                                ctrl.lost(side);continue
-                            pos,R,raw,curls=state
-                            if due:print('[Leap] Calibration',side,leap.calibrate(side,pending[0],raw),flush=True)
-                            ctrl.leap(side,pos,R,curls,move_arm)
-                        if due:pending=None
+                                continue
+                            if ctrl.gripper:
+                                ctrl.gripper_command(side, leap.get_closure(side))
                     previous=d.xpos[ctrl.base].copy()
                     for _ in range(dec):
-                        mj.mj_step1(m,d); ctrl.apply(dt); mj.mj_step2(m,d)
+                        mj.mj_step1(m,d)
+                        ctrl.apply(dt)
+                        if leap:
+                            _apply_wrist_targets(m, d, wrist_bindings, wrist_targets)
+                        mj.mj_step2(m,d)
                     mj.mj_kinematics(m,d)
                     if not np.isfinite(d.qpos).all() or not np.isfinite(d.qvel).all():
                         raise RuntimeError('Etat non fini')
