@@ -338,6 +338,68 @@ def _apply_wrist_targets(m, d, wrist_bindings, wrist_targets):
             d.ctrl[act_id] = val
 
 
+def _discover_arm_bindings(m, mj):
+    """Indexe les 8 joints et actionneurs des bras (shoulder pitch/roll/yaw + elbow gauche et droit)."""
+    bindings = {}
+    arm_names = (
+        'left_shoulder_pitch_joint', 'left_shoulder_roll_joint',
+        'left_shoulder_yaw_joint', 'left_elbow_joint',
+        'right_shoulder_pitch_joint', 'right_shoulder_roll_joint',
+        'right_shoulder_yaw_joint', 'right_elbow_joint',
+    )
+    for jname in arm_names:
+        j = mj.mj_name2id(m, mj.mjtObj.mjOBJ_JOINT, jname)
+        if j < 0:
+            continue
+        act_id = -1
+        is_pos = False
+        aname = ''
+        for a in range(m.nu):
+            if int(m.actuator_trntype[a]) != int(mj.mjtTrn.mjTRN_JOINT):
+                continue
+            if int(m.actuator_trnid[a, 0]) != j:
+                continue
+            act_id = a
+            aname = mj.mj_id2name(m, mj.mjtObj.mjOBJ_ACTUATOR, a) or ''
+            is_pos = (
+                m.actuator_biastype[a] == mj.mjtBias.mjBIAS_AFFINE
+                and m.actuator_gainprm[a, 0] > 0.0
+            )
+            break
+        is_elbow = 'elbow' in jname
+        kp = 22.0 if is_elbow else 35.0
+        kd = 2.0 if is_elbow else 3.5
+        bindings[jname] = (j, int(m.jnt_qposadr[j]), int(m.jnt_dofadr[j]), act_id, is_pos, aname, kp, kd)
+    return bindings
+
+
+def _apply_arm_targets(m, d, arm_bindings, arm_targets):
+    """Applique les 8 consignes articulaires des bras avec PD + compensation gravitaire (qfrc_bias)."""
+    for jname, q_des_raw in arm_targets.items():
+        b = arm_bindings.get(jname)
+        if b is None:
+            continue
+        jnt_id, q_adr, v_adr, act_id, is_pos, _, kp, kd = b
+        if act_id < 0:
+            continue
+        q_des = float(q_des_raw)
+        j_low, j_high = float(m.jnt_range[jnt_id, 0]), float(m.jnt_range[jnt_id, 1])
+        if j_low < j_high:
+            q_des = float(np.clip(q_des, j_low, j_high))
+        if is_pos:
+            val = q_des
+        else:
+            val = (
+                kp * (q_des - float(d.qpos[q_adr]))
+                - kd * float(d.qvel[v_adr])
+                + float(d.qfrc_bias[v_adr])
+            )
+        c_low, c_high = float(m.actuator_ctrlrange[act_id, 0]), float(m.actuator_ctrlrange[act_id, 1])
+        if c_low < c_high:
+            val = float(np.clip(val, c_low, c_high))
+        d.ctrl[act_id] = val
+
+
 def main():
     p=argparse.ArgumentParser(description='Unitree G1-D + Dex1-1 / Dex2/5 (MuJoCo)')
     p.add_argument('--robot',choices=['g1d','original'],default='g1d',help='Choix du robot via run_sim.py')
@@ -394,6 +456,7 @@ def main():
     m=mj.MjModel.from_xml_path(str(xml)); m.opt.timestep=float(cfg['simulation_dt']); d=mj.MjData(m)
     manifest=json.loads((HERE/'scene'/('g1d_dex1_1_manifest.json' if args.hand=='dex1' else 'g1d_manifest.json')).read_text()); ctrl=G1DController(m,d,manifest,cfg)
     wrist_bindings = _discover_wrist_bindings(m, mj)
+    arm_bindings = _discover_arm_bindings(m, mj)
 
     if not (args.lift_test or args.drive_test or args.collision_test or args.viewer_test):
         init_h=float(os.environ.get('PAD_INIT_HEIGHT','0.05'))
@@ -417,24 +480,31 @@ def main():
     if not args.live_pad:
         import mujoco.viewer
     use_hands=args.only in ('hands','all'); use_base=args.only in ('locomotion','all')
-    pad=None; leap=None; keys=queue.SimpleQueue()
+    pad=None; leap=None; arms=None; keys=queue.SimpleQueue()
     keyboard=(0.,0.); keyboard_active=False
     wrist_targets={'left':[0.0,0.0,0.0],'right':[0.0,0.0,0.0]}
+    arm_targets={}
     try:
         if not args.no_pad and not args.viewer_test:pad=Xbox(cfg['pad'],args.pad_backend)
         if use_hands:
             import rclpy
             from controllers.g1d_leap import LeapInput
+            try:
+                from manip_bras import ManipBrasController
+            except ImportError:
+                from controllers.manip_bras import ManipBrasController
             if not rclpy.ok():
                 rclpy.init()
             leap=LeapInput(gripper=ctrl.gripper)
+            arms=ManipBrasController(m)
             print(
                 f"[LeapInput] Poignets: G={[(b[1], b[7], 'pos' if b[6] else 'motor') for b in wrist_bindings['left']]} | "
                 f"D={[(b[1], b[7], 'pos' if b[6] else 'motor') for b in wrist_bindings['right']]}",
                 flush=True,
             )
+            print(f"[ManipBras] Joints actifs: {list(arm_bindings.keys())}", flush=True)
         print(f'[G1-D V8] {args.only}, scene={xml.name}, dt={dt}, dec={dec}, viewer={not args.live_pad}',flush=True)
-        print('[G1-D V8] Calib Leap: N countdown neutre (2 mains paralleles) | O countdown pince ouverte | F countdown pince fermee | R reset calib | I inverser pince | W poignets ON/OFF | 1/2/3 inverser roll/pitch/yaw.',flush=True)
+        print('[G1-D V8] Calib: B countdown neutre BRAS (avant-bras 90° devant) | N countdown neutre POIGNETS (2 mains paralleles) | O/F pince ouverte/fermee | R reset tout | I inverser pince | W poignets ON/OFF | 1/2/3 inverser roll/pitch/yaw.',flush=True)
         if args.viewer_test:
             print('[Viewer test] Cycle automatique: repos, avance, rotation, montee, descente; 17 s simulees.',flush=True)
         context=nullcontext(None) if args.live_pad else mujoco.viewer.launch_passive(m,d,key_callback=keys.put)
@@ -466,15 +536,19 @@ def main():
                             print(f'[Clavier] actif={keyboard_active} consigne={keyboard}',flush=True)
                         elif key in (ord('G'),ord('g'),ord('H'),ord('h')) and ctrl.gripper:
                             for side in ctrl.neutral:ctrl.gripper_command(side,1. if key in (ord('G'),ord('g')) else 0.)
+                        elif key in (ord('B'),ord('b')) and arms:
+                            arms.on_key(key)
                         elif key in (ord('N'),ord('n')) and leap:
                             leap.start_calibration('neutral', 3.0)
                         elif key in (ord('O'),ord('o')) and leap:
                             leap.start_calibration('open', 3.0)
                         elif key in (ord('F'),ord('f')) and leap:
                             leap.start_calibration('closed', 3.0)
-                        elif key in (ord('R'),ord('r')) and leap:
-                            for side in ctrl.neutral:ctrl.neutral[side]=None
-                            leap.reset_calibration()
+                        elif key in (ord('R'),ord('r')):
+                            if arms:arms.on_key(key)
+                            if leap:
+                                for side in ctrl.neutral:ctrl.neutral[side]=None
+                                leap.reset_calibration()
                         elif key in (ord('I'),ord('i')) and leap:
                             inv=leap.toggle_invert()
                             print(f'[Dex1] Inversion pince={inv}',flush=True)
@@ -492,6 +566,8 @@ def main():
                         stop=(v==0. and w==0.) or (pad is not None and stop)
                     effective=(v,w,h,quit_,stop)
                     interactive_command(ctrl,cfg,effective,dt*dec,use_base)
+                    if arms:
+                        arm_targets = arms.step(log=False)
                     if leap:
                         done_mode = leap.poll_calibration()
                         if done_mode in ('neutral', 'reset'):
@@ -508,6 +584,8 @@ def main():
                     for _ in range(dec):
                         mj.mj_step1(m,d)
                         ctrl.apply(dt)
+                        if arms:
+                            _apply_arm_targets(m, d, arm_bindings, arm_targets)
                         if leap:
                             _apply_wrist_targets(m, d, wrist_bindings, wrist_targets)
                         mj.mj_step2(m,d)
@@ -534,6 +612,7 @@ def main():
     except KeyboardInterrupt:
         print('[G1-D V8] Arret utilisateur',flush=True)
     finally:
+        if arms:arms.close()
         if leap:leap.close()
         if pad:pad.close()
 
