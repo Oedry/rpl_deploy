@@ -272,7 +272,7 @@ class G1ROS2Sensors:
             self._make_image(stamp, optical_frame, "rgb8", np.uint8, rgb)
         )
         self.depth_pub.publish(
-            self._make_image(stamp, optical_frame, "16uc1", np.uint16, depth_mm)
+            self._make_image(stamp, optical_frame, "16UC1", np.uint16, depth_mm)
         )
         self.cam_info_pub.publish(self._make_camera_info(stamp))
 

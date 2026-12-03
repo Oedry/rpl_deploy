@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G1 · Téléopération</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121923; --panel2:#18212e; --line:#243044;
+    --txt:#e6edf6; --mut:#8a99ad; --acc:#4cc9f0; --ok:#3ddc97; --warn:#ffb703; --bad:#ff4d6d;
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);
+    font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .app{display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto 1fr;gap:14px;
+    height:100%;padding:14px}
+  header{grid-column:1/3;display:flex;align-items:center;gap:14px}
+  h1{font-size:16px;letter-spacing:.08em;margin:0;font-weight:650}
+  h1 b{color:var(--acc)}
+  .pill{padding:4px 11px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);
+    font-size:12px;color:var(--mut);display:inline-flex;gap:7px;align-items:center}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+  .ok .dot{background:var(--ok)} .bad .dot{background:var(--bad)} .warn .dot{background:var(--warn)}
+  .sp{flex:1}
+  .stage{position:relative;background:#000;border:1px solid var(--line);border-radius:var(--r);
+    overflow:hidden;min-height:0;display:flex;align-items:center;justify-content:center}
+  .stage img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+  .tabs{position:absolute;top:12px;left:12px;display:flex;gap:6px;z-index:3}
+  .tabs button{background:rgba(18,25,35,.8);backdrop-filter:blur(6px);color:var(--txt);
+    border:1px solid var(--line);border-radius:9px;padding:6px 12px;cursor:pointer;font-size:12px}
+  .tabs button.on{background:var(--acc);color:#04202a;border-color:var(--acc);font-weight:650}
+  .badge{position:absolute;top:12px;right:12px;z-index:3;padding:7px 14px;border-radius:10px;
+    font-weight:700;letter-spacing:.12em;font-size:12px;border:1px solid var(--line);
+    background:rgba(18,25,35,.85)}
+  .badge.human{color:var(--ok);border-color:var(--ok)}
+  .badge.agent{color:var(--acc);border-color:var(--acc)}
+  .badge.estop{color:#fff;background:var(--bad);border-color:var(--bad);animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.6}}
+  .hud{position:absolute;left:12px;bottom:12px;z-index:3;display:flex;gap:10px}
+  .gauge{background:rgba(18,25,35,.8);backdrop-filter:blur(6px);border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;min-width:92px}
+  .gauge small{display:block;color:var(--mut);font-size:11px;letter-spacing:.06em}
+  .gauge span{font-size:19px;font-variant-numeric:tabular-nums;font-weight:650}
+  .nofeed{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    flex-direction:column;gap:6px;color:var(--mut);z-index:2;text-align:center;padding:20px}
+  .nofeed.show{display:flex}
+  .nofeed code{color:var(--acc)}
+  aside{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+  .card h2{margin:0 0 10px;font-size:11px;letter-spacing:.14em;color:var(--mut);font-weight:600;text-transform:uppercase}
+  .estop{width:100%;padding:18px;font-size:17px;font-weight:800;letter-spacing:.1em;border:0;
+    border-radius:12px;background:var(--bad);color:#fff;cursor:pointer;box-shadow:0 6px 22px #ff4d6d44}
+  .estop:active{transform:translateY(1px)}
+  .estop.latched{background:var(--warn);color:#2b1c00;box-shadow:none}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
+  .sw{position:relative;width:46px;height:26px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:99px;cursor:pointer;flex:none}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;
+    background:var(--mut);transition:.15s}
+  .sw.on{background:#103b4a;border-color:var(--acc)} .sw.on::after{left:23px;background:var(--acc)}
+  .sw.dis{opacity:.4;cursor:not-allowed}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  .pad{display:flex;justify-content:center}
+  canvas{background:var(--panel2);border:1px solid var(--line);border-radius:50%}
+  kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;
+    padding:1px 6px;font:12px ui-monospace,monospace}
+  .help{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;color:var(--mut);font-size:12px}
+  .msg{min-height:18px;color:var(--warn);font-size:12px}
+  @media(max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:auto 60vh auto}
+    header{grid-column:1}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>UNITREE <b>G1</b> · TÉLÉOPÉRATION</h1>
+    <span class="pill" id="pConn"><i class="dot"></i><span>connexion…</span></span>
+    <span class="pill" id="pPad"><i class="dot"></i><span>manette : aucune</span></span>
+    <span class="pill" id="pCam"><i class="dot"></i><span>caméra : —</span></span>
+    <span class="sp"></span>
+    <span class="pill" id="pMode"></span>
+  </header>
+
+  <section class="stage">
+    <div class="tabs">
+      <button data-view="rgb" class="on">RGB</button>
+      <button data-view="depth">Profondeur</button>
+      <button data-view="overlay">LiDAR</button>
+    </div>
+    <div class="badge" id="badge">IDLE</div>
+    <img id="video" alt="flux caméra">
+    <div class="nofeed" id="nofeed"><b>Aucune image reçue</b>
+      <span>topic <code id="nofeedTopic"></code></span>
+      <span>Vérifier que la simulation (ou le robot) publie et que le DDS circule.</span></div>
+    <div class="hud">
+      <div class="gauge"><small>AVANT</small><span id="gvx">0.00</span> m/s</div>
+      <div class="gauge"><small>LATÉRAL</small><span id="gvy">0.00</span> m/s</div>
+      <div class="gauge"><small>LACET</small><span id="gwz">0.00</span> rad/s</div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <button class="estop" id="estop">ARRÊT D'URGENCE</button>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Vitesse</h2>
+      <input type="range" id="scale" min="0" max="100" value="50">
+      <div class="row"><span style="color:var(--mut)">plafond humain × curseur</span><b id="scaleTxt">50 %</b></div>
+    </div>
+
+    <div class="card">
+      <h2>Agent (Mistral Vibe)</h2>
+      <div class="row"><span>Autoriser l'agent à piloter</span><div class="sw" id="arm"></div></div>
+      <div class="msg" style="color:var(--mut)" id="armTxt">Désarmé. Tant que vous tenez la manette ou une touche, l'agent est bloqué.</div>
+    </div>
+
+    <div class="card pad">
+      <canvas id="stick" width="170" height="170"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Commandes</h2>
+      <div class="help">
+        <span><kbd>W</kbd><kbd>S</kbd></span><span>avancer / reculer</span>
+        <span><kbd>A</kbd><kbd>D</kbd></span><span>pas chassé gauche / droite</span>
+        <span><kbd>Q</kbd><kbd>E</kbd></span><span>tourner gauche / droite</span>
+        <span><kbd>Espace</kbd></span><span>arrêt immédiat des touches</span>
+        <span><kbd>Échap</kbd></span><span>arrêt d'urgence</span>
+        <span><kbd>[</kbd><kbd>]</kbd></span><span>vitesse − / +</span>
+        <span>Manette</span><span>sticks · <b>RB maintenu</b> = homme mort · B / Back = urgence · ↑↓ vitesse</span>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const TOKEN = "__UI_TOKEN__";
+const $ = id => document.getElementById(id);
+let view = "rgb", state = null, scale = 0.5, flashUntil = 0;
+const keys = new Set();
+function flash(text) { $("msg").textContent = text; flashUntil = Date.now() + 4000; }
+
+// ---------- réseau
+async function api(path, body) {
+  const r = await fetch(path, {method: "POST",
+    headers: {"Content-Type": "application/json", "X-Teleop-Token": TOKEN},
+    body: JSON.stringify(body || {})});
+  return {ok: r.ok, data: await r.json().catch(() => ({}))};
+}
+function setView(v) {
+  view = v;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  $("video").src = `/video?view=${v}&t=${TOKEN}&_=${Date.now()}`;
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setView(b.dataset.view));
+
+// ---------- manette (API Gamepad : mapping "standard")
+function readPad() {
+  const pads = (navigator.getGamepads && navigator.getGamepads()) || [];
+  for (const p of pads) if (p && p.connected) return p;
+  return null;
+}
+const dz = v => Math.abs(v) < 0.12 ? 0 : Math.sign(v) * (Math.abs(v) - 0.12) / 0.88;
+let prevPadBtn = {};
+
+function collect() {
+  // clavier : vx avant, vy gauche, wz anti-horaire (REP-103)
+  let vx = 0, vy = 0, wz = 0, deadman = false, src = "";
+  if (keys.has("w")) vx += 1; if (keys.has("s")) vx -= 1;
+  if (keys.has("a")) vy += 1; if (keys.has("d")) vy -= 1;
+  if (keys.has("q")) wz += 1; if (keys.has("e")) wz -= 1;
+  if (vx || vy || wz) { deadman = true; src = "clavier"; }
+
+  const p = readPad();
+  if (p && p.mapping === "standard") {
+    const edge = (i) => { const d = !!p.buttons[i]?.pressed, e = d && !prevPadBtn[i]; prevPadBtn[i] = d; return e; };
+    if (p.buttons[5]?.pressed) {               // RB = homme mort
+      deadman = true; src = "manette";
+      const gx = -dz(p.axes[1]), gy = -dz(p.axes[0]), gw = -dz(p.axes[2]);
+      if (gx || gy || gw) { vx = gx; vy = gy; wz = gw; }   // sticks prioritaires sur les touches
+    }
+    if (edge(1) || edge(8)) triggerEstop();
+    if (edge(12)) setScale(scale + 0.1);
+    if (edge(13)) setScale(scale - 0.1);
+  }
+  const n = Math.hypot(vx, vy); if (n > 1) { vx /= n; vy /= n; }   // diagonale non plus rapide
+  return {vx, vy, wz: Math.max(-1, Math.min(1, wz)), deadman, src};
+}
+
+let last = {vx: 0, vy: 0, wz: 0, deadman: false, src: ""};
+async function loop() {
+  last = collect();
+  try { await api("/api/control", {vx: last.vx, vy: last.vy, wz: last.wz,
+         deadman: last.deadman, speed_scale: scale}); } catch (e) {}
+  drawStick();
+}
+setInterval(loop, 50);      // 20 Hz
+
+// ---------- actions
+function setScale(v) { scale = Math.max(0, Math.min(1, v)); $("scale").value = Math.round(scale * 100);
+  $("scaleTxt").textContent = Math.round(scale * 100) + " %"; }
+$("scale").oninput = e => setScale(e.target.value / 100);
+
+async function triggerEstop() { keys.clear(); await api("/api/estop", {on: true}); refresh(); }
+$("estop").onclick = async () => {
+  if (state && state.estop) { const r = await api("/api/estop", {on: false}); flash(r.data.message || ""); }
+  else await triggerEstop();
+  refresh();
+};
+$("arm").onclick = async () => {
+  if (!state) return;
+  const r = await api("/api/agent/arm", {armed: !state.agent_armed});
+  flash(r.ok ? "" : (r.data.message || "refusé"));
+  refresh();
+};
+
+addEventListener("keydown", e => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === "escape") return triggerEstop();
+  if (k === " ") { keys.clear(); e.preventDefault(); return; }
+  if (k === "[") return setScale(scale - 0.1);
+  if (k === "]") return setScale(scale + 0.1);
+  if ("wasdqe".includes(k) && k.length === 1) { keys.add(k); e.preventDefault(); }
+});
+addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+addEventListener("blur", () => keys.clear());     // perte de focus = arrêt
+
+// ---------- affichage
+function drawStick() {
+  const c = $("stick"), g = c.getContext("2d"), W = c.width, R = W / 2 - 8;
+  g.clearRect(0, 0, W, W);
+  g.strokeStyle = "#243044"; g.lineWidth = 1;
+  g.beginPath(); g.arc(W / 2, W / 2, R, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(W / 2, 8); g.lineTo(W / 2, W - 8); g.moveTo(8, W / 2); g.lineTo(W - 8, W / 2); g.stroke();
+  const x = W / 2 - last.vy * R, y = W / 2 - last.vx * R;     // gauche = vy>0
+  g.fillStyle = last.deadman ? "#3ddc97" : "#4a5a70";
+  g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill();
+  g.strokeStyle = "#4cc9f0"; g.lineWidth = 3; g.beginPath();
+  g.arc(W / 2, W / 2, R + 3, -Math.PI / 2, -Math.PI / 2 - last.wz * 1.2, last.wz > 0); g.stroke();
+}
+
+async function refresh() {
+  try {
+    const r = await fetch("/api/state?view=rgb", {headers: {"X-Teleop-Token": TOKEN}});
+    state = await r.json();
+  } catch (e) { state = null; }
+  const conn = $("pConn");
+  if (!state) { conn.className = "pill bad"; conn.lastChild.textContent = "serveur injoignable"; return; }
+  conn.className = "pill ok"; conn.lastChild.textContent = "serveur OK";
+  $("pMode").textContent = state.fake ? "MODE DÉMO (sans ROS)" : "ROS 2 · /g1/cmd_vel";
+
+  const p = readPad();
+  $("pPad").className = "pill " + (p ? (p.mapping === "standard" ? "ok" : "warn") : "");
+  $("pPad").lastChild.textContent = p ? `manette : ${p.id.slice(0, 28)}${p.mapping === "standard" ? "" : " (mapping non standard)"}`
+                                      : "manette : appuyer sur un bouton";
+  const age = state.cameras[view].age_s;
+  const cam = $("pCam");
+  cam.className = "pill " + (age == null ? "bad" : age < 1.5 ? "ok" : "warn");
+  cam.lastChild.textContent = age == null ? `caméra ${view} : aucune image` : `caméra ${view} : ${age.toFixed(1)} s`;
+  $("nofeed").classList.toggle("show", age == null);
+  $("nofeedTopic").textContent = state.cameras[view].topic;
+
+  const b = $("badge");
+  b.className = "badge " + state.source;
+  b.textContent = {human: "OPÉRATEUR", agent: "AGENT", idle: "ARRÊT", estop: "URGENCE"}[state.source] || state.source;
+  $("gvx").textContent = state.cmd.vx.toFixed(2);
+  $("gvy").textContent = state.cmd.vy.toFixed(2);
+  $("gwz").textContent = state.cmd.wz.toFixed(2);
+
+  const es = $("estop");
+  es.classList.toggle("latched", state.estop);
+  es.textContent = state.estop ? "URGENCE ACTIVE — CLIQUER POUR LEVER" : "ARRÊT D'URGENCE";
+  $("arm").classList.toggle("on", state.agent_armed);
+  $("arm").classList.toggle("dis", state.estop);
+  $("armTxt").textContent = state.estop ? "Verrouillé : arrêt d'urgence actif."
+    : state.agent_armed ? `Armé · plafonds ${state.limits.agent_max.map(v => v.toFixed(2)).join(" / ")} · ${state.limits.agent_max_duration.toFixed(0)} s max par ordre`
+    : "Désarmé. Tant que vous tenez la manette ou une touche, l'agent est bloqué.";
+  if (Date.now() > flashUntil) $("msg").textContent = state.estop ? state.reason : "";
+}
+setInterval(refresh, 250);
+setView("rgb"); refresh();
+</script>
+</body>
+</html>

@@ -20,3 +20,24 @@ services:
       - FASTRTPS_DEFAULT_PROFILES_FILE=/fastdds/fastdds_udp.xml
       - DISPLAY=${DISPLAY}
     command: ros2 launch g1_reconstruction reconstruction_mujoco.launch.py
+
+  teleop:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: g1_teleop
+    network_mode: host
+    ipc: host
+    volumes:
+      - ../ros2_ws:/workspace/ros2_ws
+      - ../tools:/workspace/tools
+      - ../exports:/workspace/exports
+      - ../../deploy/deploy_mujoco/docker/fastdds_udp.xml:/fastdds/fastdds_udp.xml:ro
+    environment:
+      - ROS_DOMAIN_ID=0
+      - FASTRTPS_DEFAULT_PROFILES_FILE=/fastdds/fastdds_udp.xml
+      - TELEOP_HOST=127.0.0.1
+      - TELEOP_PORT=8080
+      - TELEOP_HUMAN_MAX=0.6,0.4,1.0
+      - TELEOP_AGENT_MAX=0.3,0.2,0.5
+    command: python3 /workspace/tools/teleop/server.py

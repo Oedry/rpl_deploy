@@ -53,8 +53,9 @@ PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
 - Une **manette** (Xbox conseillée) doit être branchée : le script quitte sinon.
   Mapping Xbox vérifié : stick gauche = avancer/strafe, stick droit = yaw,
   L2 ou A = arrêt doux, X = frein anti-dérive, RB = outrepasse gardien, Start = quitter.
-- **Mode manipulation** (bras verrouillés, touche `B`, ON par défaut avec le module
-  mains) : locomotion verrouillée — le robot reste en stance sur place, seul
+- **Mode manipulation** (bras verrouillés, touche `B`, OFF par défaut — activer avec
+  `B` ou `PAD_MANIP_LOCK=1`) : locomotion verrouillée — le robot reste en stance
+  sur place, seul
   l'accroupissement est actif : **manette `Y` = −5 cm / `LB` = +5 cm** (ou clavier
   `↑`/`↓`, ou **`L`/`M`** qui simulent les boutons Y/LB sans manette avec
   `PAD_ALLOW_NO_PAD=1`). Ignoré quand le robot marche. Voir `deploy/deploy_mujoco/docs/02_COMMANDES.md`.
@@ -78,8 +79,8 @@ PAD_ALLOW_NO_PAD=1 PYTHONPATH=../.. OMP_NUM_THREADS=1 ORT_NUM_THREADS=1 \
   python run_sim.py configs/rpl_lane_43dof.yaml --only locomotion
 ```
   → pad factice (cmd=0) : le robot spawn et reste en **stance**, frein de station
-  actif (ancrage anti-dérive). En mode `all` (défaut), le verrou manip est en plus
-  actif : stance pure, aucun déplacement possible.
+  actif (ancrage anti-dérive). En mode `all`, le verrou manip est OFF par défaut
+  (touche `B` pour l'activer) : la marche fonctionne normalement.
 - Pour forcer le **mode manipulation** (crouch `L`/`M`/`↑`/`↓` actifs) sans manette
   ni Leap : ajouter `PAD_MANIP_LOCK=1` :
 ```bash

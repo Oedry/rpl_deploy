@@ -1,3 +1,5 @@
+import os
+import sys
 from legged_gym import LEGGED_GYM_ROOT_DIR
 from typing import Union
 import numpy as np
@@ -35,6 +37,13 @@ class Controller:
         self.obs = np.zeros(config.num_obs, dtype=np.float32)
         self.cmd = np.array([0.0, 0, 0])
         self.counter = 0
+
+        # Téléopération web (opt-in : TELEOP_ROS=1). Start / A / Select de la télécommande restent actifs.
+        self.teleop = None
+        if os.environ.get("TELEOP_ROS", "0") == "1":
+            sys.path.insert(0, os.path.join(LEGGED_GYM_ROOT_DIR, "deploy", "teleop_common"))
+            from teleop_cmd_source import TeleopCmdSource
+            self.teleop = TeleopCmdSource.start()
 
         if config.msg_type == "hg":
             # g1 and h1_2 use the hg msg type
@@ -184,6 +193,13 @@ class Controller:
         self.cmd[0] = self.remote_controller.ly
         self.cmd[1] = self.remote_controller.lx * -1
         self.cmd[2] = self.remote_controller.rx * -1
+
+        if self.teleop is not None and self.teleop.active():
+            vx, vy, wz = self.teleop.velocity()          # SI, REP-103 ; zéro si estop
+            mc = self.config.max_cmd
+            self.cmd[0] = float(np.clip(vx / mc[0], -1.0, 1.0)) if mc[0] > 1e-9 else 0.0
+            self.cmd[1] = float(np.clip(vy / mc[1], -1.0, 1.0)) if mc[1] > 1e-9 else 0.0
+            self.cmd[2] = float(np.clip(wz / mc[2], -1.0, 1.0)) if mc[2] > 1e-9 else 0.0
 
         num_actions = self.config.num_actions
         self.obs[:3] = ang_vel

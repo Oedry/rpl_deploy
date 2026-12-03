@@ -37,6 +37,7 @@ services:
       ROS_DOMAIN_ID: 0          # même domaine que g1_reconstruction
       FASTRTPS_DEFAULT_PROFILES_FILE: /fastdds/fastdds_udp.xml
       SIM_ROS2_SENSORS: "1"     # active le bridge ros2_sensors.py
+      TELEOP_ROS: "1"           # le robot suit /g1/cmd_vel (interface web)
       PAD_ALLOW_NO_PAD: "1"     # stance sans manette dans le container
       # Affichage interactif sur le host (viewer MuJoCo réel) à la place de
       # xvfb-run : retirer xvfb-run de command: et décommenter :

@@ -35,7 +35,8 @@ PAD_SCENE=scene/rico_scene_g1_43dof_static.xml PAD_SPAWN_XY="32,0" \
 
 ### Mode manipulation stabilisé (verrou locomotion)
 
-Quand les bras sont verrouillés (`B`, ON par défaut quand le module mains est actif) :
+Quand les bras sont verrouillés (`B`, OFF par défaut — `B` pour verrouiller,
+`PAD_MANIP_LOCK=1` pour forcer dès le lancement) :
 `LocomotionController.manip_lock=True` → `target_cmd` forcé à 0 (la manette est
 ignorée pour le déplacement) et la policy appelée avec `stand=0` (`RplLane.step`) :
 le robot reste en **stance** sur place, aucune bascule arrière pendant la

@@ -141,6 +141,18 @@ class LocomotionController:
             self.pad.init()
         print(f"[PAD] {self.pad.get_name()} — {self.pad.get_numaxes()} axes, {self.pad.get_numbuttons()} boutons", flush=True)
 
+        # Axe L2 (arrêt doux) : certains pilotes SDL initialisent la gâchette à ~1.0
+        # au repos (axe mort). On mesure sa valeur au repos : si elle est déjà > 0.5,
+        # L2 est ignoré pour l'arrêt doux (le bouton A reste actif) au lieu de bloquer
+        # la marche en permanence.
+        self.l2_dead = self._l2_axis() > 0.5
+        if self.l2_dead:
+            print(
+                "[PAD] Axe L2 au repos > 0.5 (gâchette mal initialisée) : "
+                "L2 ignoré pour l'arrêt doux, le bouton A reste actif.",
+                flush=True,
+            )
+
         # Initialisation Policy + Spawn dans la scène
         self.rpl_lane = None
         self.policy = None
@@ -254,6 +266,18 @@ class LocomotionController:
         except Exception as e:
             self.gardien_mode = "desactive"
             print(f"[GARDIEN] AVERTISSEMENT : calibration sol échoue ({e}) — gardien désactivé.", flush=True)
+
+    def _l2_axis(self) -> float:
+        if self.pad.get_numaxes() <= AX_L2:
+            return 0.0
+        try:
+            return float(self.pad.get_axis(AX_L2))
+        except pygame.error:
+            return 0.0
+
+    def _l2_stop(self) -> bool:
+        """Stop doux L2 ; ignoré si l'axe est mort au repos (> 0.5, cf. __init__)."""
+        return not self.l2_dead and self._l2_axis() > 0.5
 
     def _read_pad_to_target(self) -> np.ndarray:
         pygame.event.pump()
@@ -413,7 +437,7 @@ class LocomotionController:
             self.quit_requested = True
 
         stop_pressed = (self.pad.get_numbuttons() > BTN_STOP and self.pad.get_button(BTN_STOP)) \
-            or self.pad.get_axis(AX_L2) > 0.5
+            or self._l2_stop()
         if stop_pressed:
             self.target_cmd[:] = 0.0
         else:
@@ -546,7 +570,7 @@ class LocomotionController:
             self.prev_hat_label = hat_label
 
         btn_stop_now = (self.pad.get_numbuttons() > BTN_STOP and self.pad.get_button(BTN_STOP)) \
-            or self.pad.get_axis(AX_L2) > 0.5
+            or self._l2_stop()
         if btn_stop_now and not self.prev_btn_stop:
             print("[PAD] A/L2 -> arrêt doux", flush=True)
         self.prev_btn_stop = btn_stop_now

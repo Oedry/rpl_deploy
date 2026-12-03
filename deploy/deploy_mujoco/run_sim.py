@@ -222,7 +222,7 @@ def main() -> None:
     print(f"[SCRIPT] {len(hand_actuators)} actionneurs de doigts Dex3-1 indexés.", flush=True)
 
     # Verrouillage des bras par défaut dès que le module mains est actif (supprime les gestes parasites RL)
-    arbiter = JointArbiter(m, default_angles, body_joint_names, lock_arms_for_manip=use_hands)
+    arbiter = JointArbiter(m, default_angles, body_joint_names, lock_arms_for_manip=False)
     loco = LocomotionController(m, d, config, policy_path, xml_path, DEPLOY_DIR) if use_loco else None
     hands = HandsLeapController(m) if use_hands else None
 
@@ -285,6 +285,19 @@ def main() -> None:
             if i in self.virtual_buttons:
                 return True
             return bool(self._pad.get_button(i)) if i < self._pad.get_numbuttons() else False
+
+    # Téléopération web (opt-in : TELEOP_ROS=1) : /g1/cmd_vel alimente la manette du
+    # contrôleur tant que l'interface web publie (watchdog 0,5 s), sinon manette locale.
+    teleop_src = None
+    if loco is not None and os.environ.get("TELEOP_ROS", "0") == "1":
+        sys.path.insert(0, os.path.join(REPO_ROOT, "deploy", "teleop_common"))
+        from teleop_cmd_source import TeleopCmdSource
+        from controllers.locomotion import AX_L2, AX_LX, AX_LY, AX_RX, DEADZONE
+        from controllers.teleop_pad import RosTwistPad
+        teleop_src = TeleopCmdSource.start()
+        if teleop_src is not None:
+            loco.pad = RosTwistPad(loco.pad, teleop_src, loco.max_cmd, DEADZONE,
+                                   AX_LX, AX_LY, AX_RX, AX_L2)
 
     pad_proxy = None
     if loco is not None:
